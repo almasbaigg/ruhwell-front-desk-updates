@@ -1,5 +1,16 @@
 # Ruhwell Front Desk — changes
 
+## OPEN LIST (not built yet; kept current)
+Still to build:
+- Delete addressed reports/diagnostics from the GitHub repo after each release (needs Claude's GitHub access to ruhwell-diagnostics).
+- Mac pass of the whole UI on Maria's Mac.
+- Speed: draw only visible fax pages; re-read only changed portal conversations; show the last snapshot instead of blank screens while syncing.
+- RxNT authenticator code autofill.
+- Polish: quick-task shortcut hint; wording pass across remaining screens.
+Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts.
+Deferred by Almas: "Wants a call back" flag; AI email sorting (Gmail Primary used instead).
+Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-visit readiness line; refill follow-through; a "waiting on" queue; end-of-day handoff to tomorrow.
+
 ## 1.0.1
 - New look in the Ruhwell Med palette (teal, sage, terracotta on ivory) with the website's fonts (DM Serif Display, Plus Jakarta Sans); one clean stylesheet.
 - Today: balanced layout — summary tiles, Needs attention (first 6, "Show all"), Today's visits, Schedule changes, Checklist, Notes and Inbox (newest unread emails). Texts from unknown numbers are grouped into one item.
@@ -368,6 +379,15 @@
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
 
+## 3.4.0 (Windows + Mac)
+- Later done gently: items on Later leave each section's To Do too (Calls, Texts, Faxes, Emails); they come back marked "Back · put off 2×" with when first put off; 2nd time no "Next week"; 3rd time no Later, only Do It Now / Add to Checklist With a Time / Done; focus meter notes "N put off twice".
+- Today reads the same 7 days of texts and calls as the sections.
+- Prescription, payment and RxNT count rows on Today open the RxNT page at that row (highlighted).
+- Emails search: typing part of a phone finds that contact's emails. Activity Log: digits match within one field only.
+- Schedule day: "Open until…" only after the last visit (it appeared after the last visit with an earlier time). Week view: cancelled/moved visits are a thin striped tab at the edge, so booked visits keep the width; two real visits at one time share it side by side.
+- Diagnostics are a findings report: sign-in problems, failed reads, pauses, fax/send problems, layout problems, technical errors (each with count, first and last time), slow reads, data to check (no phone, bad phones, minors without parent, shared phones, bad emails), failed prescriptions; then usage; then only the last 100 log lines.
+- Browser cache cleared once after each update; data-folder size in diagnostics.
+
 ## 3.3.2 (Windows + Mac)
 - Today: lanes and the bottom row share the height equally; Next up is one slim line (name, a small "waiting 13 h" tag, one-line preview); each lane shows exactly as many items as fit, then "See all".
 - Emails To Do uses Gmail's own sorting: only Primary (Promotions, Social, Updates, Forums don't count).
@@ -375,6 +395,7 @@
 - RxNT: once a code or extra step is needed, the app stops retrying quiet sign-in (it had retried ~300 times over 5 days); the Finish Sign-in banner stays until done.
 
 ## Next build
+- After each update the app clears its browser cache once (saved data untouched); diagnostics show the data-folder and cache size so growth is visible.
 - Planned: Diagnostics become a findings report, not a raw log: sign-in problems (what, since when, how many times), technical errors, failed/uncertain faxes and sends, data that looks wrong (phones, duplicates, minors without a parent, mismatched counts), encounters/visits that don't add up, and each with a count and time. Raw log only as a short appendix.
 - Diagnostics repo: two folders only, Diagnostics and Reports, no subfolders; plain names that sort by date, e.g. "2026-12-01 9.19 AM – Problem report – Almas PC.txt" or "… – Weekly check – Maria Mac.txt".
 - (Process) Once a report or diagnostics file has been addressed in a released build, it's deleted from the repo (needs Claude's GitHub access to ruhwell-diagnostics).

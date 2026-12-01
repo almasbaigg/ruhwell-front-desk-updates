@@ -169,7 +169,12 @@ function callList(days = 30) {
 function thread(phone) { return events().filter((e) => e.phone === phone && e.type === 'text').sort((a, b) => new Date(a.at) - new Date(b.at)); }
 // kind: 't' (texts) or 'c' (calls)
 // Snooze (hide an item until a time) and ignore (a number never needs attention: sales, spam).
-function snooze(key, until) { const c = store.callbacks.get(); c.snooze = Object.fromEntries(Object.entries({ ...(c.snooze || {}), [key]: until }).filter(([, t]) => t > Date.now())); store.callbacks.set(c); }
+// Each real "Later" (not "Done here", which is years ahead, and not Bring Back) is counted per item with when it was
+// first put off, so it can come back saying "postponed 2×" and offer fewer ways to put it off again.
+function snooze(key, until) { const c0 = store.callbacks.get(), now = Date.now();
+  if (until > now && until < now + 365 * 864e5) { const L = c0.later || {}, p = L[key] || { n: 0, first: now }; L[key] = { n: p.n + 1, first: p.first, at: now };
+    c0.later = Object.fromEntries(Object.entries(L).filter(([, v]) => now - v.at < 60 * 864e5)); store.callbacks.set(c0); }
+  const c = store.callbacks.get(); c.snooze = Object.fromEntries(Object.entries({ ...(c.snooze || {}), [key]: until }).filter(([, t]) => t > Date.now())); store.callbacks.set(c); }
 // Snoozes whose time has come: moved to "woke" so Today can tag them "Back from Later" for a few hours. Returns how many just woke.
 function snoozeTick() {
   const c = store.callbacks.get(), now = Date.now(), due = Object.entries(c.snooze || {}).filter(([, t]) => t <= now);
@@ -179,6 +184,7 @@ function snoozeTick() {
   store.callbacks.set(c); return due.length;
 }
 const woke = () => store.callbacks.get().woke || {};
+const laterCounts = () => store.callbacks.get().later || {};
 const snoozes = () => Object.fromEntries(Object.entries(store.callbacks.get().snooze || {}).filter(([, t]) => t > Date.now()));
 function ignore(phone, on = true) { const c = store.callbacks.get(), set = new Set(c.ignored || []); on ? set.add(phone) : set.delete(phone); c.ignored = [...set]; store.callbacks.set(c); }
 const ignored = () => new Set(store.callbacks.get().ignored || []);
@@ -279,4 +285,4 @@ function handleReplies(fresh, addEvents) {
 
 const status = () => { const h = store.ringrxHistory.get(), c = store.calls.get(); return { running, at: h.at, error: h.error || c.error, texts: (h.items || []).length, calls: (c.items || []).length }; };
 
-module.exports = { snoozeTick, woke, bust, unreadRingrxTexts, setRingrxRead, attachVoicemails, markSpam, spamList, spamCleanup, spamMap, markHeard, unmarkHeard, unmarkSeen, answerOf, unmarkDone, optedOut, clearOptOut, sync, textThreads, callList, thread, markDone, doneSince, markSeen, snooze, snoozes, ignore, counts, handleReplies, status, events, directory, d10 };
+module.exports = { snoozeTick, woke, laterCounts, bust, unreadRingrxTexts, setRingrxRead, attachVoicemails, markSpam, spamList, spamCleanup, spamMap, markHeard, unmarkHeard, unmarkSeen, answerOf, unmarkDone, optedOut, clearOptOut, sync, textThreads, callList, thread, markDone, doneSince, markSeen, snooze, snoozes, ignore, counts, handleReplies, status, events, directory, d10 };

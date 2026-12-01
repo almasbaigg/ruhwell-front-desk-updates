@@ -1,3 +1,4 @@
+let emSnoozed = {};
 /* Emails: the practice Gmail (read, reply, write), the email composer (formatting, templates, attachments,
    preview, signature), "Send Later" + quiet hours for texts and emails, and the Scheduled list.
    Patients always get email from hello@ruhwellmed.com. */
@@ -276,9 +277,14 @@ async function loadEmails(more) {
   const st = await window.api.emailStatus();
   $('em-sub').textContent = st.connected ? ((st.sendAs && st.sendAs.email) || 'hello@ruhwellmed.com') : 'Gmail';
   if (!st.connected) { $('em-list').innerHTML = ''; $('em-pane').innerHTML = emConnectHTML(st); bindConnect(); return; }
-  const q = $('em-search').value.trim(), seq = ++emSeq;
+  let q = $('em-search').value.trim(); const seq = ++emSeq;
+  // A phone number (or part of one) finds that contact's emails: it's turned into their email address(es).
+  const qd = q.replace(/\D/g, '');
+  if (qd.length >= 4 && qd.length >= q.replace(/[\s()+.-]/g, '').length) { const em = (patients || []).filter((p) => String(p.phone || '').includes(qd)).map((p) => (p.emailTyped || p.email || '').trim()).filter(Boolean);
+    if (em.length) q = em.slice(0, 5).map((e) => `from:${e} OR to:${e}`).join(' OR '); }
   const folder = { needs: 'todo', all: 'inbox', unread: 'unread', sent: 'sent', spam: 'spam' }[emFolder] || 'inbox';
   const r = await loading(() => window.api.emailList({ folder, q, pageToken: more ? emData.next : '' }));
+  emSnoozed = await window.api.snoozes().catch(() => ({}));
   if (seq !== emSeq) return;
   if (r.error) {
     // Gmail busy (its per-minute limit): a calm note and an automatic retry, never Google's raw message.
@@ -326,7 +332,7 @@ function emCatOf(m) {
 let emCat = recall('em-cat', 'all');
 function renderEmailList() {
   // Needs you: Inbox threads where the last word is from someone else (archive = Done, like Gmail).
-  const rows = emFolder === 'needs' ? emData.items.filter((m) => !ours(m.from.email)) : emData.items;
+  const rows = emFolder === 'needs' ? emData.items.filter((m) => !ours(m.from.email) && !emSnoozed['em:' + m.id]) : emData.items;
   filterCounts('em-filter', { needs: lastSync && lastSync.gmail && lastSync.gmail.todo != null && emFolder === 'needs' && !$('em-search').value.trim() ? lastSync.gmail.todo : emFolder === 'needs' || emFolder === 'all' ? emData.items.filter((m) => !ours(m.from.email)).length : 0, unread: (lastSync && lastSync.gmail && lastSync.gmail.unread) || 0 });
   // Newest first, grouped by day like Faxes; initials, the person's name (a patient's name when we know the address).
   // Category chips with counts (all visible, wrapping); "All" first, then Appointments.

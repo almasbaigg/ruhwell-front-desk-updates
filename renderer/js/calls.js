@@ -5,6 +5,7 @@ let caFilter = fixFilter(recall('ca-filter', 'needs'), ['needs', 'all', 'sent', 
 async function loadCalls() {
   const days = +$('ca-range').value;
   caData = await loading(() => window.api.callList(days));
+  { const sn = await window.api.snoozes().catch(() => ({})); caData.forEach((c) => { if (c.due && sn['c:' + c.phone]) { c.due = false; c.laterUntil = sn['c:' + c.phone]; } }); }
   if (!patients.length) { patients = await window.api.patients(); indexPatients(patients); }
   $('cl-range-label').textContent = `${new Date(Date.now() - days * 864e5).toLocaleDateString([], { month: 'short', day: 'numeric' })} – today · ${caData.length} call${caData.length === 1 ? '' : 's'}`;
   renderCalls();

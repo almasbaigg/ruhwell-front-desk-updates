@@ -55,9 +55,9 @@ const clip = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); 
 const DONE_HERE_MIN = 2 * 365 * 864e5, DONE_HERE = () => Date.now() + 10 * 365 * 864e5;
 async function gatherToday() {
   const today = ymd(), tomorrow = addDays(today, 1);
-  const [texts, calls, alerts, hist, pats, range, rx, st, snoozed, portal, woke] = await Promise.all([
-    window.api.textThreads(30), window.api.callList(30), window.api.watchAlerts(), window.api.history(), window.api.patients(),
-    window.api.rxntRange(today, 8), window.api.rxList(), window.api.syncStatus(), window.api.snoozes(), window.api.portalList(), window.api.woke ? window.api.woke() : {},
+  const [texts, calls, alerts, hist, pats, range, rx, st, snoozed, portal, woke, laterN] = await Promise.all([
+    window.api.textThreads(7), window.api.callList(7), window.api.watchAlerts(), window.api.history(), window.api.patients(),
+    window.api.rxntRange(today, 8), window.api.rxList(), window.api.syncStatus(), window.api.snoozes(), window.api.portalList(), window.api.woke ? window.api.woke() : {}, window.api.laterCounts ? window.api.laterCounts() : {},
   ]);
   history = hist; patients = pats; indexPatients(patients); Object.assign(dayStore, range);
   const items = [];
@@ -79,10 +79,10 @@ async function gatherToday() {
   // Time-sensitive: they show how long they've waited; Schedule II ones say they need Dr. Baig.
   for (const r of rx.items || []) items.push({ key: `rx:${r.kind}:${r.patient}:${r.med || ''}`, lane: 'rxnt', doneHere: true, rxItem: r, sec: 'rx', at: r.at || new Date().toISOString(), kind: 'rx', icon: I.pill, title: r.patient || 'Patient',
     tag: r.c2 ? 'Schedule II' : { refill: 'Refill request', pending: 'Pending Rx', failed: 'Failed to send' }[r.kind],
-    sub: [r.c2 && 'Needs Dr. Baig', r.at && `waiting ${waitLabel(r.at)}`, r.med, r.pharmacy].filter(Boolean).join(' · ') || r.detail || 'Waiting in RxNT', action: ['Open in RxNT', () => window.api.openRxnt(), 'link'], open: () => go('rx') });
+    sub: [r.c2 && 'Needs Dr. Baig', r.at && `waiting ${waitLabel(r.at)}`, r.med, r.pharmacy].filter(Boolean).join(' · ') || r.detail || 'Waiting in RxNT', action: ['Open in RxNT', () => window.api.openRxnt(), 'link'], open: (it) => { go('rx'); focusRx(it.title); } });
   // Duplicate-charge flags (same as the RxNT page's Billing list).
   for (const f of rx.flags || []) items.push({ key: `flag:${f.patient}:${f.payments.map((p) => p.amount + '@' + p.date).join(',')}`, lane: 'rxnt', doneHere: true, urg: 'amber', sec: 'rx', at: new Date().toISOString(), kind: 'rx', icon: I.check, title: f.patient, tag: 'Review payment',
-    sub: `Charged twice in 2 days: ${f.payments.map((p) => '$' + p.amount).join(' + ')}`, action: ['Open in RxNT', () => window.api.openRxnt('billing'), 'link'], open: () => go('rx') });
+    sub: `Charged twice in 2 days: ${f.payments.map((p) => '$' + p.amount).join(' + ')}`, action: ['Open in RxNT', () => window.api.openRxnt('billing'), 'link'], open: (it) => { go('rx'); focusRx(it.title); } });
   // RxNT To-Do, only the critical ones and only when there's something
   const rc = rx.counts || {};
   const TODO = [['labs', 'lab result to review', 'lab results to review', 'red', 'RxNT To-Do'], ['unsigned', 'encounter to sign', 'encounters to sign', 'red', 'RxNT To-Do'],
@@ -123,7 +123,7 @@ async function gatherToday() {
   for (const [k, one, many, lvl, tag] of TODO) {
     if (k === 'unsigned' && unsigned.length) continue;   // listed one by one above
     if (rc[k] > 0) items.push({ key: `todo:${k}:${rc[k]}`, lane: 'rxnt', doneHere: true, urg: lvl, sec: 'rx', at: new Date().toISOString(), kind: 'rx', icon: I.check, title: `${rc[k]} ${rc[k] > 1 ? many : one}`, tag,
-      sub: { awaiting: 'Finish the encounter so the biller can bill it', unposted: 'Card charged, not applied to a visit yet' }[k] || 'Waiting in RxNT', action: ['Open in RxNT', () => window.api.openRxnt(tag === 'Billing' ? (k === 'awaiting' ? 'todo' : 'billing') : 'todo'), 'link'], open: () => go('rx') });
+      sub: { awaiting: 'Finish the encounter so the biller can bill it', unposted: 'Card charged, not applied to a visit yet' }[k] || 'Waiting in RxNT', action: ['Open in RxNT', () => window.api.openRxnt(tag === 'Billing' ? (k === 'awaiting' ? 'todo' : 'billing') : 'todo'), 'link'], open: (it) => { go('rx'); focusRx(it.title); } });
   }
   // Schedule changes that call for a message
   // A cancellation and a new booking for the same patient at the same time is RxNT moving the visit: not news.
@@ -165,7 +165,8 @@ async function gatherToday() {
   // (its key includes what it says, e.g. the count), since some RxNT items can't be cleared from this app.
   const visible = items.filter((i) => !(i.key && snoozed[i.key]));
   const later = items.filter((i) => i.key && snoozed[i.key] && snoozed[i.key] < Date.now() + DONE_HERE_MIN).map((i) => ({ ...i, until: snoozed[i.key] })).sort((a, b) => a.until - b.until);
-  visible.forEach((i) => { if (i.key && woke && woke[i.key]) { i.tag = 'Back from Later'; i.woke = true; } });
+  visible.forEach((i) => { const L = i.key && laterN && laterN[i.key]; if (L) i.laterN = L.n;
+    if (i.key && woke && woke[i.key]) { i.woke = true; i.tag = L && L.n > 1 ? `Back · put off ${L.n}×` : 'Back from Later'; if (L && L.n > 1) i.sub = `${i.sub} · first put off ${new Date(L.first).toLocaleDateString([], { weekday: 'short' })}`; } });
   visible.forEach((i) => { i.urg = i.urg || urgency(i); });
   const RANK = { red: 0, amber: 1, green: 2 };
   visible.sort((a, b) => RANK[a.urg] - RANK[b.urg] || new Date(b.at) - new Date(a.at));
@@ -264,6 +265,8 @@ function paintFocus(d, counts, total, doneN) {
   const C = 2 * Math.PI * 18; $('fm-fg').style.strokeDasharray = `${C}`; $('fm-fg').style.strokeDashoffset = `${C * (1 - pct)}`;
   $('fm-n').textContent = all ? `${done}/${all}` : '✓';
   $('fm-left').textContent = total ? `${total} thing${total > 1 ? 's' : ''} left · ${aboutMins(mins)}` : 'All caught up';
+  const putOff = d.items.filter((i) => (i.laterN || 0) >= 2).length;
+  if (putOff) $('fm-left').textContent += ` · ${putOff} put off twice`;
   const td = ((d.range[ymd()] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
   const nextV = td.find((v) => new Date(v.start) > Date.now());
   $('fm-sub').textContent = td.length ? `${td.length} visit${td.length > 1 ? 's' : ''} today${nextV ? ` · next at ${fmtTime(new Date(nextV.start))}` : ` · last was ${fmtTime(new Date(td[td.length - 1].start))}`}` : 'No visits today';
@@ -315,7 +318,7 @@ function paintLanes(d, counts) {
   el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => goTodo(b.dataset.view)));
   el.querySelectorAll('.ln-item').forEach((row) => {
     const it = d.items.find((x) => x.key === row.dataset.key); if (!it) return;
-    row.onclick = (e) => { if (e.target.closest('.lni-acts')) return; (it.open || (it.action && it.action[1]) || (() => {}))(); };
+    row.onclick = (e) => { if (e.target.closest('.lni-acts')) return; (it.open || (it.action && it.action[1]) || (() => {}))(it); };
     row.onkeydown = (e) => { if (e.key === 'Enter') row.onclick(e); };
     const lt = row.querySelector('.later'); if (lt) lt.onclick = (e) => { e.stopPropagation(); laterMenu(e.currentTarget, it); };
     const dn = row.querySelector('.done'); if (dn) dn.onclick = (e) => { e.stopPropagation(); markTodayDone(it, e.currentTarget, row); };
@@ -378,10 +381,16 @@ function laterMenu(anchor, it) {
   const mid = close > inHours(1) && close < inHours(3) ? ['Before Closing', close] : ['In 3 Hours', inHours(3)];
   const at = (t) => `<small>${esc(fmtTime(new Date(t)))}</small>`;
   const nextWeek = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(8, 0, 0, 0); return d.getTime(); })();
-  P.innerHTML = `<div class="menu when-menu"><div class="menu-title">Bring it back</div><button data-t="${inHours(1)}"><i></i>In 1 Hour${at(inHours(1))}</button><button data-t="${mid[1]}"><i></i>${mid[0]}${at(mid[1])}</button><button data-t="${tomorrow()}"><i></i>Tomorrow Morning<small>8:00 AM</small></button><button data-t="${nextWeek}"><i></i>Next Week<small>Mon 8:00 AM</small></button><button data-pick="1"><i></i>Pick a Time…</button><hr><button data-cl="1"><i></i>Add to Checklist</button>${it.doneHere ? '<button data-dh="1"><i></i>Done Here<small>stays in RxNT</small></button>' : ''}${it.unk && it.phone ? '<button data-ignore="1"><i></i>Ignore This Number</button>' : ''}</div>`;
+  const n = it.laterN || 0;
+  // Put off twice already: no more Later, just the ways to settle it. Once: no "Next week".
+  if (n >= 2) P.innerHTML = `<div class="menu when-menu"><div class="menu-title">Put off ${n}× already</div>${it.action ? '<button data-now="1"><i></i>Do It Now</button>' : ''}<button data-cl="1"><i></i>Add to Checklist With a Time</button>${it.doneHere || it.done ? '<button data-dh="1"><i></i>Done</button>' : ''}${it.unk && it.phone ? '<button data-ignore="1"><i></i>Ignore This Number</button>' : ''}</div>`;
+  else P.innerHTML = `<div class="menu when-menu"><div class="menu-title">Bring it back</div><button data-t="${inHours(1)}"><i></i>In 1 Hour${at(inHours(1))}</button><button data-t="${mid[1]}"><i></i>${mid[0]}${at(mid[1])}</button><button data-t="${tomorrow()}"><i></i>Tomorrow Morning<small>8:00 AM</small></button>${n >= 1 ? '' : `<button data-t="${nextWeek}"><i></i>Next Week<small>Mon 8:00 AM</small></button>`}<button data-pick="1"><i></i>Pick a Time…</button><hr><button data-cl="1"><i></i>Add to Checklist</button>${it.doneHere ? '<button data-dh="1"><i></i>Done Here<small>stays in RxNT</small></button>' : ''}${it.unk && it.phone ? '<button data-ignore="1"><i></i>Ignore This Number</button>' : ''}</div>`;
   const r = anchor.getBoundingClientRect(); P.style.top = `${r.bottom + 6}px`; P.style.left = `${Math.max(12, r.right - 270)}px`; P.style.width = '270px'; P.classList.remove('hidden');
   P.querySelectorAll('button').forEach((b) => (b.onclick = async () => {
     hidePopover(); P.style.width = '';
+    if (b.dataset.now) { it.action[1](); return; }
+    if (b.dataset.dh && it.done) { markTodayDone(it, b, document.createElement('div')); return; }
+    if (b.dataset.cl && (it.laterN || 0) >= 2) { whenMenu(anchor, async (due) => { await addToChecklist(it, due); await window.api.snooze(it.key, DONE_HERE()); laneForce = true; loadToday(); }); return; }
     if (b.dataset.cl) { await addToChecklist(it); await window.api.snooze(it.key, tomorrow()); (laneForce = true, loadToday()); return; }
     if (b.dataset.dh) { await window.api.snooze(it.key, DONE_HERE()); toast('Done here. It stays in RxNT, and comes back only if it changes.', async () => { await window.api.snooze(it.key, 0); (laneForce = true, loadToday()); }); (laneForce = true, loadToday()); return; }
     if (b.dataset.pick) { pickLaterTime(it); return; }

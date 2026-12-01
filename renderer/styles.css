@@ -2677,3 +2677,5 @@ button.ch-who:hover h2 { color: var(--teal); text-decoration: underline; text-un
 #view-today .ln-more { margin-top: 0; padding-top: 6px; }
 #view-today .chip-stack { align-self: flex-start; }
 #view-today .lanes:not(.all-clear-mode) { overflow: hidden; align-content: stretch; padding: 2px 2px 8px; margin: -2px -2px 6px; } #view-today .lane { max-height: 100%; }
+.rx-row.flash { animation: sec-flash 1.6s ease; }
+.ev.ev-x { overflow: hidden; } .ev.ev-x b, .ev.ev-x span { font-size: 0 !important; } .ev.ev-x { background: repeating-linear-gradient(135deg, #f3eee8 0 4px, #e9e2d9 4px 8px) !important; border-color: #ddd3c6 !important; }

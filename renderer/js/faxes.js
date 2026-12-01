@@ -38,8 +38,9 @@ async function sortPending() {
 let fxShown = null, fxPane = 0;   // which fax the pane is showing, and a token that changes each time the pane is rebuilt
 async function loadFaxes() {
   fxData = await window.api.faxList();
+  { const sn = await window.api.snoozes().catch(() => ({})); fxData.forEach((f) => { f.laterUntil = sn['fx:' + f.id] || null; }); }
   if (!patients.length) { patients = await window.api.patients(); indexPatients(patients); }
-  filterCounts('fx-filter', { needs: fxData.filter((f) => f.status === 'new').length, unread: fxData.filter((f) => f.status === 'new' && !f.readAt).length });
+  filterCounts('fx-filter', { needs: fxData.filter((f) => f.status === 'new' && !f.laterUntil).length, unread: fxData.filter((f) => f.status === 'new' && !f.readAt).length });
   renderFaxList();
   // A background refresh only redraws the open fax if it actually changed, so a patient pick or
   // confirmation in progress isn't thrown away.
@@ -66,7 +67,7 @@ function fxTimes(f) {
 }
 function renderFaxList() {
   // Needs you = still to deal with · Unread = never opened · Done = filed or handled here (Not patient-related, Done) · Spam.
-  const F = { needs: (f) => f.status === 'new', unread: (f) => f.status === 'new' && !f.readAt, all: (f) => f.status !== 'spam', done: (f) => ['filed', 'done', 'notpatient'].includes(f.status), spam: (f) => f.status === 'spam' };
+  const F = { needs: (f) => f.status === 'new' && !f.laterUntil, unread: (f) => f.status === 'new' && !f.readAt, all: (f) => f.status !== 'spam', done: (f) => ['filed', 'done', 'notpatient'].includes(f.status), spam: (f) => f.status === 'spam' };
   const base = fxData.filter(F[fxFilter] || F.needs);
   const counts = {}; base.forEach((f) => { const c = f.category || 'Sorting…'; counts[c] = (counts[c] || 0) + 1; });
   const cats = [...FX_ORDER.filter((c) => counts[c]), ...(counts['Sorting…'] ? ['Sorting…'] : [])];

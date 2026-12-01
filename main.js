@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification, powerMonitor, powerSaveBlocker, net, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification, powerMonitor, powerSaveBlocker, net, globalShortcut, session } = require('electron');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
@@ -44,7 +44,7 @@ const ocr = require('./ocr');
 const gmail = require('./gmail');
 const gapi = require('./gmailapi');
 const outbox = require('./outbox');
-const { diag, prune: pruneDiag, bundle: diagBundle, scrub } = require('./diag');
+const { diag, prune: pruneDiag, bundle: diagBundle, scrub, rawLines: diagLines } = require('./diag');
 // Email: Google's own sign-in once the key file is loaded (read, reply, send from hello@); before that, the old inbox count.
 const mail = {
   check: () => (gapi.hasKey() ? gapi.check() : gmail.check()),
@@ -548,6 +548,7 @@ async function refreshPortal() {
 ipcMain.handle('portal:list', () => ({ ...portal, conversations: portal.conversations.map((c) => ({ ...c, done: comms.doneSince('p:' + c.id, c.at) })) }));
 ipcMain.handle('portal:done', (_e, id) => { comms.markDone('p', String(id)); return true; });
 ipcMain.handle('portal:refresh', async () => { const o = await runPart('portal', 'manual'); return o.kind === 'verified'; });
+ipcMain.handle('comms:laterCounts', () => comms.laterCounts());
 ipcMain.handle('comms:snooze', (_e, key, until) => { comms.snooze(String(key), Number(until)); return true; });
 ipcMain.handle('comms:snoozes', () => comms.snoozes());
 ipcMain.handle('comms:woke', () => comms.woke());
@@ -680,11 +681,46 @@ function reportText() {
   for (const l of diagBundle(1).split('\n')) { const m = l.match(/^(\d\d):(\d\d):(\d\d) /); if (!m) continue; const t = new Date(); t.setHours(+m[1], +m[2], +m[3], 0); if (+t >= since) recent.push(l); }
   return `Ruhwell Front Desk ${app.getVersion()} · ${process.platform}\nAccounts:\n${acc}\n\nLast 2 hours:\n${recent.slice(-300).join('\n') || '(nothing logged)'}\n`;
 }
+// Findings: what went wrong this week, counted and dated, instead of a raw log. Sign-in problems, failed reads,
+// failed or uncertain sends and faxes, slow reads, layout problems, and data that looks wrong. No patient details.
+function findings() {
+  const L = diagLines(7), groups = new Map(), slow = {}, out = [];
+  const add = (k, d, t) => { const g = groups.get(k) || { n: 0, first: `${d} ${t}`, last: '' }; g.n++; g.last = `${d} ${t}`; groups.set(k, g); };
+  for (const { day: d, line } of L) {
+    const m = line.replace(/\r$/, '').match(/^(\d\d:\d\d):\d\d (\S+)\s+(.*)$/); if (!m) continue; const [, t, part, rest] = m;
+    const why = ((rest.match(/why=(.*?)(?: tries=|$)/) || [])[1] || '').replace(/\s*ms=\d+/g, '').trim();
+    if (/quiet sign-in result=(code|failed|step|bad)/.test(rest)) add(`Sign-in · ${part}: quiet sign-in stopped (${rest.match(/result=(\w+)/)[1] === 'code' ? 'needs a verification code' : rest.match(/result=(\w+)/)[1]})`, d, t);
+    else if (/^failed /.test(rest) && !/cancelled/.test(why)) add(`Read failed · ${part}: ${why.trim() || 'no reason given'}`, d, t);
+    else if (/^skipped /.test(rest) && /not connected/.test(why)) add(`Paused · ${part}: ${why.trim()}`, d, t);
+    else if (/file stopped|file uncertain|upload.*(failed|uncertain)/.test(rest)) add(`Fax not filed · ${rest.replace(/\s+/g, ' ').slice(0, 90)}`, d, t);
+    else if (/(send|sent|text|email).*(failed|uncertain)/.test(rest) && part !== 'ui') add(`Send problem · ${part}: ${rest.replace(/\s+/g, ' ').slice(0, 90)}`, d, t);
+    else if (part === 'ui' && /^layout /.test(rest)) add(`Layout problem · ${(rest.match(/screen=(\S+)/) || [])[1] || '?'}: ${(rest.match(/issues=(.*)$/) || [])[1] || ''}`.slice(0, 160), d, t);
+    else if (/reader rebuilt|crash|uncaught|error/i.test(rest)) add(`Technical · ${part}: ${rest.replace(/\s+/g, ' ').slice(0, 90)}`, d, t);
+    const ok = rest.match(/^ok .*ms=(\d+)/); if (ok) { const ms = +ok[1]; slow[part] = Math.max(slow[part] || 0, ms); }
+  }
+  const rows = [...groups.entries()].sort((a, b) => b[1].n - a[1].n);
+  out.push(rows.length ? rows.slice(0, 20).map(([k, g]) => `  ${k} — ${g.n}× (first ${g.first}, last ${g.last})`).join('\n') : '  Nothing went wrong this week.');
+  const sl = Object.entries(slow).filter(([, ms]) => ms > 20000).map(([k, ms]) => `${k} ${Math.round(ms / 1000)}s`);
+  if (sl.length) out.push(`  Slow reads (slowest this week): ${sl.join(', ')}`);
+  // Data that looks wrong (counts only).
+  try {
+    const P = Object.values(store.patients.all()), d10 = (x) => String(x || '').replace(/\D/g, '');
+    const byPhone = {}; P.forEach((p) => { const ph = d10(p.phone); if (ph) byPhone[ph] = (byPhone[ph] || 0) + 1; });
+    const data = [[P.filter((p) => !d10(p.phone)).length, 'patients with no phone'], [P.filter((p) => d10(p.phone) && d10(p.phone).length !== 10).length, 'phones that are not 10 digits'],
+      [P.filter((p) => p.age != null && p.age < 18 && p.contactType !== 'parent').length, 'minors with no parent set'], [Object.values(byPhone).filter((n) => n > 1).length, 'phone numbers shared by 2+ patients'],
+      [P.filter((p) => (p.emailTyped || p.email) && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test((p.emailTyped || p.email).trim())).length, 'emails that look wrong']].filter(([n]) => n);
+    if (data.length) out.push('  Data to check: ' + data.map(([n, l]) => `${n} ${l}`).join(', '));
+  } catch {}
+  try { const rx = rxtasks.list(); const f = (rx.items || []).filter((i) => i.kind === 'failed').length; if (f) out.push(`  Prescriptions that failed to send (in RxNT): ${f}`); } catch {}
+  return `===== Findings (last 7 days) =====\n${out.join('\n')}\n`;
+}
 function diagText() {
   // Header from safe fields only (state + scrubbed reason), never raw text.
   const acc = Object.entries(accountHealth()).map(([k, a]) => `  ${k}: ${a.state || a.level}${a.action ? ' (' + a.action + ')' : ''}${a.why ? ' · ' + scrub(a.why) : ''}${a.at ? ' · last confirmed ' + a.at : ''}`).join('\n');
-  const head = `Ruhwell Front Desk ${app.getVersion()} · ${process.platform} ${process.arch} · saved ${new Date().toISOString()}\nAccounts:\n${acc}\n\n`;
-  return head + usageSummary() + diagBundle(7);
+  const size = (d) => { let n = 0; try { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); n += f.isDirectory() ? size(p) : fs.statSync(p).size; } } catch {} return n; };
+  const mb = (b) => (b / 1048576).toFixed(1) + ' MB', ud = app.getPath('userData');
+  const head = `Ruhwell Front Desk ${app.getVersion()} · ${process.platform} ${process.arch} · saved ${new Date().toISOString()}\nData folder: ${mb(size(ud))} (cache ${mb(size(path.join(ud, 'Cache')) + size(path.join(ud, 'Code Cache')))})\nAccounts:\n${acc}\n\n`;
+  return head + findings() + '\n' + usageSummary() + '\n===== Last 100 log lines (for detail) =====\n' + diagLines(1).slice(-100).map((x) => x.line).join('\n') + '\n';
 }
 ipcMain.handle('diag:save', async () => {
   const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), `Ruhwell Front Desk diagnostics ${ymd(new Date())}.txt`), filters: [{ name: 'Text', extensions: ['txt'] }] });
@@ -1727,6 +1763,9 @@ app.whenReady().then(() => {
   activity.prune();
   try { faxes.cleanTmp(); pruneDiag(); diag('app', `start ${app.getVersion()}`, { os: process.platform }); faxes.repairOnce(); } catch {}
   migrations.run(() => backups.autoDaily(true), app.getVersion());
+  // After an update (first start of a new version), clear the browser cache of old app files so nothing stale piles up.
+  // Saved data (patients, notes, settings, sign-ins) is in separate files and is never touched by this.
+  try { const v = store.settings.get().cacheClearedFor; if (v !== app.getVersion()) { session.defaultSession.clearCache().catch(() => {}); session.defaultSession.clearCodeCaches({}).catch(() => {}); store.settings.set({ ...store.settings.get(), cacheClearedFor: app.getVersion() }); diag('app', 'cache cleared after update'); } } catch {}
   if (process.platform === 'win32') {
     // Windows names notifications after a Start-menu shortcut with the same app ID; without one it shows
     // the raw app ID. Keep a shortcut so they read "Ruhwell Front Desk" with our icon.

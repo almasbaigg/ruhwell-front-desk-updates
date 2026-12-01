@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('api', {
   portalRefresh: () => ipcRenderer.invoke('portal:refresh'),
   snooze: (key, until) => ipcRenderer.invoke('comms:snooze', key, until),
   snoozes: () => ipcRenderer.invoke('comms:snoozes'),
+  laterCounts: () => ipcRenderer.invoke('comms:laterCounts'),
   woke: () => ipcRenderer.invoke('comms:woke'),
   ignoreNumber: (phone, on) => ipcRenderer.invoke('comms:ignore', phone, on),
   markSeen: (phone) => ipcRenderer.invoke('comms:seen', phone),

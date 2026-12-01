@@ -25,6 +25,8 @@ async function loadTexts(keep) {
   const days = +$('tx-range').value;
   $('tx-range-label').textContent = `${new Date(Date.now() - days * 864e5).toLocaleDateString([], { month: 'short', day: 'numeric' })} – today`;
   txData = await loading(() => window.api.textThreads(days));
+  // Put on Later (from Today): not in To Do until it comes back.
+  { const sn = await window.api.snoozes().catch(() => ({})); txData.forEach((t) => { if (t.needs && sn['t:' + t.phone]) { t.needs = false; t.laterUntil = sn['t:' + t.phone]; } }); }
   if (!patients.length) { patients = await window.api.patients(); indexPatients(patients); }
   filterCounts('tx-filter', { needs: txData.filter((t) => t.needs).length, unread: txData.filter((t) => !t.spam && t.unread).length });
   renderTextList();

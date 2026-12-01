@@ -19,7 +19,8 @@ function hiMatches(x, q) {
   if (!q) return true;
   const hay = `${x.title} ${x.who} ${Object.values(x.detail || {}).join(' ')}`.toLowerCase();
   const qd = q.replace(/\D/g, '');
-  return q.split(/\s+/).every((w) => hay.includes(w)) || (qd.length >= 4 && hay.replace(/\D/g, '').includes(qd));
+  // Digits match inside one field (a phone fragment never matches pieces of two different fields).
+  return q.split(/\s+/).every((w) => hay.includes(w)) || (qd.length >= 4 && [x.title, ...Object.values(x.detail || {})].some((v) => String(v).replace(/\D/g, '').includes(qd)));
 }
 // Same action by the same person, one after another on the same day → one line ("× 12").
 function hiGroupRows(rows) {

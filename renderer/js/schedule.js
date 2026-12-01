@@ -175,7 +175,9 @@ function renderVisits() {
     L.appendChild(wrap);
   }
   const free = currentDate >= ymd() ? freeRanges(currentDate, dayStore[currentDate], H) : [];
-  const tail = free.length && free[free.length - 1][1] >= H.end - H.slot ? free[free.length - 1] : null;
+  // Only open time after the last visit of the day (a gap between visits is never shown after them).
+  const lastEnd = Math.max(0, ...((dayStore[currentDate] || {}).items || []).filter((v) => category(v) !== 'cancelled').map((v) => minsOf(v.end || v.start)));
+  const tail = free.length && free[free.length - 1][1] >= H.end - H.slot && free[free.length - 1][0] >= lastEnd ? free[free.length - 1] : null;
   if (tail) { const t = document.createElement('div'); t.className = 'trow'; t.innerHTML = `<div class="tcol muted-t"><b>${esc(hm(tail[0]))}</b></div><div class="open-line">Open until ${esc(hm(tail[1]))}</div>`; L.appendChild(t); }
   updateBar();
 }
@@ -258,10 +260,15 @@ function renderWeek() {
       const items = (w.items || []).filter((v) => isFinite(minsOf(v.start)));
       for (const [a, z] of freeRanges(d, w, HH)) c += `<div class="open-slot" style="top:${top(a) + 2}px;height:${top(z) - top(a) - 4}px" title="Open ${hm(a)}–${hm(z)}"></div>`;
       mergedBlocks((w.blocks || []).filter((b) => isFinite(minsOf(b.start)))).forEach((b) => { const a = minsOf(b.start), z = Math.max(minsOf(b.end || b.start) || 0, a + 15); c += `<div class="blk" style="top:${top(a)}px;height:${top(z) - top(a)}px" title="${esc(b.kind)} · ${esc(b.who)}"><em>${blockIcon(b.label)}${esc(b.kind)}</em></div>`; });
+      // Cancelled and moved visits sit as a thin faded tab at the right edge, so a booked visit at the same time keeps
+      // the full width (two real visits at one time share the width side by side).
+      const live = items.filter((v) => category(v) !== 'cancelled'), lane = new Map();
+      live.forEach((v) => { const a = minsOf(v.start), z = Math.max(minsOf(v.end || v.start) || 0, a + 20); const over = live.filter((o) => o !== v && minsOf(o.start) < z && Math.max(minsOf(o.end || o.start) || 0, minsOf(o.start) + 20) > a); lane.set(v, { n: over.length + 1, i: [v, ...over].sort((x, y) => String(x.appointmentId).localeCompare(String(y.appointmentId))).indexOf(v) }); });
       items.forEach((v) => {
         const a = minsOf(v.start), z = Math.max(minsOf(v.end || v.start) || 0, a + 20), st = stateOf(v), h = Math.max(top(z) - top(a) - 2, 20);
+        const L = lane.get(v), place = !L ? 'left:auto;right:2px;width:22%;opacity:.55;z-index:0;' : L.n > 1 ? `left:calc(${(L.i / L.n) * 100}% + 2px);width:calc(${100 / L.n}% - 4px);right:auto;` : '';
         const t = fmtTime(v.start).replace(/ (AM|PM)/, '');
-        c += `<div class="ev st-${st}" data-d="${d}" data-id="${v.appointmentId}" style="top:${top(a) + 1}px;height:${h}px" title="${esc(fmtTime(v.start))} · ${esc(fullName(v))} · ${esc(STATE[st].label)}">${h < 34 ? `<b>${I[STATE[st].icon]}${esc(t)} · ${esc(fullName(v))}</b>` : `<b>${I[STATE[st].icon]}${esc(fullName(v))}</b><span>${esc(fmtTime(v.start))}${v.visitType ? ' · ' + esc(v.visitType) : ''}</span>`}</div>`;
+        c += `<div class="ev st-${st}${L ? '' : ' ev-x'}" data-d="${d}" data-id="${v.appointmentId}" style="${place}top:${top(a) + 1}px;height:${h}px" title="${esc(fmtTime(v.start))} · ${esc(fullName(v))} · ${esc(STATE[st].label)}">${h < 34 ? `<b>${I[STATE[st].icon]}${esc(t)} · ${esc(fullName(v))}</b>` : `<b>${I[STATE[st].icon]}${esc(fullName(v))}</b><span>${esc(fmtTime(v.start))}${v.visitType ? ' · ' + esc(v.visitType) : ''}</span>`}</div>`;
       });
     }
     if (d === today) { const m = nowD.getHours() * 60 + nowD.getMinutes(); if (m >= h0 * 60 && m <= h1 * 60) c += `<div class="wk-now" style="top:${top(m)}px"></div>`; }

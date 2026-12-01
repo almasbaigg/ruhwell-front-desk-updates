@@ -55,4 +55,10 @@ function bundle(days = 7) {
   const all = out.join('\n');
   return summary(all) + '\n' + all;
 }
-module.exports = { diag, prune, bundle, scrub, dir };
+// Just the raw lines for the last N days (no summary), for the findings report.
+function rawLines(days = 7) {
+  const out = [];
+  for (let i = days - 1; i >= 0; i--) { const d = day(new Date(Date.now() - i * 864e5)), f = path.join(dir(), `${d}.log`); try { for (const l of fs.readFileSync(f, 'utf8').split('\n')) if (l.trim()) out.push({ day: d, line: l }); } catch {} }
+  return out;
+}
+module.exports = { diag, prune, bundle, scrub, dir, rawLines };
