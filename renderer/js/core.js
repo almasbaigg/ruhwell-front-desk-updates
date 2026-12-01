@@ -460,7 +460,7 @@ function askBox(inner, onReady) {
     o.innerHTML = `<div class="ask-box" role="dialog" aria-modal="true">${inner}</div>`;
     document.body.appendChild(o);
     const done = (v) => { o.classList.add('out'); setTimeout(() => o.remove(), 180); removeEventListener('keydown', key, true); resolve(v); };
-    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); o.querySelector('.ask-ok').click(); } };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); const f = document.activeElement; (f && o.contains(f) && f.tagName === 'BUTTON' ? f : o.querySelector('.ask-in') ? o.querySelector('.ask-ok') : o.querySelector('.ask-no')).click(); } };
     addEventListener('keydown', key, true);
     o.addEventListener('mousedown', (e) => { if (e.target === o) done(null); });
     onReady(o, done);
@@ -468,7 +468,7 @@ function askBox(inner, onReady) {
 }
 function askConfirm(message, opts = {}) {
   return askBox(`<p class="ask-msg">${esc(message)}</p><div class="ask-acts"><button class="btn ask-no">${esc(opts.cancel || 'Cancel')}</button><button class="btn ${opts.danger ? 'danger-solid' : 'primary'} ask-ok">${esc(opts.ok || 'OK')}</button></div>`,
-    (o, done) => { o.querySelector('.ask-no').onclick = () => done(false); o.querySelector('.ask-ok').onclick = () => done(true); setTimeout(() => o.querySelector('.ask-ok').focus(), 30); }).then((v) => !!v);
+    (o, done) => { o.querySelector('.ask-no').onclick = () => done(false); o.querySelector('.ask-ok').onclick = () => done(true); setTimeout(() => o.querySelector(opts.danger ? '.ask-no' : '.ask-ok').focus(), 30); }).then((v) => !!v);   // risky ones start on Cancel
 }
 function askText(label, value = '', opts = {}) {
   return askBox(`<label class="ask-msg">${esc(label)}<input class="ask-in" value="${esc(value)}" placeholder="${esc(opts.placeholder || '')}"></label><div class="ask-acts"><button class="btn ask-no">Cancel</button><button class="btn primary ask-ok">${esc(opts.ok || 'OK')}</button></div>`,
@@ -478,3 +478,21 @@ function askText(label, value = '', opts = {}) {
 function stampOf(t) { const d = new Date(t); if (isNaN(d)) return ''; return (d.toDateString() === new Date().toDateString() ? 'today ' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ') + fmtTime(d); }
 function lsMark(k) { try { localStorage.setItem(k, new Date().toISOString()); } catch {} }
 function lsStamp(k) { try { const v = localStorage.getItem(k); return v ? stampOf(v) : ''; } catch { return ''; } }
+// Every menu stays inside the window: if it would run past the bottom (or right) edge, it moves up (or left).
+(() => {
+  const P = document.getElementById('popover'); if (!P) return;
+  const fit = () => { if (P.classList.contains('hidden')) return; const r = P.getBoundingClientRect();
+    if (r.bottom > innerHeight - 8) { const above = parseFloat(P.style.top) - r.height - 44; P.style.top = `${Math.max(8, above > 8 ? above : innerHeight - r.height - 10)}px`; }
+    if (r.right > innerWidth - 8) P.style.left = `${Math.max(8, innerWidth - r.width - 10)}px`; };
+  new MutationObserver(() => requestAnimationFrame(fit)).observe(P, { attributes: true, attributeFilter: ['class', 'style'], childList: true });
+})();
+// Escape closes any open ⋯ menu too (not only the shared popover and windows).
+addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.more-menu:not(.hidden)').forEach((m) => m.classList.add('hidden')); });
+// A ⋯ menu closes as soon as one of its items is picked, and when clicking anywhere else, so an open menu can
+// never sit over the next row and catch a click meant for something else.
+document.addEventListener('click', (e) => {
+  const inMenuBtn = e.target.closest('.more-menu button');
+  document.querySelectorAll('.more-menu:not(.hidden)').forEach((m) => { if (inMenuBtn ? m.contains(inMenuBtn) : !m.contains(e.target) && !e.target.closest('.row-more')) m.classList.add('hidden'); });
+}, true);
+// Anything that looks like a password, key or token is hidden in previews (Today's Emails lane, email list).
+function hideSecrets(t) { return String(t || '').replace(/\b(?:github_pat_|ghp_|gho_|sk-|xox[bp]-|AKIA|AIza)[A-Za-z0-9_\-]{6,}/g, '[hidden key]').replace(/\b[A-Za-z0-9_\-]{32,}\b/g, '[hidden]'); }

@@ -15,7 +15,7 @@ assert.ok(/laneCounts\.at < 5 \* 60000/.test(shell), 'sidebar keeps Today\'s num
 assert.ok(/texts\.filter\(\(x\) => x\.needs\)/.test(today));
 assert.ok(/calls\.filter\(\(x\) => x\.due\)/.test(today));
 assert.ok(/x\.status === 'new' && !x\.referral/.test(today));
-assert.ok(/m\.from\.email !== SENDER/.test(read('gmailapi.js')), 'our own emails are not in the Emails lane');
+assert.ok(/m\.from\.email === SENDER/.test(read('gmailapi.js')) && /TODO_Q = 'newer_than:14d -from:me/.test(read('gmailapi.js')), 'Emails to do: recent, not ours, not promotions');
 
 // Later hides; Done here hides until it changes (key carries the count); snoozed/done-here never in lanes or badges.
 assert.ok(/const visible = items\.filter\(\(i\) => !\(i\.key && snoozed\[i\.key\]\)\)/.test(today));
@@ -24,8 +24,8 @@ assert.ok(/Next Week/.test(today) && /Pick a Time/.test(today) && /Done Here/.te
 
 // Lanes: min width (wrap, never squeeze), up to 5 items, full names, two-line previews.
 const css = read('renderer/styles.css');
-assert.ok(/\.lane \{ flex: 1 1 230px; min-width: 230px;/.test(css));
-assert.ok(/\.slice\(0, 5\)/.test(today));
+assert.ok(/\.lane \{ flex: 1 1 184px; min-width: 184px; \}/.test(css));
+assert.ok(/function laneCap/.test(today) && /slice\(0, laneCap\(/.test(today), 'lanes cap items to fit one window');
 assert.ok(/\.ln-item p \{[^}]*-webkit-line-clamp: 2/.test(css));
 assert.ok(/See all \$\{n\} →/.test(today));
 
@@ -42,4 +42,12 @@ assert.ok(/lastFail/.test(main), 'diagnostics remember a failed send and when');
 assert.ok(/openAtLogin: true/.test(main) && /if \(!quitting\) \{ e\.preventDefault\(\); win\.hide\(\); \}/.test(main));
 assert.ok(!/class="set-more"/.test(html) && /id="b-now">Back Up Now/.test(html) && /id="b-contacts">Export/.test(html));
 assert.ok(/<span class="nl">Contacts<\/span>/.test(html));
+// 3.3.1 (outside review): fax Print draws every page of the open fax; switching faxes clears the old controls;
+// risky confirms start on Cancel and Enter acts on the focused button; lanes open To Do; menus stay on screen.
+const fax = read('renderer/js/faxes.js');
+assert.ok(/for \(let n = 1; n <= doc\.numPages; n\+\+\)[\s\S]{0,400}srcs\.push/.test(fax) && /srcs\.length !== doc\.numPages/.test(fax));
+assert.ok(/Opening fax…/.test(fax));
+assert.ok(/opts\.danger \? '\.ask-no' : '\.ask-ok'/.test(core) && /document\.activeElement/.test(core));
+assert.ok(/function goTodo/.test(today) && /data-f="needs"/.test(today));
+assert.ok(/MutationObserver\(\(\) => requestAnimationFrame\(fit\)\)/.test(core));
 console.log('v330 ok');

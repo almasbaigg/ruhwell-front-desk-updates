@@ -95,7 +95,7 @@ document.querySelectorAll('#view-settings [data-check]').forEach((b) => (b.oncli
 $('s-dox-pause').onclick = async () => { const on = (settings.faxes || {}).enabled === false; await window.api.setSettings({ faxes: { ...(settings.faxes || {}), enabled: on } }); settings = await window.api.getSettings(); paintHealth(); toast(on ? 'Fax checking resumed' : 'Fax checking paused'); };
 $('s-dox-back').onchange = async (e) => { await window.api.setSettings({ faxes: { ...(settings.faxes || {}), backDays: Number(e.target.value) } }); settings = await window.api.getSettings(); toast('Saved'); };
 $('s-dox-connect').onclick = async () => { if (await window.api.faxSignIn()) { toast('Doximity connected'); syncEverything(['faxes']); } paintHealth(); };
-$('s-dox-out').onclick = async () => { await window.api.faxSignOut(); paintHealth(); };
+$('s-dox-out').onclick = async () => { closeMenus(); if (!(await askConfirm('Sign out of Doximity? New faxes stop coming in until you sign in again.', { ok: 'Sign Out', danger: true }))) return; await window.api.faxSignOut(); toast('Signed out of Doximity'); paintHealth(); };
 // Templates: a compact list. Click a row to edit it in place; tap a chip to insert a placeholder;
 // the preview shows exactly what a sample patient would get. Delete sits in a menu with a confirm.
 let tplOpen = null;
@@ -178,9 +178,9 @@ $('s-save').onclick = async () => {
   settings = await window.api.getSettings(); $('s-saved').textContent = 'Saved'; toast('Settings saved');
 };
 $('s-rxnt-connect').onclick = async () => { if (await window.api.rxntSignIn()) { paintConnections(); loadSettings(); toast('RxNT connected'); syncEverything(['schedule', 'rx', 'portal']); } };
-$('s-rxnt-out').onclick = async () => { await window.api.rxntLogout(); paintConnections(); loadSettings(); };
+$('s-rxnt-out').onclick = async () => { closeMenus(); if (!(await askConfirm('Sign out of RxNT? Schedule, prescriptions and portal messages stop updating until you sign in again.', { ok: 'Sign Out', danger: true }))) return; await window.api.rxntLogout(); toast('Signed out of RxNT'); paintConnections(); loadSettings(); };
 $('s-ringrx-connect').onclick = () => showOnboarding();
-$('s-ringrx-out').onclick = async () => { if (accounts.ringrx.connected) await window.api.ringrxLogout(); accounts = await window.api.accounts(); showOnboarding(); };
+$('s-ringrx-out').onclick = async () => { closeMenus(); if (accounts.ringrx.connected && !(await askConfirm('Sign out of RingRx? Texts and calls stop updating, and nothing can be sent, until you sign in again.', { ok: 'Sign Out', danger: true }))) return; if (accounts.ringrx.connected) await window.api.ringrxLogout(); accounts = await window.api.accounts(); showOnboarding(); };
 $('open-data').onclick = () => window.api.openDataFolder();
 function passwordModal(title, confirmTwice, onOk) {
   openModal(`<h2>${title}</h2><p class="muted small">${confirmTwice ? 'Choose a password. You\'ll need it to restore this backup; it can\'t be recovered.' : 'Enter the password used when the backup was made.'}</p>
@@ -224,7 +224,7 @@ $('b-auto-restore').onclick = async () => {
 };
 
 $('s-gmail-connect').onclick = async () => { if (await window.api.gmailSignIn()) { toast('Gmail connected'); loadSettings(); paintConnections(); syncEverything(['gmail']); } else toast('Gmail sign-in was closed.'); };
-$('s-gmail-out').onclick = async () => { await window.api.gmailSignOut(); loadSettings(); paintConnections(); };
+$('s-gmail-out').onclick = async () => { closeMenus(); if (!(await askConfirm('Sign out of Gmail? Emails stop updating, and scheduled emails wait, until you sign in again.', { ok: 'Sign Out', danger: true }))) return; await window.api.gmailSignOut(); toast('Signed out of Gmail'); loadSettings(); paintConnections(); };
 $('s-cell-test').onclick = async () => {
   const d = digits($('s-cell').value);
   if (d && d.length !== 10) return toast('Enter a 10-digit number, or leave it empty to use the RingRx number.');
@@ -336,3 +336,5 @@ function reportProblem() {
   };
 }
 if ($('report-btn')) $('report-btn').onclick = reportProblem;
+
+function closeMenus() { document.querySelectorAll('.more-menu:not(.hidden)').forEach((m) => m.classList.add('hidden')); }

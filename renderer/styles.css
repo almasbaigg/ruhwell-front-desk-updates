@@ -2617,3 +2617,47 @@ button.ch-who:hover h2 { color: var(--teal); text-decoration: underline; text-un
 .ch-who > div { min-width: 0; }
 .ch-who h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dnt-bar { padding: 10px 14px; }
+.dl-toggle { padding: 4px 0 2px 40px; text-align: left; }
+/* Today fits one window: lanes keep their size, the bottom row fills the rest; long lists end in "See all" */
+#view-today:not(.hidden) { height: calc(100vh - 64px); min-height: 600px; display: flex; flex-direction: column; }
+#view-today .lanes { flex: none; }
+#view-today .board.board3 { flex: 1; min-height: 260px; grid-template-rows: minmax(0, 1fr) !important; }
+#view-today .board.board3 .panel { min-height: 0 !important; }
+@media (max-width: 1250px) { #view-today .board.board3 { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) !important; } }
+#today-visits button.dl-gh { border: 0 !important; background: none !important; box-shadow: none !important; height: auto !important; border-radius: 0; }
+#today-visits .dl-grp .dl-item { display: flex !important; }
+.cl-more { margin: 6px 0 2px 34px; border: 0; background: none; color: var(--teal-deep); font: 800 12px/1 var(--sans); cursor: pointer; padding: 4px 0; }
+/* Your Day: things to handle as one line per group */
+.dl-todo { display: grid; gap: 6px; margin-bottom: 10px; }
+.dl-grp { border-radius: 13px; border: 1px solid rgba(228,146,110,.25); background: linear-gradient(90deg, #fff7f2, #fff); overflow: hidden; }
+#today-visits .dl-gh { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 7px; font: inherit; cursor: pointer; text-align: left; }
+.dl-gh b { flex: 1; font-size: 13.5px; }
+.dl-gh em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--terra-ink); background: rgba(228,146,110,.16); border-radius: 99px; padding: 1px 9px; }
+.dl-gic { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--terra-50); color: var(--terra-ink); flex: none; }
+.dl-gic svg { width: 14px; height: 14px; }
+.dl-gh .chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: 0 4px 3px; transition: transform .2s; }
+.dl-grp.open .dl-gh .chev { transform: rotate(-135deg); margin-bottom: -3px; }
+.dl-gl { display: grid; gap: 2px; padding: 0 6px 6px; animation: fade .2s ease both; }
+#today-visits .dl-grp .dl-item { align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border: 0; border-radius: 10px; background: rgba(255,255,255,.85); }
+.dl-grp .dl-item .dl-ic { display: none; }
+.dl-grp .dl-w { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.dl-grp .dl-w b { flex: none; font-size: 13px; }
+.dl-grp .dl-w small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.dl-grp .dl-acts { flex: none; }
+.dl-grp .dl-acts .btn.small { height: 28px; padding: 0 10px; }
+.dl-grp .dl-acts .icon-btn { width: 28px; height: 28px; }
+.dl-grp .dl-w small { flex: 1; min-width: 0; } #today-visits .dl-grp .dl-item { min-width: 0; } .dl-grp .dl-acts { gap: 3px; }
+.call-row.flash { animation: sec-flash 1.6s ease; }
+.shake { animation: shake .35s ease; border-color: var(--u-red) !important; } @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+#view-today:not(.hidden) { height: calc(100vh - 96px); }
+#view-today .board.board3 { min-height: 200px; } @media (max-height: 820px) { #view-today .next-strip { padding: 10px 16px; margin-bottom: 12px; } #view-today .lanes { gap: 10px; margin-bottom: 10px; } #view-today .hero { margin-bottom: 8px; } }
+/* Lanes: a little narrower minimum so all five fit side by side on 1280–1300 px windows; "See all" sits right under the items */
+.lane { flex: 1 1 184px; min-width: 184px; }
+.ln-more { margin-top: 2px; }
+/* Compact sidebar: badges smaller and tucked to the corner so they don't cover the icon */
+@media (max-width: 1360px) { .sidebar .nav .badge, .sidebar .nav [id^="nb-"] { min-width: 16px; height: 16px; font-size: 9.5px; padding: 0 4px; line-height: 16px; } }
+/* Lane items use their full width; Later/Done float in on hover (and keyboard focus) instead of reserving space */
+.ln-item { padding-right: 11px; }
+.lni-acts { opacity: 0; background: linear-gradient(90deg, rgba(255,255,255,0), #fff 30%); padding-left: 14px; border-radius: 0 12px 0 12px; }
+.ln-item:hover .lni-acts, .ln-item:focus-within .lni-acts { opacity: 1; }
+.nt-day { min-width: 56px; white-space: nowrap; }

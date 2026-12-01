@@ -126,9 +126,11 @@ async function check() {
     const [prof, inbox, sa] = await Promise.all([api('/profile'), api('/labels/INBOX'), api('/settings/sendAs')]);
     const hello = (sa.sendAs || []).find((x) => x.sendAsEmail.toLowerCase() === SENDER);
     // The newest few inbox emails for Today's Emails lane (in memory only; same cache as the Emails list).
-    const top = await list({ folder: 'inbox', max: 5 }).catch(() => null);
-    last = { connected: true, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, at: new Date().toISOString(), error: null,
-      top: top ? top.items.filter((m) => m.from.email !== SENDER && m.from.email !== String(prof.emailAddress || '').toLowerCase()).slice(0, 4).map((m) => ({ id: m.id, from: m.from.name || m.from.email, subject: m.subject, snippet: m.snippet, at: m.at, unread: m.unread })) : (last.top || []),
+    const todoL = await list({ folder: 'todo', max: 50 }).catch(() => null);
+    const mine = (m) => m.from.email === SENDER || m.from.email === String(prof.emailAddress || '').toLowerCase();
+    const top = todoL ? { items: todoL.items.filter((m) => !mine(m)) } : null;
+    last = { connected: true, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, todo: top ? top.items.length : (last.todo != null ? last.todo : null), todoMore: !!(todoL && todoL.next), at: new Date().toISOString(), error: null,
+      top: top ? top.items.slice(0, 5).map((m) => ({ id: m.id, from: m.from.name || m.from.email, subject: m.subject, snippet: m.snippet, at: m.at, unread: m.unread })) : (last.top || []),
       sendAs: hello ? { email: hello.sendAsEmail, name: hello.displayName || '', ok: hello.isPrimary || hello.verificationStatus === 'accepted' || !hello.verificationStatus } : null };
   } catch (e) { last = { ...last, connected: e.code !== 'SIGNED_OUT', error: e.code === 'SIGNED_OUT' ? 'signin' : 'failed', at: new Date().toISOString() }; }
   return last;
@@ -143,10 +145,14 @@ function addr(v) { const m = String(v || '').match(/^\s*"?([^"<]*?)"?\s*<([^>]+)
 async function pool(items, n, fn) { const out = new Array(items.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]).catch(() => null); } })); return out; }
 
 const metaCache = new Map();
+// "To do" email: in the inbox, from the last 14 days, not sent by us, not promotions/social. The inbox's full size
+// (hundreds of old threads never archived) is not a to-do list.
+const TODO_Q = 'newer_than:14d -from:me -category:promotions -category:social';
 // folder: inbox | sent | all ; q: Gmail search words
 async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {}) {
   const p = new URLSearchParams({ maxResults: String(max) });
-  if (folder === 'inbox') p.set('labelIds', 'INBOX'); else if (folder === 'sent') p.set('labelIds', 'SENT'); else if (folder === 'spam') { p.set('labelIds', 'SPAM'); p.set('includeSpamTrash', 'true'); } else if (folder === 'unread') { p.set('labelIds', 'INBOX'); p.set('q', 'is:unread'); }
+  if (folder === 'todo') { p.set('labelIds', 'INBOX'); p.set('q', TODO_Q); }
+  else if (folder === 'inbox') p.set('labelIds', 'INBOX'); else if (folder === 'sent') p.set('labelIds', 'SENT'); else if (folder === 'spam') { p.set('labelIds', 'SPAM'); p.set('includeSpamTrash', 'true'); } else if (folder === 'unread') { p.set('labelIds', 'INBOX'); p.set('q', 'is:unread'); }
   if (q) p.set('q', [p.get('q'), q].filter(Boolean).join(' '));
   if (pageToken) p.set('pageToken', pageToken);
   const r = await api(`/threads?${p}`);

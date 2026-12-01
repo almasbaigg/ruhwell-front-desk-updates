@@ -64,5 +64,5 @@ function renderHistory() {
 let hiRows = [];
 $('hi-q').oninput = () => { hiOpen = null; renderHistory(); };
 document.querySelectorAll('#hi-who button').forEach((b) => (b.onclick = () => { hiSys = b.dataset.w === 'app'; hiCat = 'All'; hiOpen = null; document.querySelectorAll('#hi-who button').forEach((x) => x.classList.toggle('on', x === b)); renderHistory(); }));
-document.querySelectorAll('#hi-days button').forEach((b) => (b.onclick = () => { hiDays = +b.dataset.d; document.querySelectorAll('#hi-days button').forEach((x) => x.classList.toggle('on', x === b)); hiOpen = null; loadHistory(); }));
+document.querySelectorAll('#hi-days button').forEach((b) => (b.onclick = () => { hiDays = +b.dataset.d; hiCat = 'All'; document.querySelectorAll('#hi-days button').forEach((x) => x.classList.toggle('on', x === b)); hiOpen = null; loadHistory(); }));
 $('hi-export').onclick = async () => { const r = await window.api.historyExport(hiRows); if (r && r.ok) toast('Exported ' + hiRows.length + ' entries'); };

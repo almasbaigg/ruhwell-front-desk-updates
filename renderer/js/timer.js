@@ -33,7 +33,7 @@ $('tm-start').onclick = (e) => {
   P.style.top = `${r.bottom + 6}px`; P.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 262))}px`; P.style.width = '250px'; P.classList.remove('hidden');
   const go = async (m) => { if (!(m > 0)) return; const label = $('tmp-label').value; hidePopover(); P.style.width = ''; paintTimer(await window.api.timerStart(m, label)); };
   P.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => go(+b.dataset.m)));
-  $('tmp-go').onclick = () => go(+$('tmp-min').value);
+  $('tmp-go').onclick = () => { const m = +$('tmp-min').value; if (!(m >= 1 && m <= 240)) { const i = $('tmp-min'); i.classList.remove('shake'); void i.offsetWidth; i.classList.add('shake'); i.placeholder = '1–240 min'; i.focus(); return; } go(m); };
   $('tmp-min').onkeydown = (k) => { if (k.key === 'Enter') go(+$('tmp-min').value); };
   setTimeout(() => $('tmp-label').focus(), 30);
 };

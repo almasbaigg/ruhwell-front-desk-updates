@@ -277,7 +277,7 @@ async function loadEmails(more) {
   $('em-sub').textContent = st.connected ? ((st.sendAs && st.sendAs.email) || 'hello@ruhwellmed.com') : 'Gmail';
   if (!st.connected) { $('em-list').innerHTML = ''; $('em-pane').innerHTML = emConnectHTML(st); bindConnect(); return; }
   const q = $('em-search').value.trim(), seq = ++emSeq;
-  const folder = { needs: 'inbox', all: 'inbox', unread: 'unread', sent: 'sent', spam: 'spam' }[emFolder] || 'inbox';
+  const folder = { needs: 'todo', all: 'inbox', unread: 'unread', sent: 'sent', spam: 'spam' }[emFolder] || 'inbox';
   const r = await loading(() => window.api.emailList({ folder, q, pageToken: more ? emData.next : '' }));
   if (seq !== emSeq) return;
   if (r.error) {
@@ -327,7 +327,7 @@ let emCat = recall('em-cat', 'all');
 function renderEmailList() {
   // Needs you: Inbox threads where the last word is from someone else (archive = Done, like Gmail).
   const rows = emFolder === 'needs' ? emData.items.filter((m) => !ours(m.from.email)) : emData.items;
-  filterCounts('em-filter', { needs: lastSync && lastSync.gmail && lastSync.gmail.inbox != null ? lastSync.gmail.inbox : emFolder === 'needs' || emFolder === 'all' ? emData.items.filter((m) => !ours(m.from.email)).length : 0, unread: (lastSync && lastSync.gmail && lastSync.gmail.unread) || 0 });
+  filterCounts('em-filter', { needs: lastSync && lastSync.gmail && lastSync.gmail.todo != null && emFolder === 'needs' && !$('em-search').value.trim() ? lastSync.gmail.todo : emFolder === 'needs' || emFolder === 'all' ? emData.items.filter((m) => !ours(m.from.email)).length : 0, unread: (lastSync && lastSync.gmail && lastSync.gmail.unread) || 0 });
   // Newest first, grouped by day like Faxes; initials, the person's name (a patient's name when we know the address).
   // Category chips with counts (all visible, wrapping); "All" first, then Appointments.
   const counts = {}; rows.forEach((m) => { const c = emCatOf(m); counts[c] = (counts[c] || 0) + 1; });
@@ -344,7 +344,7 @@ function renderEmailList() {
     return `${head}<button class="em-row ${m.unread ? 'unread' : ''} ${emOpen === m.id ? 'on' : ''}" data-id="${esc(m.id)}">
       <span class="em-av">${esc(initialsOf(who))}</span>
       <span class="em-main"><span class="tr-top"><b>${emFolder === 'sent' ? '<em class="to">To</em> ' : ''}${esc(who)}</b>${m.count > 1 ? `<em class="cnt">${m.count}</em>` : ''}<span class="t">${esc(shortWhen(m.at))}</span></span>
-      <span class="em-subj">${emCatOf(m) === 'appt' ? '<i class="em-flag appt">Appointment</i>' : bounced(m) ? '<i class="em-flag bounce">Not Delivered</i>' : ''}${esc(decodeEnt(m.subject))}</span><span class="tr-snip">${esc(decodeEnt(m.snippet))}</span></span></button>`;
+      <span class="em-subj">${emCatOf(m) === 'appt' ? '<i class="em-flag appt">Appointment</i>' : bounced(m) ? '<i class="em-flag bounce">Not Delivered</i>' : ''}${esc(hideSecrets(decodeEnt(m.subject)))}</span><span class="tr-snip">${esc(hideSecrets(decodeEnt(m.snippet)))}</span></span></button>`;
   }).join('')
     : emData.missing ? '' : `<div class="all-clear small-clear">${I.check}<b>${{ needs: emData.next ? 'Nothing waiting in these emails' : 'Nothing waiting for you', sent: 'Nothing sent', spam: 'No spam' }[emFolder] || 'No emails'}</b></div>`;
   if (emData.next) $('em-list').insertAdjacentHTML('beforeend', '<button class="btn small em-more" id="em-loadmore">Load Older Emails</button>');

@@ -49,7 +49,7 @@ function callRow(c, due, group) {
   const unknown = c.who.kind === 'unknown', calls = group ? group.calls : [c], first = calls[calls.length - 1];
   const h = hoursSince(c.at), urg = due ? ` u-${h >= 4 ? 'red' : h >= 1 ? 'amber' : 'green'}` : '';
   const trail = calls.length > 1 ? `<div class="c-trail">${calls.slice().reverse().map((x) => `<span class="${kindCls(x)}">${callIcon(x)}<b>${esc(fmtTime(new Date(x.at)))}</b> ${esc(callDetail(x))}</span>`).join('')}</div>` : '';
-  return `<div class="call-row ${due ? 'due' : ''}${urg}" data-id="${esc(c.id)}">
+  return `<div class="call-row ${due ? 'due' : ''}${urg}" data-id="${esc(c.id)}" data-phone="${esc(c.phone || '')}">
     <div class="c-time"><b>${esc(fmtTime(new Date((calls.length > 1 ? first : c).at)))}</b><span>${esc(due ? waitLabel(c.at) : calls.length > 1 ? calls.length + ' calls' : dayLabel(c.at))}</span></div>
     <div class="who">
       <div class="c-name"><b>${esc(whoName(c.who, c.phone))}</b>${c.voicemail && !c.heardAt && !c.spam ? '<i class="dot-new"></i>' : ''}${whoTag(c.who)}${callStatus(c)}</div>
@@ -71,7 +71,7 @@ function renderCalls() {
   const tb = $('ca-textall'), missed = due.filter((c) => c.phone && !c.spam);
   tb.classList.toggle('hidden', !(caFilter === 'needs' && missed.length > 1));
   tb.onclick = () => textBackMissed(missed.map((c) => ({ phone: c.phone, voicemail: !!c.voicemail, title: c.who.name || fmtPhone(c.phone), sub: c.voicemail ? 'Voicemail' : 'Missed call' })));
-  $('ca-due').innerHTML = caFilter === 'needs' ? (due.length ? `<div class="list">${due.map((c) => callRow(c, true)).join('')}</div>` : `<div class="all-clear small-clear">${I.check}<b>No calls waiting for a callback</b></div>`) : '';
+  $('ca-due').innerHTML = caFilter === 'needs' ? (due.length ? `<div class="list">${due.map((c) => callRow(c, true)).join('')}</div>` : (q ? `<div class="all-clear small-clear no-match"><b>No matches for “${esc(q)}”</b><span>Try part of the name or number.</span></div>` : `<div class="all-clear small-clear">${I.check}<b>No calls waiting for a callback</b></div>`)) : '';
   if (caFilter === 'needs') { $('ca-list').innerHTML = ''; bindCallRows(); return; }
   const F = { all: (c) => !c.spam, sent: (c) => !c.inbound, spam: (c) => c.spam, unread: (c) => !c.spam && c.voicemail && !c.heardAt };
   const list = caData.filter((c) => (F[caFilter] || F.all)(c) && (!q || (c.who.name || '').toLowerCase().includes(q) || (qd.length >= 3 && c.phone.includes(qd))));

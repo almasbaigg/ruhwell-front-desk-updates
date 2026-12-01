@@ -368,6 +368,30 @@
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
 
+## 3.3.1 (Windows + Mac): fix "683 things left"
+- Emails counted the whole inbox (646 old threads), so Today said 683 things and 33 hours. Emails "To Do" is now inbox email from the last 14 days that isn't ours or promotions/social: the same number on the sidebar badge, the Emails lane, and Emails → To Do.
+- Your Day shows at most 3 schedule items to handle, with "Show N more", so the timeline stays in view.
+
+**From the outside review (3.3.0):**
+- Faxes: Print draws every page fresh from the open fax and checks the page count first (no missing or blank pages); switching faxes clears the old controls at once, so Print/Save can't act on the previous fax.
+- Confirm boxes: risky ones (Delete, Discard, Disconnect) start on Cancel; Enter acts on the button that has focus.
+- Lane titles, "See all" and clear chips open the section on To Do; a call opens Calls and highlights that call.
+- Duplicate-charge flags show in Today's RxNT lane (same as the RxNT page).
+- Menus never run off the bottom or right edge; Escape closes ⋯ menus too.
+- Calls/Texts search with no results says "No matches for …" (not "Nothing waiting").
+- Activity Log: changing the date range resets the category (no hidden filter).
+- Timer: an empty or invalid custom time shakes the box and says 1–240 min.
+- Emails: "All" is now "Inbox" (it never included archived mail).
+- Focus meter: "last was 4:00 PM" instead of "all done" when visits have passed.
+**From ChatGPT's live pass:**
+- Sign Out (RingRx, RxNT, Gmail, Doximity) now asks first; ⋯ menus close when an item is picked or you click elsewhere, so an open menu can't catch a click meant for the next row.
+- Keys and tokens in email previews are hidden ("[hidden key]") on Today and in the Emails list.
+- Later / Done / Bring Back update the lane at once (no waiting for the next refresh).
+- Previews end with "…" at a word break.
+- Lanes: all five fit side by side down to ~1280 px wide; items use the full width (Later/Done appear on hover); "See all" sits right under the items.
+- Compact sidebar: buttons keep their names (hover and screen readers), the sync status shows on hover, smaller badges.
+- Logged for later: section To Do counts don't yet subtract items put on Later; Today reads 30 days of texts/calls while sections default to 7.
+
 ## 3.3.0 (Windows + Mac): new Today, one look everywhere, clear feedback
 **Today**
 - Next up across the top: the one most urgent thing, with its channel shown by the icon (Text Back with the message icon, Reply with the envelope, Open Fax…), Later and Done.

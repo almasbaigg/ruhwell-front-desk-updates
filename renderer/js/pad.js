@@ -4,7 +4,7 @@
    Notes: a page per day (older days kept and searchable), pin a page, @ to link a patient, any line → task. */
 
 /* ---------- Checklist ---------- */
-let clItems = [], clPicked = null;   // clPicked: a time/repeat chosen with the bell for the next task
+let clItems = [], clPicked = null, clShowAll = false;   // clPicked: a time/repeat chosen with the bell for the next task
 const clockOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 function dueLabel(iso) {
   const d = new Date(iso), t = new Date(); const sameDay = d.toDateString() === t.toDateString();
@@ -24,10 +24,12 @@ async function loadChecklist(list) {
     return;
   }
   const tops = clItems.filter((i) => i.top && !i.done);
-  $('cl-list').innerHTML = (tops.length ? '<p class="cl-sec">Top 3 today</p>' : '') + clItems.map((i, n) => {
+  // At most 6 shown (open first); the rest behind "See all", so the card never runs long. Dragging only when all are shown.
+  const CL_MAX = 6, all = clShowAll || clItems.length <= CL_MAX, shown = all ? clItems : clItems.slice(0, CL_MAX);
+  $('cl-list').innerHTML = (tops.length ? '<p class="cl-sec">Top 3 today</p>' : '') + shown.map((i, n) => {
     const sep = tops.length && !i.top && (n === 0 || clItems[n - 1].top) ? '<p class="cl-sec">Everything else</p>' : '';
     const carried = !i.done && new Date(i.at).toDateString() !== new Date().toDateString();
-    return `${sep}<div class="cl-item ${i.done ? 'done' : ''} ${i.top ? 'top' : ''} ${dueUrg(i) ? 'late-' + dueUrg(i) : ''}" data-id="${esc(i.id)}" draggable="${i.done ? 'false' : 'true'}">
+    return `${sep}<div class="cl-item ${i.done ? 'done' : ''} ${i.top ? 'top' : ''} ${dueUrg(i) ? 'late-' + dueUrg(i) : ''}" data-id="${esc(i.id)}" draggable="${i.done || !all ? 'false' : 'true'}">
       <span class="grip" title="Drag to reorder"></span>
       <label class="check"><input type="checkbox" ${i.done ? 'checked' : ''}><span></span></label>
       <span class="txt ${i.link ? 'linked' : ''}">${esc(i.text)}
@@ -36,6 +38,7 @@ async function loadChecklist(list) {
         ${carried ? `<span class="carried">since ${esc(new Date(i.at).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</span>` : ''}</span>
       <span class="cl-acts">${i.done ? '' : `<button class="ico star ${i.top ? 'on' : ''}" title="${i.top ? 'Remove from Top 3' : 'Add to Top 3'}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"/></svg></button><button class="ico bell" title="Reminder"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button>`}<button class="ico x" title="Delete">${I.x}</button></span></div>`;
   }).join('');
+  if (clItems.length > CL_MAX) { $('cl-list').insertAdjacentHTML('beforeend', `<button class="cl-more" id="cl-more">${all ? 'Show less' : `See all ${clItems.length}`}</button>`); $('cl-more').onclick = () => { clShowAll = !clShowAll; loadChecklist(clItems); }; }
   $('cl-list').querySelectorAll('.cl-item').forEach((el) => {
     const it = clItems.find((x) => x.id === el.dataset.id);
     el.querySelector('input').onchange = async () => { const was = it.done; loadChecklist(await window.api.checklistToggle(it.id)); if (!was) { bumpDone(); toast('Done', async () => { loadChecklist(await window.api.checklistToggle(it.id)); bumpDone(-1); }); } else bumpDone(-1); };   // unchecking takes it back off the Done count

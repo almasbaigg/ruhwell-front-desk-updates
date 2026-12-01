@@ -207,8 +207,8 @@ document.addEventListener('keydown', (e) => {
 const minsAgo = (iso) => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} d ago`; };
 // Badges: a small roll when the number changes (not on first paint).
 function navBadge(id, n) { const el = $(id), was = el.textContent; el.textContent = n || ''; el.classList.toggle('hidden', !n); if (was && String(n || '') !== was) { el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll'); } }
-// Emails waiting = what's in the inbox (the same number as Emails → To Do and Today's Emails lane).
-const emailTodo = (st) => { const G = (st && st.gmail) || {}; return G.connected && G.hasKey ? (G.inbox != null ? G.inbox : G.unread || 0) : 0; };
+// Emails waiting = inbox emails from the last 14 days that aren't ours or promotions (same as Emails → To Do and Today's Emails lane).
+const emailTodo = (st) => { const G = (st && st.gmail) || {}; return G.connected && G.hasKey ? (G.todo != null ? G.todo : G.unread || 0) : 0; };
 function paintSync(st) {
   if (st) lastSync = st; st = lastSync; if (!st) return;
   const N = st.needs || {};
@@ -377,3 +377,8 @@ document.querySelectorAll('.split.comms, #view-patients .split').forEach((sp) =>
   const list = sp.firstElementChild;
   list.addEventListener('click', (e) => { if (e.target.closest('button[data-id], .trow-btn, .em-row, [data-key], [data-phone], .pt-row')) sp.classList.add('open-item'); });
 });
+
+// Every sidebar button keeps its name for screen readers and as a hover label, also in the compact (icons-only) sidebar.
+document.querySelectorAll('.sidebar .nav').forEach((b) => { const n = (b.querySelector('.nl') || {}).textContent; if (n) { b.setAttribute('aria-label', n); if (!b.title) b.title = n; } });
+// The sync line's text is also its hover label (the compact sidebar shows only the dot).
+new MutationObserver(() => { const t = $('status-text'); if (t) $('status-line').title = t.textContent; }).observe($('status-text'), { childList: true, characterData: true, subtree: true });
