@@ -1,8 +1,8 @@
-version: 3.0.1
+version: 3.1.0
 files:
   - url: RuhwellFrontDesk-Setup.exe
-    sha512: oJSHhIYkO7PTbuWBZNjd/onUyTPmkenuhQsQDOG4sH4nvk056mAWfChOd4pxz7gVnRGgQjDdKUfMLMWSrClkWQ==
-    size: 92494083
+    sha512: R/6/p1R8Z6B0siXby19Virudm+dQsFxbCTJw3DrXn/uMfo4G7OV1o/dYY/2IKBV2jsecha5UHYrmT/x+YVkHZg==
+    size: 92501779
 path: RuhwellFrontDesk-Setup.exe
-sha512: oJSHhIYkO7PTbuWBZNjd/onUyTPmkenuhQsQDOG4sH4nvk056mAWfChOd4pxz7gVnRGgQjDdKUfMLMWSrClkWQ==
-releaseDate: '2026-11-25T03:28:50.461Z'
+sha512: R/6/p1R8Z6B0siXby19Virudm+dQsFxbCTJw3DrXn/uMfo4G7OV1o/dYY/2IKBV2jsecha5UHYrmT/x+YVkHZg==
+releaseDate: '2026-12-01T04:31:17.433Z'
