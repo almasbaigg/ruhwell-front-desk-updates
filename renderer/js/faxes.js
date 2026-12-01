@@ -76,7 +76,7 @@ function renderFaxList() {
   const list = base.filter((f) => !fxCat || (f.category || 'Sorting…') === fxCat);
   let lastDay = '';
   $('fx-list').innerHTML = list.length ? list.map((f) => {
-    const day = f.dateUnknown ? (f.sentAt ? dayLabel(f.sentAt) : 'Date unavailable') : dayLabel(f.at), sep = day !== lastDay ? `<p class="list-day">${esc(day)}</p>` : ''; lastDay = day;
+    const day = f.dateUnknown ? (f.sentAt ? dayLabel(f.sentAt) : 'No date') : dayLabel(f.at), sep = day !== lastDay ? `<p class="list-day">${esc(day)}</p>` : ''; lastDay = day;
     const h = hoursSince(f.at), tag = f.status === 'new' && f.download === 'failed' ? '<span class="rstat wait">Download failed</span>' : f.status === 'new' && f.download === 'pending' ? '<span class="rstat">Downloading…</span>' : f.status === 'filed' ? '<span class="rstat ok">Filed to chart ✓</span>' : f.status === 'done' ? '<span class="rstat ok">Done</span>' : f.status === 'notpatient' ? '<span class="rstat">Done · No Chart Needed</span>' : f.status === 'spam' ? '<span class="rstat">Spam</span>' : `<span class="wait u-${h >= 24 ? 'red' : h >= 4 ? 'amber' : 'green'}">${esc(waitLabel(f.at))}</span>`;
     return `${sep}<button class="trow-btn ${fxOpen === f.id ? 'active' : ''} ${f.status === 'new' && !f.readAt ? 'unread' : ''}" data-id="${esc(f.id)}">
       <span class="avatar unk fx-av c-${esc((f.category || '').toLowerCase().replace(/[^a-z]/g, ''))}">${I.fax || '<svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v6H7z"/></svg>'}</span>
@@ -103,6 +103,8 @@ async function drawPages(seq) {
     const doc = fxView.doc && fxView.docFor === fxOpen ? fxView.doc : await pdfjsLib.getDocument({ data: fxView.bytes.slice(), isEvalSupported: false }).promise;
     if (seq !== fxSeq) return;
     fxView.doc = doc; fxView.docFor = fxOpen;
+    if (fxView.lazy) fxView.lazy.disconnect();
+    const lazy = fxView.lazy = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && seq === fxSeq) { lazy.unobserve(e.target); e.target._draw(); } }), { root: host.closest('.fx-pages') || host, rootMargin: '800px 0px' });
     host.innerHTML = ''; $('fx-pg').textContent = `${doc.numPages} page${doc.numPages > 1 ? 's' : ''}`;
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n); if (seq !== fxSeq) return;
@@ -111,9 +113,12 @@ async function drawPages(seq) {
       const fit = Math.max(0.3, (host.clientWidth - 48) / base.width), scale = fxView.zoom === 'fit' ? fit : fxView.zoom;
       if (n === 1) $('fx-zv').textContent = `${Math.round(scale * 100)}%`;
       const vp = page.getViewport({ scale: scale * (window.devicePixelRatio || 1), rotation: rot });
-      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.width = `${vp.width / (window.devicePixelRatio || 1)}px`;
+      // Speed: every page gets its space at once, but only pages on (or near) screen are drawn; the rest as you scroll.
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.width = `${vp.width / (window.devicePixelRatio || 1)}px`; c.style.height = `${vp.height / (window.devicePixelRatio || 1)}px`; c.className = 'fx-page-wait';
       host.appendChild(c);
-      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const draw = () => { if (c.dataset.drawn) return; c.dataset.drawn = '1'; page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(() => c.classList.remove('fx-page-wait')).catch(() => {}); };
+      if (n <= 2) await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(() => { c.dataset.drawn = '1'; c.classList.remove('fx-page-wait'); });
+      else lazy.observe(Object.assign(c, { _draw: draw }));
     }
   } catch (e) { if (seq === fxSeq) host.innerHTML = `<div class="fx-noprev">The preview couldn't draw this fax. <button class="btn small" id="fx-dox3">Open in Doximity</button></div>`; const b = $('fx-dox3'); if (b) b.onclick = () => window.api.faxOpen(fxOpen); }
 }

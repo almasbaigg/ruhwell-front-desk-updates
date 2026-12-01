@@ -326,6 +326,48 @@ function forgetLogin(pid) {
   try { fs.rmSync(f, { force: true }); } catch {}
   return !fs.existsSync(f);
 }
+/* Authenticator codes (asked for, for a seamless sign-in): the authenticator's setup key is saved encrypted on this
+   computer like the password, and the app works out the same 6-digit code the phone app shows (RFC 6238). */
+const totpFile = (pid) => `rxnt-totp-${pid}.bin`;
+function parseTotpKey(raw) {
+  let k = String(raw || '').trim();
+  const m = k.match(/[?&]secret=([^&]+)/i); if (m) k = decodeURIComponent(m[1]);
+  k = k.replace(/[\s-]/g, '').toUpperCase().replace(/=+$/, '');
+  return /^[A-Z2-7]{16,}$/.test(k) ? k : '';
+}
+function base32(k) {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, val = 0; const out = [];
+  for (const ch of k) { val = (val << 5) | A.indexOf(ch); bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } }
+  return Buffer.from(out);
+}
+function totpAt(key, ms = Date.now()) {
+  const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(ms / 30000)));
+  const h = require('crypto').createHmac('sha1', base32(key)).update(c).digest();
+  const o = h[19] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+const savedTotp = (pid) => { const c = store.raw.readSecure(totpFile(pid), null); return c && c.k ? c.k : ''; };
+function saveTotp(pid, raw) { const k = parseTotpKey(raw); if (!k) return ''; store.raw.writeSecure(totpFile(pid), { k, at: new Date().toISOString() }); return totpAt(k); }
+function forgetTotp(pid) { const f = store.raw.file(totpFile(pid)); try { fs.rmSync(f, { force: true }); } catch {} return !fs.existsSync(f); }
+// A code with at least 5 seconds left, so it never expires on the way in.
+async function freshCode(pid) { const k = savedTotp(pid); if (!k) return ''; const left = 30000 - (Date.now() % 30000); if (left < 5000) await sleep(left + 300); return totpAt(k); }
+// Runs in the RxNT code page: types the code (one box, or one box per digit) and submits it once.
+function fillCode(code) {
+  const vis = (el) => el && el.offsetParent !== null;
+  const boxes = [...document.querySelectorAll('input')].filter((i) => vis(i) && !/password|hidden|checkbox|radio|submit|button/.test(i.type));
+  if (!boxes.length) return { filled: false };
+  const set = (el, v) => { const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); d.set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  const singles = boxes.filter((b) => b.maxLength === 1);
+  if (singles.length >= 6) singles.slice(0, 6).forEach((b, i) => set(b, code[i]));
+  else set(boxes.find((b) => b.autocomplete === 'one-time-code') || boxes.find((b) => /code|otp|token|verif/i.test(b.name + b.id + b.placeholder)) || boxes[0], code);
+  const remember = [...document.querySelectorAll('input[type=checkbox]')].find((c) => vis(c) && /remember|trust|don.t ask/i.test((c.closest('label') || c.parentElement || {}).innerText || ''));
+  if (remember && !remember.checked) remember.click();
+  setTimeout(() => {
+    const btn = [...document.querySelectorAll('button, input[type=submit]')].filter(vis).find((b) => /verify|submit|continue|sign in|log ?in|next|confirm/i.test(b.innerText || b.value || '') || b.type === 'submit');
+    if (btn) btn.click(); else { const f = boxes[0].form; if (f) f.requestSubmit ? f.requestSubmit() : f.submit(); }
+  }, 300);
+  return { filled: true };
+}
 const AUTH_OK = /^https:\/\/([\w-]+\.)*rxnt\.com(\/|$)/i;   // only RxNT's own pages ever see the saved sign-in
 // Runs in the RxNT login page: what's currently typed in the username/password boxes (read, never logged).
 function readLoginBoxes() {
@@ -417,7 +459,7 @@ async function autoSignInSteps(pid, trace) {
   try {
     await win.loadURL('https://auth.rxnt.com/auth/login').catch((e) => trace.push('load-error:' + String((e && e.code) || '').slice(0, 30)));
     const end = Date.now() + 60000, done = new Set();
-    let last = '';
+    let last = '', codeAt = 0;
     while (Date.now() < end && !win.isDestroyed()) {
       await sleep(1500);
       const url = win.webContents.getURL();
@@ -426,7 +468,12 @@ async function autoSignInSteps(pid, trace) {
       const look = await call(win, autofillStep, '', '', false);
       const here = `${hostOf(url)}:${look.step}`; if (here !== last) { trace.push(here); last = here; }
       if (look.step === 'bad') { markLoginBad(pid); return 'bad'; }
-      if (look.step === 'code') return 'code';
+      if (look.step === 'code') {
+        if (!savedTotp(pid)) return 'code';
+        if (!done.has('code')) { done.add('code'); codeAt = Date.now(); const code = await freshCode(pid); await call(win, fillCode, code); trace.push('code-filled'); continue; }
+        if (Date.now() - codeAt > 12000) { trace.push('code-not-accepted'); return 'code'; }
+        continue;
+      }
       if (look.step === 'in') return await provenIn(pid, trace);
       if ((look.step === 'username' || look.step === 'password') && !done.has(look.step)) {
         done.add(look.step); await call(win, autofillStep, c.u, c.p, true);
@@ -464,9 +511,13 @@ function signIn(pid, parent) {
     win.loadURL('https://auth.rxnt.com/auth/login').catch(() => {});
     (async () => {
       const end = Date.now() + 15 * 60 * 1000;
-      let lastJump = 0;
+      let lastJump = 0, codeTried = 0;
       while (!done && Date.now() < end) {
         if (win.isDestroyed()) return;
+        if (/^https:\/\/auth\.rxnt\.com\//i.test(win.webContents.getURL()) && savedTotp(pid) && Date.now() - codeTried > 20000) {
+          const look = await call(win, autofillStep, '', '', false);
+          if (look.step === 'code') { codeTried = Date.now(); await call(win, fillCode, await freshCode(pid)); }
+        }
         const r = await evaluate(win);
         if (r.state === 'ok') { clearInterval(peek); saveLogin(pid, typed.u, typed.p); await sleep(800); return finish(true); }
         // Signed in but landed on another RxNT page (EHR, billing…): go to the scheduler.
@@ -1003,6 +1054,7 @@ async function msgGet(pid, pathname) {
   try { return JSON.parse(t); } catch { return null; }   // a sign-in page instead of data
 }
 const strip = (h) => String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').trim();
+const msgSeen = {};
 async function readMessages(pid) {
   let me = await msgGet(pid, 'api/users/me');
   if (!me) {   // not signed in to messaging yet: open RxNT's dashboard once so it signs in
@@ -1021,15 +1073,19 @@ async function readMessages(pid) {
     // Read, older conversations are listed without opening them (saves dozens of requests).
     if (c.is_read && new Date(c.last_message_at) < recent) { out.push({ id: c.id, title: c.title || 'Patient', unread: false, needsReply: false, at: c.last_message_at, excerpt: String(c.excerpt || '').replace(/^You:\s*/i, '') }); continue; }
     const item = { id: c.id, title: c.title || 'Patient', unread: !c.is_read, needsReply: fromPatient, at: c.last_message_at, excerpt: String(c.excerpt || '').replace(/^You:\s*/i, '') };
+    // Speed: a conversation whose last message hasn't changed since the last read isn't opened again.
+    const seen = msgSeen[c.id];
+    if (fromPatient && seen && seen.stamp === c.last_message_at) { Object.assign(item, seen.got); out.push(item); continue; }
     if (fromPatient) {
       const m = await msgGet(pid, `api/conversations/${c.id}/messages`);
       const msgs = (m && m.data) || [];
       const last = msgs.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).pop();
       if (last) { item.excerpt = strip(last.html).slice(0, 300); item.at = last.created_at; item.needsReply = last.created_by_id !== me.id; }
+      if (m && m.data) msgSeen[c.id] = { stamp: c.last_message_at, got: { excerpt: item.excerpt, at: item.at, needsReply: item.needsReply } };
     }
     out.push(item);
   }
   return { me: { id: me.id, name: (me.profile && me.profile.name) || '' }, conversations: out };
 }
 
-module.exports = { blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };
+module.exports = { savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };

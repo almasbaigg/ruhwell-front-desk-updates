@@ -92,7 +92,7 @@ function bindCallRows() {
     const w = el.querySelector('.act-who'); if (w) w.onclick = () => whoIsThis(c.phone, loadCalls);
     const sp = el.querySelector('.act-spam'); if (sp) sp.onclick = () => markSpamFlow(c, loadCalls);
     const bl = el.querySelector('.act-block'); if (bl) bl.onclick = () => { window.api.openRingrx('block'); toast('Opened RingRx. Add the number to your block list there.'); };
-    const ns = el.querySelector('.act-notspam'); if (ns) ns.onclick = async () => { await window.api.markSpam(c.phone, false); toast('Not Spam'); loadCalls(); };
+    const ns = el.querySelector('.act-notspam'); if (ns) ns.onclick = async () => { await window.api.markSpam(c.phone, false); toast('Moved out of Spam'); loadCalls(); };
     const pl = el.querySelector('.act-play'); if (pl) pl.onclick = () => playVoicemail(c, el.querySelector('.vm-player'), pl);
     const tr = el.querySelector('em.vm'); if (tr) tr.onclick = () => { tr.classList.toggle('full'); if (c.voicemail && !c.heardAt) { window.api.markHeard(c.id, true, c.vmId); c.heardAt = Date.now(); } };
     const d = el.querySelector('.act-done'); if (d) d.onclick = async () => { await window.api.markDone('c', c.phone); bumpDone(); toast('Marked done'); loadCalls(); };

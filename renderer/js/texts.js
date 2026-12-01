@@ -94,7 +94,7 @@ async function openThread(phone, keepDraft) {
   $('tx-unread').onclick = async () => { await window.api.markUnseen(phone); txOpen = null; toast('Marked unread', async () => { await window.api.markSeen(phone); loadTexts(true); }); loadTexts(true); };
   if ($('tx-spam')) $('tx-spam').onclick = () => markSpamFlow(t, () => { txOpen = null; loadTexts(true); });
   if ($('tx-block')) $('tx-block').onclick = () => { window.api.openRingrx('block'); toast('Opened RingRx. Add the number to your block list there.'); };
-  if ($('tx-notspam')) $('tx-notspam').onclick = async () => { await window.api.markSpam(phone, false); toast('Not Spam'); loadTexts(true); };
+  if ($('tx-notspam')) $('tx-notspam').onclick = async () => { await window.api.markSpam(phone, false); toast('Moved out of Spam'); loadTexts(true); };
   if ($('tx-who')) $('tx-who').onclick = () => whoIsThis(phone, () => loadTexts(true));
   if ($('tx-comp')) {
     const rebind = () => { $('tx-comp').querySelector('.composer').outerHTML = composerHTML(p, { rows: 3, placeholder: 'Write a reply…' }); bindComposer($('tx-comp'), p, rebind); };

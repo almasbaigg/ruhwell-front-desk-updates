@@ -67,6 +67,22 @@ async function paintHealth() {
     $('s-rxnt-forget2').classList.toggle('hidden', !has);
     if (has) $('s-rxnt-forget2').onclick = $('s-rxnt-forget').onclick = async () => { const ok = await window.api.rxntForgetLogin(); toast(ok ? 'Saved RxNT sign-in removed' : "Couldn't remove the saved sign-in. Try again."); paintHealth(); };
   });
+  // Authenticator: the app types RxNT's 6-digit code itself once the setup key is added.
+  window.api.rxntTotpHas().then((has) => {
+    const line = $('s-rxnt-totp'), b = $('s-rxnt-totp-btn'); if (!b) return;
+    if (line) line.textContent = has ? 'Verification codes filled in automatically' : '';
+    b.textContent = has ? 'Stop Filling In Codes' : 'Fill In Codes Automatically';
+    b.onclick = async () => {
+      closeMenus();
+      if (has) { if (!(await askConfirm('Stop filling in RxNT verification codes? You will type them from your phone again.', { ok: 'Stop' }))) return; await window.api.rxntTotpForget(); toast('Verification codes off. Type them from your phone.'); return paintHealth(); }
+      const k = await askText("Paste RxNT's authenticator setup key (the text under \"Can't scan the code?\" when you set up the authenticator)", '', { ok: 'Save Key' });
+      if (!k) return;
+      const r = await window.api.rxntTotpSet(k);
+      if (r.error) return toast(r.error, null, 'bad');
+      toast(`Saved. Code right now: ${r.code.slice(0, 3)} ${r.code.slice(3)} (should match your phone)`, null, 'ok');
+      paintHealth();
+    };
+  });
   window.api.faxLoginState().then((has) => {
     const el = $('s-dox-saved'); if (!el) return;
     el.innerHTML = has === 'ok' ? `Sign-in saved, so the app signs itself back in. <button class="link-btn" id="s-dox-forget">Forget It</button>`

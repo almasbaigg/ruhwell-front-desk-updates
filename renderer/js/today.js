@@ -395,7 +395,7 @@ function laterMenu(anchor, it) {
     if (b.dataset.dh) { await window.api.snooze(it.key, DONE_HERE()); toast('Done here. It stays in RxNT, and comes back only if it changes.', async () => { await window.api.snooze(it.key, 0); (laneForce = true, loadToday()); }); (laneForce = true, loadToday()); return; }
     if (b.dataset.pick) { pickLaterTime(it); return; }
     if (b.dataset.ignore) { await window.api.ignoreNumber(it.phone, true); toast('Number ignored. It won\'t show here again.'); }
-    else { const until = Number(b.dataset.t); document.querySelectorAll(`[data-key="${CSS.escape(it.key || '')}"]`).forEach((r) => r.classList.add('leaving')); await window.api.snooze(it.key, until); toast(`Snoozed until ${fmtTime(new Date(until))}`, async () => { await window.api.snooze(it.key, 0); (laneForce = true, loadToday()); }); }
+    else { const until = Number(b.dataset.t); document.querySelectorAll(`[data-key="${CSS.escape(it.key || '')}"]`).forEach((r) => r.classList.add('leaving')); await window.api.snooze(it.key, until); toast(`Later · back ${fmtTime(new Date(until))}`, async () => { await window.api.snooze(it.key, 0); (laneForce = true, loadToday()); }); }
     (laneForce = true, loadToday());
   }));
 }
@@ -467,7 +467,7 @@ function staleSources(st) {
 function visitBrief(v) {
   const d = digits(v.phone), name = fullName(v).toLowerCase(), out = [];
   for (const it of todayItems) {
-    if (it.sec === 'rx' && it.rxItem && String(it.rxItem.patient || '').toLowerCase() === name) out.push(it.rxItem.kind === 'refill' ? 'refill pending' : it.rxItem.kind === 'failed' ? 'Rx failed to send' : 'Rx pending');
+    if (it.sec === 'rx' && it.rxItem && String(it.rxItem.patient || '').toLowerCase() === name) out.push(it.rxItem.kind === 'refill' ? 'refill pending' : it.rxItem.kind === 'failed' ? 'Prescription didn\'t send' : 'Rx pending');
     else if (d && it.phone === d && it.kind === 'text') out.push(`texted ${ago(it.at)}`);
     else if (d && it.phone === d && it.kind === 'call') out.push(`missed call ${ago(it.at)}`);
   }

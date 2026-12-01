@@ -23,6 +23,8 @@ const dayLabel = (iso) => { const d = new Date(iso), t = new Date(); t.setHours(
 const waitLabel = (iso) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 && m < 600 ? ` ${m % 60} m` : ''}` : `${Math.floor(m / 1440)} d`; };
 const ago = (iso) => { if (!iso) return 'never'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
 const isMac = navigator.platform.toLowerCase().includes('mac');
+// Quick task works from anywhere on the computer: say so where tasks are added.
+document.addEventListener('DOMContentLoaded', () => { const i = document.getElementById('cl-input'); if (i) i.placeholder = `Add a task…  (${isMac ? '⌘⇧Space' : 'Ctrl+Shift+Space'} from anywhere)`; });
 // Small remembered choices (filters), kept on this computer only.
 const remember = (k, v) => { try { localStorage.setItem('rfd-' + k, v); } catch {} };
 const recall = (k, d) => { try { return localStorage.getItem('rfd-' + k) || d; } catch { return d; } };
@@ -313,7 +315,7 @@ function minorBadge(p, rec, clickable = true) {
   return `<span class="pill amber ${clickable ? 'click act-parent' : ''}">${I.user}Minor · add parent</span>`;
 }
 function parentModal(rec, after) {
-  if (!rec) return toast('This patient hasn\'t synced yet. Try again shortly.');
+  if (!rec) return toast('This patient isn\'t loaded from RxNT yet. Try again in a minute.');
   openModal(`<h2>Parent or guardian</h2><p class="muted small">${esc(fullName(rec))} · ${esc(fmtPhone(rec.phone) || 'No phone')}</p>
     <label class="field"><span>Name used in the greeting</span><input id="pm-name" value="${esc(rec.contactName || '')}" placeholder="e.g. Sarah"></label>
     <label class="check"><input type="checkbox" id="pm-to" ${rec.contactType !== 'patient' ? 'checked' : ''}><span></span>This number belongs to the parent</label>

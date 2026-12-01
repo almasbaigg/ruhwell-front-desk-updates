@@ -181,6 +181,17 @@ function setRxntFlag(id, v) { const s = store.settings.get(); s.rxntConnected = 
 ipcMain.handle('optout:status', (_e, phone) => { const d = String(phone || '').replace(/\D/g, '').slice(-10); return (store.inbound.get().optOut || {})[d] || null; });
 ipcMain.handle('optout:clear', (_e, phone) => { comms.clearOptOut([String(phone || '').replace(/\D/g, '').slice(-10)]); return true; });
 ipcMain.handle('rxnt:forgetLogin', () => rxnt.forgetLogin(pid()));
+// Authenticator setup key: saved encrypted; the app then types RxNT's 6-digit code itself. Returns the current code
+// so it can be compared with the phone app once.
+ipcMain.handle('rxnt:totp:has', () => !!rxnt.savedTotp(pid()));
+ipcMain.handle('rxnt:totp:set', (_e, key) => {
+  const id = pid(); const code = rxnt.saveTotp(id, key);
+  if (!code) return { error: "That doesn't look like an authenticator setup key." };
+  diag('rxnt', 'authenticator key saved'); rxnt.clearCodeWait(id);
+  if (!store.settings.get().rxntConnected?.[id] && rxnt.savedLogin(id)) rxnt.autoSignIn(id).catch(() => {});
+  return { ok: true, code };
+});
+ipcMain.handle('rxnt:totp:forget', () => rxnt.forgetTotp(pid()));
 ipcMain.handle('rxnt:hasLogin', () => { const c = rxnt.savedLogin(pid()); return c ? (c.bad ? 'bad' : 'ok') : ''; });
 ipcMain.handle('app:info', () => ({ platform: process.platform, version: app.getVersion(), dataDir: store.dataDir() }));
 ipcMain.handle('update:status', () => updater.status());
@@ -525,6 +536,10 @@ function ringrxRead(ids) {
 function retryRingrxReads() { const p = store.callbacks.get().rrPending || []; if (p.length) ringrxRead(p.slice(0, 50)); }
 // RxNT portal messages (sidebar chat): read-only, alert on new patient messages.
 let portal = { at: null, error: null, me: null, conversations: [] };
+// Speed: the last portal read is kept (encrypted, on this computer) so after a restart the list shows at once
+// instead of blank until RxNT answers.
+app.whenReady().then(() => { try { const v = store.raw.readSecure('portal.bin', null); if (v && Array.isArray(v.conversations) && !portal.at) portal = { ...v, error: null }; } catch {} });
+const savePortal = () => { try { store.raw.writeSecure('portal.bin', { at: portal.at, me: portal.me, conversations: portal.conversations, seeded: portal.seeded }); } catch {} };
 async function refreshPortal() {
   const id = pid(); if (!id || !store.settings.get().rxntConnected?.[id]) return { skipped: 'RxNT not connected' };
   const gen = runGen.portal || 0;   // a read that timed out (or was replaced by a newer one) must not write over newer data
@@ -541,7 +556,7 @@ async function refreshPortal() {
     for (const p of fresh) store.patients.update(p.key, { firstSeenAt: nowIso });   // shows a "New" tag in Patients for a week
     if (fresh.length) watcher.addEvents(fresh.map((c) => ({ kind: 'portal', text: `RxNT portal message from ${c.title}` })));
     }
-    send('comms-updated', true); send('sync', syncStatus());
+    savePortal(); send('comms-updated', true); send('sync', syncStatus());
   } catch (e) { portal = { ...portal, error: 'failed', failedAt: new Date().toISOString() }; }
   return portal;
 }

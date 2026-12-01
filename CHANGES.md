@@ -3,10 +3,7 @@
 ## OPEN LIST (not built yet; kept current)
 Still to build:
 - Delete addressed reports/diagnostics from the GitHub repo after each release (needs Claude's GitHub access to ruhwell-diagnostics).
-- Mac pass of the whole UI on Maria's Mac.
-- Speed: draw only visible fax pages; re-read only changed portal conversations; show the last snapshot instead of blank screens while syncing.
-- RxNT authenticator code autofill.
-- Polish: quick-task shortcut hint; wording pass across remaining screens.
+- Mac pass of the whole UI on Maria's Mac (needs her screenshots or Problem or Idea reports; can't be run here).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts.
 Deferred by Almas: "Wants a call back" flag; AI email sorting (Gmail Primary used instead).
 Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-visit readiness line; refill follow-through; a "waiting on" queue; end-of-day handoff to tomorrow.
@@ -378,6 +375,11 @@ Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-v
 - Optionally: a one-time "copy sign-ins from my other computer" step.
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
+
+## 3.4.1 (Windows + Mac)
+- RxNT verification codes filled in automatically: Settings → Accounts → RxNT ⋯ → Fill In Codes Automatically, paste the authenticator setup key once (saved encrypted on this computer). The quiet sign-in and the Sign In window then type the 6-digit code themselves (and tick "remember this device" if RxNT offers it). If RxNT refuses a code, it stops and asks, never retries in a loop. Stop Filling In Codes removes the key.
+- Faster: long faxes draw the first two pages at once and the rest as you scroll; unchanged portal conversations aren't reopened on each check; the last portal and prescription lists show right after a restart (with their real time) instead of blank.
+- Wording: task box shows the quick-task shortcut (Ctrl+Shift+Space / ⌘⇧Space from anywhere); "Moved out of Spam"; "Later · back …"; "Prescription didn't send"; "No 10-digit phone number on file"; "This patient isn't loaded from RxNT yet".
 
 ## 3.4.0 (Windows + Mac)
 - Later done gently: items on Later leave each section's To Do too (Calls, Texts, Faxes, Emails); they come back marked "Back · put off 2×" with when first put off; 2nd time no "Next week"; 3rd time no Later, only Do It Now / Add to Checklist With a Time / Done; focus meter notes "N put off twice".

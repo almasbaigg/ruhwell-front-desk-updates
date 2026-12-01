@@ -17,7 +17,7 @@ function messageModal(src, preset) {
     bindChannelTabs(p);
     const mmSubId = `ob-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;   // one per open window, kept for retries
     const build = () => {
-      if (digits(p.phone).length !== 10) { toast('No valid phone number.'); return null; }
+      if (digits(p.phone).length !== 10) { toast('No 10-digit phone number on file.'); return null; }
       if (!finalMessage(p)) { toast('Write a message first.'); return null; }
       const it = itemFor(p);
       if (it.blocked) { toast(it.blocked); return null; }
