@@ -105,6 +105,16 @@ function createWindow() {
   let sizeT = null;
   const logSize = () => { clearTimeout(sizeT); sizeT = setTimeout(() => { if (!win || win.isDestroyed()) return; const [w, h] = win.getSize(), d = screen.getDisplayMatching(win.getBounds()); diag('app', 'window', { w, h, scale: d.scaleFactor, screen: `${d.workArea.width}x${d.workArea.height}`, max: win.isMaximized(), dark: require('electron').nativeTheme.shouldUseDarkColors }); }, 1500); };
   win.on('resize', logSize); win.once('ready-to-show', logSize);
+  // Which screen the window is on, and screens appearing, disappearing or changing (helps explain a window
+  // jumping between monitors). Moves are logged once they settle; ids are the OS's display numbers.
+  let moveT = null, lastDisp = null;
+  win.on('move', () => { clearTimeout(moveT); moveT = setTimeout(() => { if (!win || win.isDestroyed()) return; const d = screen.getDisplayMatching(win.getBounds()); if (d.id !== lastDisp) { diag('app', 'window on screen', { display: d.id, scale: d.scaleFactor, from: lastDisp == null ? 'start' : lastDisp }); lastDisp = d.id; } }, 1500); });
+  if (!createWindow.screensWatched) {
+    createWindow.screensWatched = true;
+    screen.on('display-added', (_e, d) => diag('app', 'screen added', { display: d.id, scale: d.scaleFactor, n: screen.getAllDisplays().length }));
+    screen.on('display-removed', (_e, d) => diag('app', 'screen removed', { display: d.id, n: screen.getAllDisplays().length }));
+    screen.on('display-metrics-changed', (_e, d, what) => diag('app', 'screen changed', { display: d.id, scale: d.scaleFactor, what: (what || []).join('+') }));
+  }
   if (store.settings.get().windowMax) win.maximize();
 }
 function showWindow() { if (!win || win.isDestroyed()) createWindow(); win.show(); win.focus(); }
@@ -122,7 +132,7 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Ruhwell Front Desk', click: showWindow },
     { label: 'Quick task…', accelerator: 'CommandOrControl+Shift+Space', click: () => openCapture() },
-    { label: 'Sync now', click: () => Object.values(RUN).forEach((f) => Promise.resolve().then(f).catch(() => {})) },
+    { label: 'Sync now', click: () => Object.keys(RUN).filter(sourceOn).forEach((k) => runPart(k, 'tray').catch(() => {})) },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
@@ -136,6 +146,7 @@ const pid = () => store.settings.get().currentProfile;
 let confirming = null;
 // If RxNT really did sign us out, sign back in with the saved sign-in first; only ask when that can't work.
 async function rxntSignedOut(id) {
+  if (rxnt.blockedAuth(id) || userOut('rxnt')) return true;
   if (!confirming) confirming = (async () => {
     const r = await rxnt.status(id);
     if (r.connected || r.unknown) return false;
@@ -192,6 +203,7 @@ ipcMain.handle('accounts:verify', () => {
   if (!verifying) verifying = (async () => {
     const id = pid(); if (!id) return { rxnt: false, ringrx: false };
     const rxCheck = (async () => {
+      if (rxnt.blockedAuth(id) || userOut('rxnt')) return false;
       let r = await rxnt.status(id).catch(() => ({ connected: false, unknown: true }));
       if (r.connected) { setRxntFlag(id, true); return true; }
       if (r.unknown) return !!store.settings.get().rxntConnected?.[id];   // couldn't tell (offline): don't ask yet
@@ -347,7 +359,9 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); const x = new Date(y, m - 1, d + n); return ymd(x); };
 app.whenReady().then(() => { try { const saved = store.raw.readSecure('daycache.bin', {}); const keepFrom = ymd(new Date(Date.now() - 864e5)); for (const [d, v] of Object.entries(saved || {})) if (d >= keepFrom && v && v.items) dayCache[d] = { ...v, saved: true }; } catch {} });
 async function loadDay(date, priority = 'low') {
+  if (userOut('rxnt') || rxnt.blockedAuth(pid())) return { needsLogin: true };
   const key = date + priority;
+  if (isMac && dozing && !recentMacInput()) return { error: 'waiting for wake' };
   if (inFlight[key]) return inFlight[key];
   return (inFlight[key] = loadDayNow(date, priority).finally(() => delete inFlight[key]));
 }
@@ -366,19 +380,20 @@ async function loadDayNow(date, priority) {
       const keep = prev.items.filter((i) => !have.has(String(i.appointmentId)) && (i.seenIn || []).length === 1 && i.seenIn[0] === 'availability');
       if (keep.length) r = { ...r, items: [...r.items, ...keep].sort((a, b) => String(a.start).localeCompare(String(b.start))) };
     }
+    // Compare the same sources on both sides. dayCache already includes today's EHR rows.
+    if (date === ymd(new Date())) mergeEhrToday(r);
     // A day that suddenly lost most of its visits is read again before it's believed (a half-loaded page looks the same).
     // Believed only when a second read shows exactly the same visits as the first suspicious one.
     const before = prev && prev.items ? prev.items.length : 0, ids = r.items.map((i) => String(i.appointmentId)).sort().join(',');
     if (!r.closed && before >= 2 && r.items.length <= Math.floor(before / 2)) {
       const seen = dropSeen[date];
       if (!(seen && Date.now() - seen.at < 20 * 60000 && seen.ids === ids)) {
-        dropSeen[date] = { at: Date.now(), ids }; diag('schedule', 'sudden drop held', { from: before, to: r.items.length });
+        dropSeen[date] = { at: Date.now(), ids }; diag('schedule', 'sudden drop held', { from: before, to: r.items.length, day: Math.round((new Date(date) - new Date(ymd(new Date()))) / 864e5), sched: r.items.filter((i) => !(i.seenIn || []).includes('ehr') || (i.seenIn || []).length > 1).length, ehrOnly: r.items.filter((i) => (i.seenIn || []).length === 1 && i.seenIn[0] === 'ehr').length, availOnly: r.items.filter((i) => (i.seenIn || []).length === 1 && i.seenIn[0] === 'availability').length });
         return { error: 'fewer visits than before; checking again before showing it' };
       }
     }
     delete dropSeen[date];
   }
-  if (r.items && date === ymd(new Date())) mergeEhrToday(r);
   if (r.items) {
     if (!userOut('rxnt')) setRxntFlag(id, true);   // a read that finishes after a sign-out doesn't sign back in
     dayCache[date] = { ...r, at: Date.now() }; saveDayCache();
@@ -647,9 +662,10 @@ const shownChart = {};   // fax id -> { internalId, chart, key, at }
 ipcMain.handle('fax:findChart', async (_e, key, faxId) => {
   const p = store.patients.all()[key]; if (!p) return { error: 'nopatient' };
   if (!store.settings.get().rxntConnected?.[pid()]) return { error: 'signin' };
-  const r = await rxnt.findChart(pid(), { patientId: p.patientId, first: p.first, last: p.last, dob: p.dob });
+  const profile = pid();
+  const r = await rxnt.findChart(profile, { patientId: p.patientId, first: p.first, last: p.last, dob: p.dob });
   if (r.needsLogin) { rxntSignedOut(pid()); return { error: 'signin' }; }
-  if (r.patient && faxId) shownChart[String(faxId)] = { internalId: String(r.patient.internalId), chart: r.patient.chart, key, at: Date.now() };
+  if (r.patient && faxId) shownChart[String(faxId)] = { profile, internalId: String(r.patient.internalId), chart: r.patient.chart, key, at: Date.now() };
   return r;
 });
 // Step 2: file it. One filing at a time; the fax is claimed and the attempt saved before anything is pressed
@@ -661,45 +677,69 @@ const faxTitle = (f) => {
   const date = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
   return { date, title: `Fax ${String(f.id).replace(/[^a-z0-9]/gi, '').slice(0, 8)} – ${String(f.from || f.number || 'Doximity').replace(/\s+/g, ' ').slice(0, 36)} – ${date}` };
 };
-ipcMain.handle('fax:file', async (_e, { id, internalId, category, confirmed, again }) => {
+// Every filing attempt is logged with how far it got and why it stopped (no names, chart numbers or titles).
+ipcMain.handle('fax:file', async (_e, args) => {
+  const t0 = Date.now(), aid = Math.random().toString(36).slice(2, 7);
+  diag('fax', 'file start', { attempt: aid, again: !!(args && args.again) });
+  let r;
+  try { r = await fileFax(args || {}); } catch (e) { r = { error: 'exception', why: { msg: String(e && e.message || e).slice(0, 80) } }; }
+  const w = r && r.why ? Object.entries(r.why).map(([k, v]) => `${k}:${v}`).join(' ') : '';
+  diag('fax', r && r.ok ? 'file ok' : 'file stopped', { attempt: aid, result: r && r.ok ? 'ok' : (r && r.error) || 'unknown', step: (r && r.step) || '', why: w, ms: Date.now() - t0 });
+  if (r) { delete r.why; delete r.step; }
+  return r;
+});
+async function fileFax({ id, internalId, category, confirmed, again }) {
   id = String(id);
   if (confirmed !== true || !internalId) return { error: 'confirm' };
   const shown = shownChart[id];
-  if (!shown || shown.internalId !== String(internalId) || Date.now() - shown.at > 20 * 60000) return { error: 'confirm' };   // must be the chart she just saw
+  if (!shown || shown.profile !== pid() || shown.internalId !== String(internalId) || Date.now() - shown.at > 20 * 60000) return { error: 'confirm' };   // must be the chart she just saw
   if (!shown.chart) return { error: 'nochart' };   // no chart number from RxNT: don't file
   if (filingNow) return { error: 'busy' };
   const f = faxes.list().find((x) => x.id === id); const file = faxes.pdf(id);
   if (!f || !file) return { error: 'nofile' };
-  if (f.status === 'filed') return { error: 'already' };
+  if (f.status === 'filed' || f.filed || f.attempt?.state === 'done') return { error: 'already' };
   filingNow = true;   // claimed (synchronously, before any await)
   try {
     const { date, title } = faxTitle(f);
     const prev = f.attempt;
     if (prev && ['saving', 'uncertain'].includes(prev.state)) {   // a past attempt may have saved: check only
-      const v = await rxnt.verifyInChart(pid(), prev.internalId, prev.title);
+      // An unsettled try in one chart blocks uploading into a different chart until it's sorted out.
+      if (String(prev.internalId) !== String(internalId)) return { error: 'previous-chart', chart: prev.chart };
+      const v = await rxnt.verifyInChart(prev.profile || shown.profile, prev.internalId, prev.title);
       if (v.needsLogin) { rxntSignedOut(pid()); return { error: 'signin' }; }
       if (v.unknown) return { error: 'uncertain' };   // couldn't read the chart: never treat that as "not there"
       if (v.found) { faxes.update(id, { status: 'filed', doneAt: new Date().toISOString(), filed: { chart: prev.chart, title: prev.title, at: new Date().toISOString() }, attempt: { ...prev, state: 'done' } }); activity.add('RxNT', 'fax-filed', { fax: id.slice(0, 12), chart: prev.chart, document: prev.title, verified: 'yes', note: 'found on re-check' }); send('sync', syncStatus()); return { ok: true, title: prev.title }; }
-      // Not in the chart. A new upload needs Maria to say so explicitly ("upload again"), never automatically.
+      // A negative search can't rule out a delayed Save. Upload again only when Maria says it's really not there
+      // (after looking in RxNT) and at least 15 minutes after the earlier try; never automatically.
       activity.add('RxNT', 'fax-filed', { fax: id.slice(0, 12), chart: prev.chart, verified: 'no', note: 'earlier attempt not found in chart' }, false);
-      if (again !== true) return { error: 'notfound-after', chart: prev.chart };
+      if (again !== true || Date.now() - new Date(prev.at || 0) < 15 * 60000) return { error: 'notfound-after', chart: prev.chart, waitMin: Math.max(0, Math.ceil((15 * 60000 - (Date.now() - new Date(prev.at || 0))) / 60000)) };
     }
-    faxes.update(id, { attempt: { state: 'uploading', internalId: String(internalId), chart: shown.chart, title, at: new Date().toISOString() } });
+    // Before any first upload: is this exact fax (its title carries the fax id) already in the chart? It may have been
+    // filed from the other computer. Found: mark filed, no upload. Can't tell: go ahead (nothing points to a copy).
+    if (!prev) {
+      const v0 = await rxnt.verifyInChart(shown.profile, String(internalId), title).catch(() => ({ unknown: true }));
+      if (v0.needsLogin) { rxntSignedOut(pid()); return { error: 'signin', step: 'precheck' }; }
+      if (v0.found) { faxes.update(id, { status: 'filed', doneAt: new Date().toISOString(), filed: { chart: shown.chart, title, at: new Date().toISOString() }, attempt: { state: 'done', internalId: String(internalId) } }); activity.add('RxNT', 'fax-filed', { fax: id.slice(0, 12), chart: shown.chart, document: title, verified: 'yes', note: 'already in chart, not uploaded again' }); send('sync', syncStatus()); return { ok: true, title, already: true }; }
+    }
+    faxes.update(id, { attempt: { state: 'uploading', profile: shown.profile, internalId: String(internalId), chart: shown.chart, title, at: new Date().toISOString() } });
     const ext = file.mime === 'image/tiff' ? 'tif' : 'pdf';
-    const r = await rxnt.uploadToChart(pid(), internalId, file.data, { fileName: `Fax ${date.replace(/\//g, '-')}.${ext}`, title, category: category || 'Other', docDate: date, mime: file.mime,
-      onSaving: () => faxes.update(id, { attempt: { state: 'saving', internalId: String(internalId), chart: shown.chart, title, at: new Date().toISOString() } }) });
-    activity.add('RxNT', 'fax-filed', { fax: id.slice(0, 12), chart: shown.chart, document: title, confirmed_by: 'Maria (in app)', verified: r.ok ? 'yes' : 'no', reason: r.error || '' }, !!r.ok);
+    const r = await rxnt.uploadToChart(shown.profile, internalId, file.data, { fileName: `Fax ${date.replace(/\//g, '-')}.${ext}`, title, category: category || 'Other', docDate: date, mime: file.mime,
+      onSaving: () => {
+        const attempt = { state: 'saving', profile: shown.profile, internalId: String(internalId), chart: shown.chart, title, at: new Date().toISOString() };
+        if (!faxes.update(id, { attempt })) throw new Error('Unable to record fax attempt');
+      } });
+    activity.add('RxNT', 'fax-filed', { fax: id.slice(0, 12), chart: shown.chart, document: title, confirmed_by: `${(store.settings.get().userName || 'Staff').slice(0, 20)} (in app)`, verified: r.ok ? 'yes' : 'no', reason: r.error || '' }, !!r.ok);
     if (r.needsLogin) { faxes.update(id, { attempt: null }); rxntSignedOut(pid()); return { error: 'signin' }; }
     if (r.ok) {
       faxes.update(id, { status: 'filed', doneAt: new Date().toISOString(), filed: { chart: shown.chart, title, at: new Date().toISOString() }, attempt: { state: 'done', internalId: String(internalId), chart: shown.chart, title } });
       delete shownChart[id]; send('sync', syncStatus());
       return { ok: true, title };
     }
-    if (r.error === 'uncertain') { faxes.update(id, { attempt: { state: 'uncertain', internalId: String(internalId), chart: shown.chart, title, at: new Date().toISOString() } }); return { error: 'uncertain' }; }
+    if (r.error === 'uncertain') { diag('fax', 'file uncertain', { step: r.step || '', reply: (r.why && r.why.reply) || '' }); faxes.update(id, { attempt: { state: 'uncertain', profile: shown.profile, internalId: String(internalId), chart: shown.chart, title, at: new Date().toISOString() } }); return { error: 'uncertain' }; }
     faxes.update(id, { attempt: null });   // nothing was saved (stopped before Save)
-    return { error: r.error || 'failed' };
+    return { error: r.error || 'failed', step: r.step, why: r.why };
   } finally { filingNow = false; }
-});
+}
 // Voicemail audio. Finds the recording's message id if the call doesn't have it yet; failures are logged
 // (status and type only) so a "didn't play" can be traced.
 ipcMain.handle('comms:vmAudio', async (_e, vmId, media) => {
@@ -883,17 +923,28 @@ let napBlock = null;
 function napGuard() { const busy = Object.keys(inflight).length > 0; if (busy && napBlock === null) napBlock = powerSaveBlocker.start('prevent-app-suspension'); else if (!busy && napBlock !== null) { try { powerSaveBlocker.stop(napBlock); } catch {} napBlock = null; } }
 const runMeta = {};   // k -> { t0, expire } so a wall-clock check can end runs that a sleep froze
 function runPart(k, how = 'timer') {
+  if (SOURCE_OF[k] === 'RxNT' && (userOut('rxnt') || rxnt.blockedAuth(pid()))) return Promise.resolve({ kind: 'skipped', why: 'RxNT sign-in needed' });
   if (inflight[k]) return inflight[k];
   syncRunning[k] = true; lastSync[k] = Date.now(); runGen[k] = (runGen[k] || 0) + 1;
   const t0 = Date.now(); let timer;
   const deadline = new Promise((res) => {
-    const expire = (why) => { runGen[k] = (runGen[k] || 0) + 1; try { ABORT[k] && ABORT[k](); } catch {} res({ error: why }); };
+    let expired = false;
+    const expire = (why) => {
+      if (expired || runMeta[k]?.expire !== expire) return;
+      expired = true;
+      runGen[k] = (runGen[k] || 0) + 1;
+      res({ error: why });
+      try { ABORT[k]?.(); } catch {}
+    };
     runMeta[k] = { t0, expire };
     timer = setTimeout(() => expire(`timed out after ${DEADLINE_MIN[k]} min`), DEADLINE_MIN[k] * 60000);
   });
   diag(k, 'start', { how });
   inflight[k] = Promise.race([Promise.resolve().then(RUN[k]).catch((e) => ({ error: String((e && e.message) || e || 'error').slice(0, 120) })), deadline]).then((r) => {
     clearTimeout(timer); delete runMeta[k];
+    if (r?.ok && Date.now() - t0 >= DEADLINE_MIN[k] * 60000) {
+      r = { error: 'result arrived after deadline' };
+    }
     const o = outcomeOf(k, r), every = normalEvery(k);
     syncRunning[k] = false; delete inflight[k];
     if (o.kind === 'skipped') {
@@ -921,19 +972,33 @@ function runPart(k, how = 'timer') {
 // Wall-clock check (timers pause while a Mac sleeps): any run older than its limit ends now, so a wake never
 // leaves everything hanging for 15 minutes. Also notices when timers were frozen (sleep or App Nap).
 let lastTick = Date.now(), dozing = false;   // dozing: went to sleep and nobody has used the computer since
+function recentMacInput() {
+  try { return powerMonitor.getSystemIdleState(120) === 'active'; }
+  catch { return false; }
+}
 function staleRunCheck(reason) {
   const now = Date.now();
-  if (now - lastTick > 60000) diag('app', 'timers were paused', { s: Math.round((now - lastTick) / 1000), reason });
+  if (now - lastTick > 60000) {
+    diag('app', 'timers were paused', { s: Math.round((now - lastTick) / 1000), reason });
+    if (isMac && !recentMacInput()) dozing = true;
+  }
   lastTick = now;
   for (const [k, m] of Object.entries(runMeta)) if (now - m.t0 > DEADLINE_MIN[k] * 60000) { diag(k, 'ended stale run', { reason, min: Math.round((now - m.t0) / 60000) }); m.expire(`stopped after a sleep (${reason})`); }
 }
-setInterval(() => { staleRunCheck('tick'); if (dozing) { try { if (powerMonitor.getSystemIdleTime() < 120) { dozing = false; diag('app', 'back in use'); syncDue(2); } } catch { dozing = false; } } }, 15000);
+setInterval(() => {
+  staleRunCheck('tick');
+  if (dozing && recentMacInput() && net.isOnline()) {
+    dozing = false;
+    syncDue(2);
+  }
+}, 15000);
 function syncDue(maxAgeMin) {
+  staleRunCheck('dispatch');   // the planner timer can fire before the watchdog after wake
   if (!net.isOnline()) return;   // offline: nothing to read; saved data stays on screen and catch-up runs when it's back
   if (dozing) return;            // after a sleep, wait for a real wake (see catchUp)
   const busy = busyNow(), now = Date.now();
   for (const [k, [b, q]] of Object.entries(PLAN)) {
-    if (inflight[k] || !sourceOn(k)) continue;   // never two runs of the same source at once
+    if (inflight[k] || !sourceOn(k) || (SOURCE_OF[k] === 'RxNT' && (userOut('rxnt') || rxnt.blockedAuth(pid())))) continue;   // never two runs of the same source at once
     // After wake / back online (maxAgeMin given), every part that's overdue is read now, not just a few.
     const every = maxAgeMin != null && k !== 'patients' ? Math.min(maxAgeMin, b) : busy ? b : q;
     if (now - lastSync[k] < every * 60000) continue;
@@ -1003,7 +1068,7 @@ function accountHealth() {
   const rxOn = !!store.settings.get().rxntConnected?.[id];
   const fxSet = (store.settings.get().faxes || {}).signedIn || faxes.savedLogin();
   return {
-    rxnt: lvl('RxNT', ['schedule', 'rx', 'portal'], rxOn ? '' : rxntNeeds || 'signin'),
+    rxnt: lvl('RxNT', ['schedule', 'rx', 'portal'], rxnt.blockedAuth(id) || (rxOn ? '' : rxntNeeds || 'signin')),
     ringrx: lvl('RingRx', ['comms'], rr.connected ? '' : rr.needsCode ? 'code' : 'signin'),
     gmail: lvl('Gmail', ['gmail'], g.error === 'signin' || (!g.connected && !lastOk.gmail) ? 'signin' : ''),
     doximity: userOut('faxes') ? { level: 'off', state: 'off', why: 'signed out', short: '' } : !fxSet ? { level: 'off', state: 'off', why: 'not set up', short: '' }
@@ -1025,16 +1090,16 @@ function catchUp(why = 'wake') {
   // Once online: everything not read in the last 2 minutes.
   // A Mac can wake briefly with the lid closed (Power Nap): don't start syncing then. Wait until someone is
   // actually using the computer (idle under 2 minutes) or the screen is unlocked.
-  const active = () => { try { return powerMonitor.getSystemIdleTime() < 120; } catch { return true; } };
+  const active = recentMacInput;
   const tryNow = () => { if (net.isOnline() && active()) { dozing = false; setTimeout(() => syncDue(2), 3000); } else if (Date.now() - t0 < 30 * 60000) setTimeout(tryNow, Date.now() - t0 > 60000 ? 15000 : 3000); };
   setTimeout(tryNow, 4000);
 }
 app.whenReady().then(() => {
   powerMonitor.on('resume', () => catchUp('resume'));
-  powerMonitor.on('unlock-screen', () => { dozing = false; staleRunCheck('unlock'); diag('app', 'unlocked'); syncDue(15); });
+  powerMonitor.on('unlock-screen', () => { staleRunCheck('unlock'); dozing = false; diag('app', 'unlocked'); syncDue(15); });
   powerMonitor.on('suspend', () => { dozing = true; diag('app', 'sleep'); });
   powerMonitor.on('lock-screen', () => diag('app', 'locked'));
-  try { powerMonitor.on('user-did-become-active', () => { dozing = false; staleRunCheck('active'); syncDue(15); }); } catch {}
+  try { powerMonitor.on('user-did-become-active', () => { staleRunCheck('active'); dozing = false; syncDue(15); }); } catch {}
   setInterval(() => { const on = net.isOnline(); if (on && !wasOnline) catchUp(); wasOnline = on; }, 20000);
   // Mac: keep macOS from napping the app while its window is hidden during office hours, so checks
   // and alerts stay on time. Released outside office hours to save battery.
@@ -1178,7 +1243,7 @@ app.whenReady().then(() => timer.init({
   menuBar: (txt) => { if (!tray || tray.isDestroyed()) return; if (isMac) tray.setTitle(txt ? ` ${txt}` : ''); tray.setToolTip(txt ? `Ruhwell Front Desk · timer ${txt}` : 'Ruhwell Front Desk'); },
   onEnd: (label) => {
     if (Notification.isSupported()) {
-      const n = new Notification({ title: label ? `Time's up: ${label}` : "Time's up", body: 'Open to add 5 minutes or finish.', icon: icon(), silent: false, sound: isMac ? 'Glass' : undefined });
+      const n = new Notification({ title: "Time's up", body: 'Open to add 5 minutes or finish.', icon: icon(), silent: false, sound: isMac ? 'Glass' : undefined });
       n.on('click', () => { showWindow(); send('timer-end', label); });
       n.show();
     }
@@ -1433,14 +1498,18 @@ async function sendTexts(items, progress = () => {}, opts = {}) {
       catch (err) {
         if (err.code !== 'RETRY') throw err;
         may();   // re-check before the retry too
+        if (opts.respectQuiet && !outbox.allowed()) throw Object.assign(new Error('Held for sending hours'), { code: 'HELD' });
         await ringrx.sendSms(id, it.phone, it.message);
       }
       res = { ...it, ok: true };
     } catch (err) {
       res = { ...it, ok: false, error: err.message, code: err.code };
     }
-    store.log.add({ name: it.name, phone: it.phone, template: it.templateName, templateId: it.templateId, apptId: it.apptId || null, ok: res.ok, error: res.error || '', message: it.message });
-    comms.bust();
+    // The history write can fail (disk full, locked file). That must never change what happened to the text: a text
+    // RingRx accepted stays "sent" and is never sent again; the failed write is logged separately.
+    try { store.log.add({ name: it.name, phone: it.phone, template: it.templateName, templateId: it.templateId, apptId: it.apptId || null, ok: res.ok, error: res.error || '', message: it.message }); }
+    catch (e) { diag('send', 'history write failed', { code: (e && e.code) || 'error' }); res.historyNotSaved = true; }
+    try { comms.bust(); } catch {}
     results.push(res);
     progress({ done: i + 1, total: items.length, last: res });
     if (res.code === 'SIGNED_OUT' || res.code === 'LOCKED') break;
@@ -1544,7 +1613,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => { quitting = true; });
 
 // Stay signed in to RxNT across restarts and updates, and keep the session alive between syncs.
-function rxntKeepAlive() { const id = pid(); if (id && store.settings.get().rxntConnected?.[id]) { rxnt.keepSignedIn(id); rxnt.ping(id); } }
+function rxntKeepAlive() { const id = pid(); if (id && !dozing && !userOut('rxnt') && !rxnt.blockedAuth(id) && store.settings.get().rxntConnected?.[id]) { rxnt.keepSignedIn(id); rxnt.ping(id); } }
 setInterval(rxntKeepAlive, 5 * 60000);
 // RingRx: refresh the sign-in before it expires, every 10 minutes, even when idle. A real sign-out is logged
 // (reason only) and shows as "Sign-in needed" right away.

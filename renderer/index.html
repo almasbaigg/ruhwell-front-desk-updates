@@ -141,6 +141,7 @@
         <span class="done-chip hidden" id="today-done"></span>
         <button class="icon-btn hidden" id="today-refresh" title="Check everything now"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
       </header>
+      <div class="needs-banner hidden" id="today-needs"></div>
       <div class="stale-banner hidden" id="today-stale"></div>
       <div class="closing hidden" id="today-closing"></div>
       <div class="tiles" id="today-tiles"></div>
@@ -157,16 +158,16 @@
         <div class="board-col">
           <section class="panel pad checklist">
             <div class="panel-head"><h2 class="ph"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>Checklist</h2><span class="count" id="cl-left"></span></div>
+            <div id="cl-list" class="scroll"></div>
             <form id="cl-form"><span class="cl-plus"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></span><input id="cl-input" placeholder="Add a task…" maxlength="300" autocomplete="off"><button type="button" class="icon-btn cl-when" id="cl-when" title="Remind me"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button></form>
             <p class="cl-hint hidden" id="cl-hint"></p>
-            <div id="cl-list" class="scroll"></div>
           </section>
           <section class="panel pad notes">
             <div class="panel-head"><h2 class="ph"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg>Notes</h2>
-              <div class="nt-nav"><button class="icon-btn" id="nt-prev" title="Earlier day"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button class="nt-day" id="nt-day">Today</button><button class="icon-btn" id="nt-next" title="Later day"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="nt-find" title="Search notes"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="icon-btn" id="nt-pin" title="Pin this page"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/></svg></button></div></div>
+              <div class="nt-nav"><span class="nt-date"><button class="icon-btn" id="nt-prev" title="Earlier day"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button class="nt-day" id="nt-day">Today</button><button class="icon-btn" id="nt-next" title="Later day"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></span><button class="nt-back hidden" id="nt-back">Today</button><span class="nt-sp"></span><button class="icon-btn" id="nt-find" title="Search notes"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="icon-btn" id="nt-pin" title="Pin this page"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/></svg></button></div></div>
             <div class="nt-pins" id="nt-pins"></div>
             <textarea id="nt-text" placeholder="Jot anything down. Type @ to link a patient."></textarea>
-            <div class="nt-foot"><span id="nt-links"></span><span class="muted small" id="nt-state"></span><button class="link-btn" id="nt-task" title="Turn the line you're on into a checklist task">Line → task</button></div>
+            <div class="nt-foot"><span id="nt-links"></span><span class="muted small" id="nt-state"></span><button class="nt-task-btn" id="nt-task" title="Put the cursor on a line, then press this: that line becomes a checklist task"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="4"/></svg>Make Line a Task</button></div>
           </section>
         </div>
       </div>

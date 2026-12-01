@@ -1,7 +1,7 @@
 /* Settings: accounts, messages, notifications, alerts, templates, data and backups. */
 /* ---------- Settings ---------- */
 let draft = null;
-const AUD = [['after', 'After visit (checked in)'], ['upcoming', 'Upcoming visits'], ['cancelled', 'Cancellations / no-shows'], ['any', 'Anywhere']];
+const AUD = [['after', 'After Visit (Checked In)'], ['upcoming', 'Upcoming Visits'], ['cancelled', 'Cancellations / No-Shows'], ['missed', 'Missed Calls'], ['any', 'Anywhere']];
 async function loadSettings() {
   settings = await window.api.getSettings(); accounts = await window.api.accounts();
   draft = JSON.parse(JSON.stringify(settings));

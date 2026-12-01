@@ -218,6 +218,8 @@ async function send(msg) {
     if (e instanceof GmailError && (e.code === 'FAILED' || e.code === 'SIGNED_OUT')) throw e;
     throw new GmailError("Not sure this email went out (the connection dropped while sending). Check Sent before sending again.", 'UNCERTAIN');
   }
+  // Google answered but without a message id: it may still have been sent, so treat it as "not sure", never as a failure.
+  if (!r || !r.id) throw new GmailError("Not sure this email went out (Gmail didn't confirm it). Check Sent before sending again.", 'UNCERTAIN');
   return { id: r.id, threadId: r.threadId };
 }
 

@@ -51,16 +51,22 @@ function renderTextList() {
   $('tx-list').querySelectorAll('.trow-btn').forEach((b) => (b.onclick = () => openThread(b.dataset.p)));
 }
 
+let txSeq = 0;
 async function openThread(phone, keepDraft) {
   if (view !== 'texts') { go('texts'); await new Promise((r) => setTimeout(r, 60)); }
+  // Keep a typed draft only when re-opening the same conversation; then clear the pane right away, so the
+  // previous conversation's message box can't be used while the new one loads.
+  const prevDraft = keepDraft && txOpen === phone && $('tx-pane').querySelector('textarea') ? $('tx-pane').querySelector('textarea').value : '';
+  const seq = ++txSeq;
+  if (txOpen !== phone || !keepDraft) $('tx-pane').innerHTML = '<div class="fx-loading"><span class="spin"></span>Opening conversation…</div>';
   txOpen = phone;
   const tr = txData.find((x) => x.phone === phone); if (tr && tr.unread) { tr.unread = 0; window.api.markSeen(phone); }
   renderTextList();
   const t = txData.find((x) => x.phone === phone) || { phone, who: { kind: 'unknown', name: '' }, needs: null };
   const msgs = await window.api.thread(phone);
-  if (txOpen !== phone) return;   // another conversation was opened meanwhile
+  if (txOpen !== phone || seq !== txSeq) return;   // another conversation (or a newer open of this one) came after
   const rec = recordFor({ phone });
-  const draft = keepDraft && txOpen === phone && $('tx-pane').querySelector('textarea') ? $('tx-pane').querySelector('textarea').value : '';
+  const draft = prevDraft;
   // The reply goes to the number of this conversation, even when it's a patient's second number.
   const p = rec ? { ...rec, rec, phone, text: draft, templateId: null } : { first: '', last: '', phone, text: draft, templateId: null };
   p.greet = greetName(p, rec);

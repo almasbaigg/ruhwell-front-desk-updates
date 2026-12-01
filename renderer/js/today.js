@@ -22,7 +22,22 @@ const ALERT = {
   rebooked: { label: 'Rebooked', icon: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/>' },
   soon: { label: 'Starting soon', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
 };
-const hello = () => { const h = new Date().getHours(), n = (settings.userName || '').trim(); return (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + (n ? `, ${n}` : ''); };
+// Greetings that fit the moment, with the person's name. Picked once per hour so the opening screen and the Today
+// header say the same thing; varied so it doesn't feel canned. Never mentions patients.
+let lastOpenGapDays = 0;
+try { const lo = Number(localStorage.getItem('lastOpenAt') || 0); lastOpenGapDays = lo ? (Date.now() - lo) / 864e5 : 0; localStorage.setItem('lastOpenAt', String(Date.now())); } catch {}
+function smartHello() {
+  const d = new Date(), h = d.getHours(), wd = d.getDay(), n = (settings.userName || '').trim(), nm = n ? `, ${n}` : '';
+  const pick = (arr) => arr[(d.getDate() * 24 + h) % arr.length];
+  if (lastOpenGapDays >= 3 && h >= 5) return `Welcome back${nm}`;
+  if (h < 5) return pick([`Burning the midnight oil${nm}?`, `Up late${nm}?`, `Still at it${nm}?`]);
+  if (h < 7) return pick([`Early start${nm}`, `Up with the sun${nm}`]);
+  if (h < 12) return wd === 5 ? `Happy Friday${nm}` : wd === 1 ? pick([`Good morning${nm}`, `Fresh week${nm}`]) : pick([`Good morning${nm}`, `Morning${nm}`]);
+  if (h < 17) return wd === 5 ? pick([`Happy Friday${nm}`, `Good afternoon${nm}`]) : `Good afternoon${nm}`;
+  if (h < 21) return pick([`Good evening${nm}`, `Evening${nm}`]);
+  return pick([`Working late${nm}?`, `Evening, night owl`, `Good evening${nm}`]);
+}
+const hello = () => smartHello();
 
 const byAge = (iso, amberH, redH) => { const h = hoursSince(iso); return h >= redH ? 'red' : h >= amberH ? 'amber' : 'green'; };
 function urgency(i) {
@@ -144,7 +159,7 @@ async function loadToday() {
   if (!$('today-list').children.length) $('today-list').innerHTML = '<div class="loading-line"><span class="spinner"></span>Getting your day ready…</div>';
   const d = await loading(gatherToday);
   todayItems = d.items; todayLater = d.later || []; todaySync = await window.api.syncStatus(); paintTiles(d); paintTodo(d.items); paintVisits(d.range); paintDone(); paintClosing(d);
-  paintStale(todaySync); paintChanges(d.alerts); paintFresh(todaySync);
+  paintNeeds(todaySync); paintStale(todaySync); paintChanges(d.alerts); paintFresh(todaySync);
   window.api.watchRead();
 }
 
@@ -190,11 +205,21 @@ function paintTiles(d) {
   ];
   $('today-tiles').innerHTML = tiles.map((t) => `<button class="tile t-${t.key} ${t.n && t.n !== '—' && t.key !== 'visits' ? 'hot' : ''}" data-k="${t.key}"><span class="ic">${t.icon}</span><b>${esc(t.n)}</b><span class="l">${esc(t.label)}</span><span class="s">${esc(t.sub)}</span></button>`).join('');
   $('today-tiles').querySelectorAll('.tile').forEach((b) => (b.onclick = tiles.find((t) => t.key === b.dataset.k).go));
+  // Numbers count up when they change (not on every refresh), like a scoreboard.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('today-tiles').querySelectorAll('.tile > b').forEach((b) => {
+    const key = b.parentElement.dataset.k, to = parseInt(b.textContent, 10); if (!(to > 0)) return;
+    const from = (paintTiles.prev || {})[key]; if (from === to) return;
+    const start = from > 0 && from < to ? from : 0, t0 = performance.now(), dur = 520;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); b.textContent = String(Math.round(start + (to - start) * e)); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  paintTiles.prev = Object.fromEntries([...$('today-tiles').querySelectorAll('.tile')].map((x) => [x.dataset.k, parseInt(x.querySelector('b').textContent, 10)]));
 }
 
 // Needs attention, in groups (most important first). Each group shows 3, with the rest one click away.
 const SECTIONS = [['rx', 'Prescriptions & RxNT'], ['faxes', 'Faxes'], ['patients', 'Patients Waiting'], ['schedule', 'Schedule Changes'], ['send', 'Ready to Send'], ['callers', 'New Callers'], ['fix', 'Patients Missing Info']];
 const openSecs = new Set();
+let attnOpen = (() => { try { return !!localStorage.getItem('attnOpen'); } catch { return false; } })();
 let todayLater = [];
 function paintTodo(items) {
   navBadge('nb-today', items.length);   // the same number as Needs attention
@@ -216,6 +241,23 @@ function paintTodo(items) {
   const hadItems = todayHadItems; todayHadItems = items.length > 0;
   const stillChecking = Object.entries((todaySync || {}).accounts || {}).filter(([, a]) => a && ['checking', 'retrying'].includes(a.state)).map(([k]) => ({ rxnt: 'RxNT', ringrx: 'RingRx', gmail: 'Gmail', doximity: 'faxes' }[k] || k));
   if (!items.length) { L.insertAdjacentHTML('beforeend', stale.length ? `<div class="all-clear partial">${I.check}<b>Nothing waiting from what loaded</b><span>The app keeps retrying the rest.</span></div>` : (stillChecking.length ? `<div class="all-clear partial">${I.check}<b>Nothing waiting so far</b><span>Still checking ${esc(stillChecking.join(', '))}.</span></div>` : '') || `<div class="all-clear ${hadItems ? 'cheer' : ''}">${I.check}<b>All caught up</b><span>Texts, calls, schedule changes and prescriptions that need you show up here.</span></div>`); return; }
+  // Missed calls nobody has answered yet: one bar to text them all back (reviewed and confirmed first).
+  const missed = items.filter((i) => i.kind === 'call' && i.phone);
+  if (missed.length) {
+    const mb = document.createElement('button'); mb.className = 'missed-bar';
+    mb.innerHTML = `<span class="mb-ic">${I.phone}</span><span class="mb-t"><b>${missed.length} missed call${missed.length > 1 ? 's' : ''}</b> not answered yet</span><span class="mb-go">Text Them Back${I.send || ''}</span>`;
+    mb.onclick = () => textBackMissed(missed);
+    L.appendChild(mb);
+  }
+  // Maria: Next Up on its own, with the rest one click away (remembered).
+  const restN = items.length - (nextShown ? 1 : 0);
+  if (nextShown && restN > 0) {
+    const t = document.createElement('button'); t.className = 'attn-toggle' + (attnOpen ? ' open' : '');
+    t.innerHTML = `<span>${attnOpen ? 'Show Only Next Up' : `See ${restN} More`}</span><i class="chev"></i>`;
+    t.onclick = () => { attnOpen = !attnOpen; try { localStorage.setItem('attnOpen', attnOpen ? '1' : ''); } catch {} paintTodo(items); if (attnOpen) L.querySelectorAll('.todo, .todo-sec').forEach((x, i) => { x.style.animationDelay = `${Math.min(i, 12) * 25}ms`; x.classList.add('drop-in'); }); };
+    L.appendChild(t);
+    if (!attnOpen) return;
+  }
   for (const [key, label] of SECTIONS) {
     const list = items.filter((i) => i.sec === key && !(nextShown && i === top)); if (!list.length) continue;   // Next up isn't repeated below
     const head = document.createElement('div'); head.className = 'todo-sec'; head.dataset.sec = key; head.innerHTML = `<span>${esc(label)}</span><b>${list.length}</b>`; L.appendChild(head);
@@ -364,7 +406,7 @@ function paintClosing(d) {
   el.querySelectorAll('.bg-chip').forEach((b) => (b.onclick = () => {
     const g = b.dataset.go; if (!g.startsWith('sec:')) return go(g);
     // A Today section: open it fully in Needs Attention, scroll to it and flash it.
-    const key = g.slice(4); openSecs.add(key); paintTodo(todayItems);
+    const key = g.slice(4); openSecs.add(key); attnOpen = true; paintTodo(todayItems);
     const h = $('today-list').querySelector(`.todo-sec[data-sec="${key}"]`); if (!h) return;
     h.scrollIntoView({ behavior: 'smooth', block: 'start' }); h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash');
   }));
@@ -390,6 +432,26 @@ window.api.onWatch((ev) => {
 });
 window.api.onComms(() => { if (view === 'today') loadToday(); else if (view === 'texts') loadTexts(true); else if (view === 'calls') loadCalls(); });
 
+// An account that needs a person (a code, a password, finishing a sign-in): stays on Today until it's fixed,
+// says what has stopped and since when, and has one button. Nothing retries quietly meanwhile.
+const NEEDS_PARTS = { rxnt: 'Schedule, prescriptions and portal messages', ringrx: 'Texts and calls', gmail: 'Email', doximity: 'Faxes' };
+const NEEDS_NAME = { rxnt: 'RxNT', ringrx: 'RingRx', gmail: 'Gmail', doximity: 'Doximity' };
+function paintNeeds(st) {
+  const el = $('today-needs'); if (!el) return;
+  const acc = (st && st.accounts) || {};
+  const list = Object.keys(NEEDS_NAME).filter((k) => acc[k] && acc[k].state === 'needs');
+  if (!list.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.innerHTML = list.map((k) => { const a = acc[k]; return `<div class="nb-row"><span class="nb-ic">${I.lock || I.bell}</span><div class="nb-t"><b>${esc(NEEDS_NAME[k])} ${esc(a.why || 'needs you to sign in')}</b><span>${esc(NEEDS_PARTS[k])} ${a.at ? 'last updated ' + esc(fmtWhen(a.at)) : 'not updated yet'} · paused until you finish signing in</span></div><button class="btn primary nb-go" data-k="${k}">Finish Sign-in</button></div>`; }).join('');
+  el.querySelectorAll('.nb-go').forEach((b) => (b.onclick = async () => {
+    const k = b.dataset.k;
+    if (k === 'rxnt') { b.disabled = true; b.textContent = 'Opening…'; await window.api.rxntSignIn().catch(() => {}); b.disabled = false; b.textContent = 'Finish Sign-in'; }
+    else if (k === 'doximity' && window.api.faxSignIn) await window.api.faxSignIn().catch(() => {});
+    else if (k === 'gmail' && window.api.gmailSignIn) await window.api.gmailSignIn().catch(() => {});
+    else { go('settings'); }
+    if (typeof syncEverything === 'function') syncEverything();
+  }));
+  el.classList.remove('hidden');
+}
 // The schedule hasn't been read for 20+ minutes in office hours: say so plainly, with a way to fix it.
 function paintStale(st) {
   const el = $('today-stale'), v = st && st.scheduleStale;
@@ -412,4 +474,37 @@ function paintChanges(alerts) {
   const tone = (k) => (['new', 'rebooked', 'backon'].includes(k) ? 'new' : ['cancelled', 'noshow'].includes(k) ? 'gone' : ['checkin'].includes(k) ? 'done' : 'info');
   el.innerHTML = `<summary>Changes Today <em>${list.length}</em></summary><div class="ch-list">${list.map((a) => `<div class="ch-row ${a.quiet ? 'quiet' : ''} t-${tone(a.kind)}"><time>${esc(fmtTime(new Date(a.at)))}</time><i class="ch-dot"></i><span>${esc(String(a.text || '').replace(/^While disconnected:\s*/, ''))}${a.late ? '<em class="ch-late" title="Found when the app reconnected">while offline</em>' : ''}</span></div>`).join('')}</div>`;
   el.open = wasOpen;
+}
+
+// Missed-call text-back: pick who gets it (all ticked), see the message, then the usual review and send.
+// Uses the template marked "Missed Calls" in Settings → Templates (a built-in one until you add yours).
+const MISSED_DEFAULT = "Hi {first}, this is Ruhwell Med. Sorry we missed your call! How can we help? You can reply here or call us back.";
+function missedTemplates() { return (settings.templates || []).filter((t) => audienceOf(t) === 'missed'); }
+function fillMissed(text, phone) {
+  const rec = recordFor({ phone }); const p = rec ? { ...rec, greet: greetName(rec, rec) } : { first: '' };
+  return withSig(fill(text, p).replace(/\s+,/g, ',').replace(/\bHi\s*,/i, 'Hi,'));
+}
+function textBackMissed(list) {
+  const tpls = missedTemplates(); let tid = tpls.length ? (tpls.find((t) => t.id === settings.defaultMissedTpl) || tpls[0]).id : '';
+  const textOf = () => (tid ? (tplById(tid) || {}).text : MISSED_DEFAULT) || MISSED_DEFAULT;
+  openModal(`<h2>Text Back Missed Calls</h2>
+    <p class="muted small">Everyone ticked gets this text. You'll see the full list once more before anything is sent.</p>
+    ${tpls.length > 1 ? `<label class="mb-tpl">Template <select id="mb-tpl">${tpls.map((t) => `<option value="${esc(t.id)}" ${t.id === tid ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}
+    <div class="mb-list">${list.map((c, i) => `<label class="mb-row"><input type="checkbox" data-i="${i}" checked><span class="mb-who"><b>${esc(c.title)}</b><em>${esc(c.sub)}</em></span></label>`).join('')}</div>
+    <div class="msg-preview"><div class="mp-bubble" id="mb-prev"></div><div class="mp-meta" id="mb-meta"></div></div>
+    ${tpls.length ? '' : '<p class="muted small">Using the built-in message. Add your own in Settings → Templates (choose "Missed Calls").</p>'}
+    <div class="modal-actions"><button class="btn" id="mb-cancel">Cancel</button><button class="btn primary" id="mb-next">${I.send || ''}Review &amp; Send</button></div>`);
+  const first = () => list[[...document.querySelectorAll('.mb-list input')].findIndex((x) => x.checked)] || list[0];
+  const paint = () => { const f = first(); $('mb-prev').textContent = fillMissed(textOf(), f.phone); const n = document.querySelectorAll('.mb-list input:checked').length; $('mb-meta').textContent = `Example for ${f.title} · ${n} selected`; $('mb-next').disabled = !n; };
+  document.querySelectorAll('.mb-list input').forEach((x) => (x.onchange = paint));
+  if ($('mb-tpl')) $('mb-tpl').onchange = () => { tid = $('mb-tpl').value; paint(); };
+  $('mb-cancel').onclick = closeModal;
+  $('mb-next').onclick = () => {
+    const picked = [...document.querySelectorAll('.mb-list input:checked')].map((x) => list[+x.dataset.i]);
+    const t = tid ? tplById(tid) : null;
+    const items = picked.map((c) => { const rec = recordFor({ phone: c.phone }); return { name: rec ? `${rec.first || ''} ${rec.last || ''}`.trim() : fmtPhone(c.phone), phone: c.phone, message: fillMissed(textOf(), c.phone), templateName: t ? t.name : 'Missed Call Text-Back', templateId: t ? t.id : 'missed-default', warn: [] }; });
+    closeModal();
+    confirmAndSend(items, (results) => { for (const r of results || []) if (r.ok) window.api.markDone('c', r.phone); loadToday(); });
+  };
+  paint();
 }

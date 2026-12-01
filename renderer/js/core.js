@@ -39,6 +39,7 @@ const I = {
   newp: '<svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 21c1-4 3.6-6 7-6 1.4 0 2.6.3 3.6.9M18 14v6M15 17h6"/></svg>',
   follow: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
   clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  printer: '<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>',
   clockd: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 7v5l3 2"/></svg>',
   okc: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',
   xc: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>',
@@ -345,7 +346,11 @@ function layoutCheck(screenName) {
   try {
     const issues = [];
     const doc = document.scrollingElement || document.documentElement;
-    if (doc.scrollHeight > innerHeight + 2) issues.push(`page scrolls ${doc.scrollHeight - innerHeight}px`);
+    if (doc.scrollHeight > innerHeight + 2) {
+      // Name what sticks out below the window (class or id only), so the cause shows in the log.
+      const below = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.bottom > innerHeight + 2 && getComputedStyle(e).position !== 'fixed'; }).slice(0, 3).map((e) => String(e.id || (typeof e.className === 'string' ? e.className.split(' ')[0] : '') || e.tagName).toLowerCase().slice(0, 24));
+      issues.push(`page scrolls ${doc.scrollHeight - innerHeight}px (${below.join(',')}) scrollTop ${doc.scrollTop}`);
+    }
     const root = document.querySelector('.view:not(.hidden)') || document.body;
     for (const el of root.querySelectorAll('*')) {
       if (issues.length > 6) break;

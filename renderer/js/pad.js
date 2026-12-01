@@ -20,7 +20,7 @@ async function loadChecklist(list) {
   $('cl-left').textContent = clItems.length ? `${open.length} left` : '';
   if ($('pad-cl-count')) { $('pad-cl-count').textContent = open.length || ''; $('pad-cl-count').classList.toggle('hidden', !open.length); }
   if (!clItems.length) {
-    $('cl-list').innerHTML = `<div class="cl-empty-state">${I.check}<b>Nothing on your list</b><span>Type a task above. Add a time like “at 3” or “tomorrow” and you'll get a reminder.</span></div>`;
+    $('cl-list').innerHTML = `<div class="cl-empty-state">${I.check}<b>Nothing on your list</b><span>Type a task below. Add a time like “at 3” or “tomorrow” and you'll get a reminder.</span></div>`;
     return;
   }
   const tops = clItems.filter((i) => i.top && !i.done);
@@ -123,7 +123,8 @@ async function loadNotes(day) {
   $('nt-pin').classList.toggle('on', !!ntPage.pinned);
   $('nt-next').disabled = ntDay >= todayKey();
   const pins = ntPage.days.filter((d) => d.pinned && d.day !== ntDay);
-  $('nt-pins').innerHTML = pins.map((d) => `<button class="nt-pin-chip" data-d="${esc(d.day)}">📌 ${esc(dayTitle(d.day, d.title))}</button>`).join('') + (ntDay !== todayKey() ? `<button class="nt-pin-chip back" data-d="${todayKey()}">Back to today</button>` : '');
+  $('nt-pins').innerHTML = pins.map((d) => `<button class="nt-pin-chip" data-d="${esc(d.day)}">📌 ${esc(dayTitle(d.day, d.title))}</button>`).join('') ;
+  $('nt-back').classList.toggle('hidden', ntDay === todayKey()); $('nt-back').onclick = () => loadNotes(todayKey());
   $('nt-pins').querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => loadNotes(b.dataset.d)));
   $('nt-state').textContent = ntPage.at ? `Saved ${ago(ntPage.at)}` : '';
   paintLinks();

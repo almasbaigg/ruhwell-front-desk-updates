@@ -181,6 +181,19 @@ async function emailCompose(o = {}) {
     const who = c.who.first ? c.who : onlyPatient($('ec-to').value) || {};
     $('ec-subject').value = t.subject; body.innerHTML = cleanHtml(fillEmail(t.html, who) + (sig ? `<div data-sig="1"><br>${sig}</div>` : ''));
     c.packet = !!t.packet; c.saved = (t.files || []).filter((id) => savedFiles.some((x) => x.id === id)); c.templateId = t.id; c.templateName = t.name; paintFiles();
+    // Remember who this text was filled in for: if the recipient changes afterwards, the email must not go out
+    // with the first patient's name and details in it.
+    c.filledFor = who.first ? String($('ec-to').value || who.email || '').trim().toLowerCase() : '';
+    checkFilledFor();
+  };
+  const checkFilledFor = () => {
+    const cur = $('ec-to').value.trim().toLowerCase(), stale = !!(c.filledFor && cur && cur !== c.filledFor);
+    let w = $('ec-refill');
+    if (!stale) { if (w) w.remove(); return false; }
+    if (!w) { $('ec-to').closest('.ec-row, .field, label, div').insertAdjacentHTML('afterend', `<div class="ec-refill" id="ec-refill">${I.bell}<span>This email was filled in for a different recipient. Fill it in again for the new one before sending.</span>${c.templateId ? '<button class="btn soft" id="ec-refill-go">Fill In Again</button>' : ''}<button class="btn link" id="ec-refill-ok">I Checked It</button></div>`); w = $('ec-refill');
+      $('ec-refill-ok').onclick = () => { c.filledFor = $('ec-to').value.trim().toLowerCase(); checkFilledFor(); };
+      const go = $('ec-refill-go'); if (go) go.onclick = () => { const t = emTemplates.find((x) => x.id === c.templateId); if (t) useTemplate(t); }; }
+    return true;
   };
   if (o.templateId) { const t = emTemplates.find((x) => x.id === o.templateId); if (t) useTemplate(t); }
   paintFiles();
@@ -188,10 +201,11 @@ async function emailCompose(o = {}) {
   $('ec-ccbtn').onclick = () => $('ec-ccrow').classList.remove('hidden');
   // The patient Maria picks stays picked; typing a different address clears it; a typed address only
   // counts as a patient when exactly one patient has it.
-  recipientPicker($('ec-to'), $('ec-sugg'), (p) => { c.who = p; });
+  recipientPicker($('ec-to'), $('ec-sugg'), (p) => { c.who = p; setTimeout(checkFilledFor, 0); });
   const sameAddr = () => c.who.email && c.who.email.toLowerCase() === $('ec-to').value.trim().toLowerCase();
   $('ec-to').addEventListener('input', () => { if (!sameAddr()) c.who = {}; });
-  $('ec-to').onchange = () => { if (!sameAddr()) c.who = onlyPatient($('ec-to').value) || {}; };
+  $('ec-to').onchange = () => { if (!sameAddr()) c.who = onlyPatient($('ec-to').value) || {}; checkFilledFor(); };
+  $('ec-to').addEventListener('input', () => checkFilledFor());
   document.querySelectorAll('.ec-tools button').forEach((b) => (b.onmousedown = (e) => {
     e.preventDefault(); body.focus();
     if (b.dataset.color) return document.execCommand('foreColor', false, b.dataset.color);
@@ -216,6 +230,7 @@ async function emailCompose(o = {}) {
     if (!to || !to.split(/[,;]/).every((x) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x.trim()))) { toast('Check the email address.'); return null; }
     if (!subject) { toast('Add a subject.'); return null; }
     if (/\{first\}|Hello\s+_,/i.test(html)) { toast('The greeting still has a blank name.'); return null; }
+    if (checkFilledFor()) { toast('This email was filled in for someone else. Fill it in again or edit it first.'); return null; }
     const who = c.who.email && c.who.email.toLowerCase() === to.toLowerCase() ? c.who : onlyPatient(to) || {};
     return { to, cc: cc.trim(), subject, html: `<style>@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');h1,h2,h3{font-family:'DM Serif Display',Georgia,serif;font-weight:400}</style><div style="font-family:'Plus Jakarta Sans',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#102b2a">${html}</div>`, files: c.files, savedFiles: c.saved, packet: c.packet, threadId: c.threadId, inReplyTo: c.inReplyTo, refs: c.refs,
       patientKey: who.key || '', name: who.first ? `${who.first || ''} ${who.last || ''}`.trim() : '', phone: who.phone || '', templateId: c.templateId, templateName: c.templateName };

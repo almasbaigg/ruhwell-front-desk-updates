@@ -41,11 +41,11 @@ function prune() {
   const keep = [], drop = [];
   // The PDF goes after 30 days; a small record (id, what was done, when) stays so Doximity still
   // listing the fax can never bring it back as new.
-  for (const f of ix.items || []) (['filed', 'notpatient', 'spam', 'done'].includes(f.status) && !f.pruned && new Date(f.doneAt || f.at || 0) < cutoff ? drop : keep).push(f);
+  for (const f of ix.items || []) (['filed', 'notpatient', 'spam', 'done'].includes(f.status) && !['saving', 'uncertain'].includes(f.attempt?.state) && !f.pruned && new Date(f.doneAt || f.at || 0) < cutoff ? drop : keep).push(f);
   const tomb = drop.map((f) => ({ id: f.id, status: f.status, doneAt: f.doneAt || null, at: f.at, pruned: true, filed: f.filed ? { chart: f.filed.chart, at: f.filed.at } : undefined }));
   // Handled records are tiny and kept (newest 20,000), so a fax Doximity keeps listing can never come back.
-  const all = keep.concat(tomb), extra = all.filter((f) => f.pruned).length - 20000;
-  const items = extra > 0 ? all.filter((f, i, a) => !f.pruned || a.slice(0, i + 1).filter((x) => x.pruned).length > extra) : all;
+  const all = keep.concat(tomb), extra = all.filter((f) => f.pruned && !f.filed && f.status !== 'filed').length - 20000;
+  const items = extra > 0 ? all.filter((f, i, a) => !f.pruned || f.filed || f.status === 'filed' || a.slice(0, i + 1).filter((x) => x.pruned && !x.filed && x.status !== 'filed').length > extra) : all;
   if (!drop.length && items.length === keep.length) return;
   saveIndex({ ...ix, items });
   for (const f of drop) try { fs.rmSync(store.raw.file(path.join(DIR, `${safe(f.id)}.bin`)), { force: true }); } catch {}
@@ -85,38 +85,42 @@ function autofillStep(u, pw, submit) {
   return { step, submitted: true };
 }
 // Session cookies are thrown away on restart; keep them like RxNT's so the app stays signed in.
-async function keepSignedIn() {
+async function keepSignedIn(signal) {
   const ses = session.fromPartition(PART);
   try {
     const cookies = await ses.cookies.get({});
     const until = Math.floor(Date.now() / 1000) + 30 * 86400;
     for (const c of cookies.filter((x) => x.session && /doximity\.com$/.test(x.domain.replace(/^\./, '')))) {
+      signal?.throwIfAborted();
       await ses.cookies.set({ url: `https://${c.domain.replace(/^\./, '')}${c.path || '/'}`, name: c.name, value: c.value, path: c.path, domain: c.hostOnly ? undefined : c.domain, secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite, expirationDate: until }).catch(() => {});
     }
     await ses.cookies.flushStore();
   } catch {}
 }
 // Quiet re-sign-in with the saved sign-in: each step submitted at most once; a wrong password stops it.
-async function autoSignIn() {
+async function autoSignIn(signal) {
   const c = savedLogin(); if (!c || c.bad) return 'failed';
   const win = makeWindow(false);
+  const detach = signal ? watchFaxWindow(win, signal) : () => {};
   try {
     await win.loadURL(SIGNIN).catch(() => {});
     const end = Date.now() + 60000, done = new Set();
     while (Date.now() < end && !win.isDestroyed()) {
       await sleep(1500);
       const url = win.webContents.getURL();
+      signal?.throwIfAborted();
       if (!AUTH_OK.test(url)) return 'failed';
-      if (!/signin|sign_in|login|session|auth/i.test(url) && /doximity\.com/.test(url)) { await win.loadURL(INBOX).catch(() => {}); await sleep(2500); const ok = await call(win, autofillStep, '', '', false); if (ok.step === 'in') { await keepSignedIn(); return 'ok'; } }
+      if (!/signin|sign_in|login|session|auth/i.test(url) && /doximity\.com/.test(url)) { await win.loadURL(INBOX).catch(() => {}); await sleep(2500); const ok = await call(win, autofillStep, '', '', false); if (ok.step === 'in') { await keepSignedIn(signal); return 'ok'; } }
       const look = await call(win, autofillStep, '', '', false);
-      if (look.step === 'in') { await keepSignedIn(); return 'ok'; }
+      signal?.throwIfAborted();
+      if (look.step === 'in') { await keepSignedIn(signal); return 'ok'; }
       if (look.step === 'bad') { markLoginBad(); return 'bad'; }
       if (look.step === 'code') return 'code';
       if ((look.step === 'username' || look.step === 'password') && !done.has(look.step)) { done.add(look.step); await call(win, autofillStep, c.u, c.p, true); }
       else if (look.step === 'password' && done.has('password')) { await sleep(3000); const again = await call(win, autofillStep, '', '', false); if (again.step === 'bad') { markLoginBad(); return 'bad'; } /* still on the password page: slow, not wrong; keep waiting */ }
     }
     return 'failed';
-  } finally { if (!win.isDestroyed()) win.destroy(); }
+  } finally { detach(); if (!win.isDestroyed()) win.destroy(); }
 }
 // Visible sign-in. What's typed is remembered in memory and saved (encrypted) only once Doximity lets you in.
 function signIn(parent) {
@@ -192,12 +196,13 @@ function sniff(b64) {
 }
 // Download one fax: open it and press Doximity's own "Download PDF"; the file is caught in memory.
 // Only downloads started by this window count, and the file must really be a PDF or TIFF.
-async function downloadPdf(win, href) {
+async function downloadPdf(win, href, signal) {
   const ses = win.webContents.session;
+  const wcOwner = win.webContents;
   let resolveFile; const got = new Promise((r) => { resolveFile = r; });
   const tmp = path.join(store.raw.file(''), `tmp-fax-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const onDl = (_e, item, wc) => {
-    if (wc && wc !== win.webContents) return;   // someone else's download: not this fax
+    if (wc !== wcOwner || signal?.aborted) return;   // someone else's download: not this fax
     item.setSavePath(tmp);
     item.once('done', (_e2, st) => {
       try { if (st === 'completed') resolveFile({ data: fs.readFileSync(tmp).toString('base64') }); else resolveFile(null); }
@@ -205,8 +210,11 @@ async function downloadPdf(win, href) {
     });
   };
   ses.on('will-download', onDl);
+  const stop = () => { ses.removeListener('will-download', onDl); resolveFile(null); };
+  signal?.addEventListener('abort', stop, { once: true });
+  const bounded = () => signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000);
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) ses.fetch(url, { signal: AbortSignal.timeout(60000) }).then(async (r) => { if (r.ok) resolveFile({ data: Buffer.from(await r.arrayBuffer()).toString('base64') }); }).catch(() => {});
+    if (/^https:\/\//.test(url)) ses.fetch(url, { signal: bounded() }).then(async (r) => { if (r.ok) resolveFile({ data: Buffer.from(await r.arrayBuffer()).toString('base64') }); }).catch(() => {});
     return { action: 'deny' };
   });
   const checked = (f) => { if (!f) return null; const mime = sniff(f.data); return mime ? { data: f.data, mime } : null; };
@@ -220,10 +228,10 @@ async function downloadPdf(win, href) {
     let file = clicked ? checked(await Promise.race([got, sleep(45000).then(() => null)])) : null;
     if (!file && !win.isDestroyed()) {   // fallback: the TIF link Doximity puts on the page
       const tif = await call(win, () => { const a = document.querySelector('a[aria-label="Download TIF"]'); return a ? a.href : ''; });
-      if (typeof tif === 'string' && /^https:\/\//.test(tif)) { const r = await ses.fetch(tif, { signal: AbortSignal.timeout(60000) }).catch(() => null); if (r && r.ok) file = checked({ data: Buffer.from(await r.arrayBuffer()).toString('base64') }); }
+      if (typeof tif === 'string' && /^https:\/\//.test(tif)) { const r = await ses.fetch(tif, { signal: bounded() }).catch(() => null); if (r && r.ok) file = checked({ data: Buffer.from(await r.arrayBuffer()).toString('base64') }); }
     }
     return file;
-  } finally { ses.removeListener('will-download', onDl); }
+  } finally { stop(); signal?.removeEventListener('abort', stop); }
 }
 // Scroll the inbox list until it stops growing (Doximity loads older faxes as you scroll), then read it.
 function scrollInbox() {
@@ -234,16 +242,43 @@ function scrollInbox() {
   return { n: document.querySelectorAll('a[href*="/inbox/faxes/Fax::"]').length };
 }
 
-let running = false, syncWin = null, syncAbort = null;
-// Called when the app gives up on a fax read (time limit, wake): close its hidden window so the next read starts fresh.
-function abort() { if (syncWin && !syncWin.isDestroyed()) syncWin.destroy(); }
+let faxOwner = null;
+function abort() { faxOwner?.abort(); }
+
+function watchFaxWindow(win, signal) {
+  const wc = win.webContents;
+  const destroy = () => { if (!win.isDestroyed()) win.destroy(); };
+  const lost = () => { if (faxOwner?.signal === signal) abort(); };
+  win.once('closed', lost);
+  wc.once('render-process-gone', lost);
+  signal.addEventListener('abort', destroy, { once: true });
+  return () => {
+    win.removeListener('closed', lost);
+    wc.removeListener('render-process-gone', lost);
+    signal.removeEventListener('abort', destroy);
+  };
+}
+
 async function sync() {
-  if (running) return { busy: true };
+  if (faxOwner) return { busy: true };
   if ((store.settings.get().faxes || {}).enabled === false) return { off: true };
-  running = true;
-  let win;
+  const owner = faxOwner = new AbortController();
+  let finish;
+  const cancelled = new Promise(resolve => { finish = () => resolve({ error: 'cancelled' }); });
+  owner.signal.addEventListener('abort', finish, { once: true });
   try {
-    win = syncWin = makeWindow(false);   // inside try: if making the window fails, `running` is still released
+    return await Promise.race([readFaxInbox(owner.signal), cancelled]);
+  } finally {
+    owner.signal.removeEventListener('abort', finish);
+    if (faxOwner === owner) faxOwner = null;
+  }
+}
+
+async function readFaxInbox(signal) {
+  let win, detach = () => {};
+  try {
+    win = makeWindow(false);
+    detach = watchFaxWindow(win, signal);
     await win.loadURL(INBOX).catch(() => {});
     const readAll = async () => {
       let r = { state: 'wait' };
@@ -265,12 +300,15 @@ async function sync() {
     };
     const signedOut = (x) => x.state === 'login' || (x.state === 'elsewhere' && /signin|login|auth/i.test(x.url || ''));
     let r = await readAll();
+    signal.throwIfAborted();
     if (signedOut(r)) {
-      const a = await autoSignIn();
+      const a = await autoSignIn(signal);
+      signal.throwIfAborted();
       if (a !== 'ok') { last = { ...last, connected: false, error: a === 'code' ? 'code' : 'signin', at: new Date().toISOString() }; return { error: last.error, needsLogin: true }; }
       await win.loadURL(INBOX).catch(() => {});
       r = await readAll();
     }
+    signal.throwIfAborted();
     if (r.state !== 'ok') { last = { ...last, error: 'failed', at: new Date().toISOString() }; return { error: 'failed' }; }
 
     // Everything new goes into the list right away (with or without its file yet), so nothing can vanish.
@@ -296,18 +334,21 @@ async function sync() {
     const todo = list().filter((f) => f.download && f.download !== 'done' && f.status === 'new' && f.href).sort((a, b) => (a.tries || 0) - (b.tries || 0) || String(b.at).localeCompare(String(a.at))).slice(0, 25);
     let added = 0, failed = 0;
     for (const f of todo) {
-      const file = await downloadPdf(win, f.href);
+      const file = await downloadPdf(win, f.href, signal);
+      signal.throwIfAborted();
       if (file) { fs.mkdirSync(store.raw.file(DIR), { recursive: true }); store.raw.writeSecure(path.join(DIR, `${safe(f.id)}.bin`), file); update(f.id, { download: 'done', mime: file.mime }); added++; }
       else { failed++; update(f.id, { download: 'failed', tries: (f.tries || 0) + 1, lastTry: new Date().toISOString() }); }
     }
-    await keepSignedIn();
+    await keepSignedIn(signal);
+    signal.throwIfAborted();
     last = { ...last, connected: true, error: null, at: new Date().toISOString(), lastNewAt: found.length ? new Date().toISOString() : last.lastNewAt };
     prune();
     return { ok: true, added: found.length, downloaded: added, failed, fresh: found, firstRun };
   } catch (e) {
+    if (signal.aborted) return { error: 'cancelled' };
     last = { ...last, error: 'failed', at: new Date().toISOString() };
     return { error: 'failed' };
-  } finally { running = false; syncWin = null; if (win && !win.isDestroyed()) win.destroy(); }
+  } finally { detach(); if (win && !win.isDestroyed()) win.destroy(); }
 }
 // One retry right now (the "Retry download" button).
 async function retryDownload(id) {

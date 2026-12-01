@@ -1991,3 +1991,132 @@ body.rail #day-track .ticks { display: none; }
 .quiet-line svg { flex: none; width: 18px; height: 18px; color: var(--teal); margin: 0; }
 .fx-sheet:not(.open) { visibility: hidden; transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .25s ease, visibility 0s .32s; }
 .fx-sheet.open { visibility: visible; }
+/* Sidebar footer never grows wider than the sidebar: a long sync message is cut with "…" (full text on hover) */
+.sidebar .side-foot { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.sidebar .side-foot > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.sidebar .status-line { overflow: hidden; }
+.sidebar #status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Notes header: date in one line inside a pill with its arrows; Today chip when looking back; tools on the right */
+.nt-nav { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; flex-wrap: nowrap; }
+.nt-nav .nt-sp { flex: 1; }
+.nt-date { display: inline-flex; align-items: center; height: 32px; border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; min-width: 0; flex: 0 1 auto; }
+.nt-date .icon-btn { width: 28px; height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; flex: none; }
+.nt-date .icon-btn:hover:not(:disabled) { background: var(--teal-50); }
+.nt-date .icon-btn:disabled { opacity: .3; }
+.nt-date .nt-day { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding: 0 8px; font-size: 13px; font-weight: 700; color: var(--teal-deep); background: none; border: 0; border-left: 1px solid var(--line-2); border-right: 1px solid var(--line-2); height: 100%; }
+.nt-back { flex: none; height: 26px; padding: 0 10px; border-radius: 999px; border: 0; background: var(--teal); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.nt-back:hover { background: var(--teal-deep); }
+.nt-pin-chip.back { display: none; }
+#nt-pins:empty { display: none; }
+/* A–Z strip: no scrollbar of its own (the teal bar was its scrollbar); letters share the height evenly */
+.p-jump { overflow: hidden !important; scrollbar-width: none; justify-content: space-between; max-height: calc(100% - 160px); bottom: auto; }
+.p-jump::-webkit-scrollbar { display: none; width: 0; }
+.p-jump button { line-height: 1.2; padding: 0 5px; }
+/* Schedule rows: "Choose Message" is a calm outline button; only a ready-to-send message gets the solid teal button */
+.choose-btn { height: 36px; padding: 0 12px 0 14px; gap: 8px; border-radius: 11px; background: #fff; border: 1px solid rgba(0, 87, 88, .3); color: var(--teal-deep); font-weight: 700; }
+.choose-btn svg { width: 15px; height: 15px; }
+.choose-btn svg:last-child { width: 13px; height: 13px; opacity: .7; margin-left: 2px; }
+.choose-btn:hover { background: var(--teal-50); border-color: var(--teal); }
+/* "Needs a person" banner on Today: one row per account, calm terracotta, one button */
+.needs-banner { flex: none; display: grid; gap: 8px; margin: 0 0 14px; animation: rise .35s cubic-bezier(.2,.9,.25,1) both; }
+.nb-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 16px; border-radius: 16px; background: linear-gradient(135deg, #fff4ee, #fbe3d6); border: 1px solid rgba(228,146,110,.45); box-shadow: var(--shadow-1); }
+.nb-ic { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--terra); color: #fff; animation: nb-pulse 2.4s ease-in-out infinite; }
+.nb-ic svg { width: 18px; height: 18px; }
+@keyframes nb-pulse { 50% { box-shadow: 0 0 0 7px rgba(228,146,110,.18); } }
+.nb-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.nb-t b { color: var(--terra-ink); font-size: 14.5px; }
+.nb-t span { font-size: 12.5px; color: var(--ink-2); }
+.nb-go { flex: none; }
+@media (prefers-reduced-motion: reduce) { .nb-ic { animation: none; } }
+/* Ask once: who uses this computer */
+.who-ask { text-align: center; padding: 6px 4px 2px; }
+.who-logo { width: 110px; margin: 0 auto 10px; display: block; }
+.who-ask h2 { font: 400 26px/1.2 var(--display); margin: 0 0 4px; }
+.who-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 14px; }
+.who-btn { display: grid; justify-items: center; gap: 8px; padding: 18px 10px; border-radius: 18px; border: 1px solid var(--card-edge); background: #fff; font: 700 16px/1 var(--sans); color: var(--ink); cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.who-btn span { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--teal); color: #fff; font: 400 24px/1 var(--display); }
+.who-btn:nth-child(2) span { background: var(--terra); }
+.who-btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); border-color: var(--teal); }
+.who-btn:active { transform: scale(.97); }
+.who-other { display: flex; gap: 8px; }
+.who-other input { flex: 1; }
+.ec-refill { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 8px 12px; border-radius: 12px; background: rgba(228,146,110,.14); border: 1px solid rgba(228,146,110,.4); color: var(--terra-ink); font-size: 13px; animation: rise .25s ease both; }
+.ec-refill svg { width: 16px; height: 16px; flex: none; }
+.ec-refill span { flex: 1; }
+/* Checklist: list first, "Add a task" box at the bottom (Maria) */
+.checklist #cl-list { flex: 1; min-height: 0; }
+.checklist #cl-form { order: 0; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line-2); border-bottom: 0; }
+/* Notes: "Make Line a Task" is a real button */
+.nt-task-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(0,87,88,.28); background: #fff; color: var(--teal-deep); font: 700 12.5px/1 var(--sans); cursor: pointer; transition: background .15s, transform .15s; }
+.nt-task-btn svg { width: 15px; height: 15px; }
+.nt-task-btn:hover { background: var(--teal-50); }
+.nt-task-btn:active { transform: scale(.96); }
+.nt-foot { display: flex; align-items: center; gap: 10px; }
+.nt-foot #nt-state { margin-left: auto; }
+/* Needs Attention: Next Up alone, the rest behind one toggle */
+.attn-toggle { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; margin: 2px 0 8px; border-radius: 12px; border: 1px dashed rgba(0,87,88,.3); background: rgba(0,87,88,.04); color: var(--teal-deep); font: 700 13px/1 var(--sans); cursor: pointer; transition: background .15s, transform .15s; }
+.attn-toggle:hover { background: var(--teal-50); }
+.attn-toggle:active { transform: scale(.98); }
+.attn-toggle .chev { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .25s; }
+.attn-toggle.open .chev { transform: rotate(-135deg) translateY(-2px); }
+.drop-in { animation: drop-in .32s cubic-bezier(.2,.9,.25,1) both; }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .drop-in { animation: none; } }
+/* Fax printing: only the fax pages, one per sheet */
+#print-only { display: none; }
+@media print {
+  body.printing > *:not(#print-only) { display: none !important; }
+  body.printing #print-only { display: block; }
+  #print-only .pp { page-break-after: always; break-after: page; display: flex; justify-content: center; }
+  #print-only .pp:last-child { page-break-after: auto; break-after: auto; }
+  #print-only img { max-width: 100%; max-height: 100vh; object-fit: contain; }
+  @page { margin: 8mm; }
+}
+/* Missed calls: one bar to text them all back */
+.missed-bar { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 0 0 10px; border-radius: 14px; border: 1px solid rgba(0,87,88,.18); background: linear-gradient(135deg, #f2f8f7, #e6f1ef); cursor: pointer; text-align: left; transition: transform .15s, box-shadow .15s; animation: rise .3s ease both; }
+.missed-bar:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); }
+.missed-bar:active { transform: scale(.99); }
+.mb-ic { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--teal); color: #fff; }
+.mb-ic svg { width: 16px; height: 16px; }
+.mb-t { flex: 1; font-size: 13.5px; color: var(--ink-2); }
+.mb-t b { color: var(--teal-deep); }
+.mb-go { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 10px; background: var(--teal); color: #fff; font: 700 12.5px/1 var(--sans); }
+.mb-go svg { width: 14px; height: 14px; }
+.mb-list { max-height: 240px; overflow: auto; margin: 10px 0; border: 1px solid var(--line-2); border-radius: 12px; }
+.mb-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line-2); cursor: pointer; }
+.mb-row:first-child { border-top: 0; }
+.mb-row input { width: 17px; height: 17px; accent-color: var(--teal); }
+.mb-who { display: grid; min-width: 0; }
+.mb-who em { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mb-tpl { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 8px; }
+.modal .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-2); }
+/* The window itself never scrolls, not even when something asks it to scroll into view (seen on the Mac: 28 px) */
+html, body { overflow: clip; overscroll-behavior: none; }
+.shell { overflow: clip; }
+/* ---- 3.1 motion ---- */
+/* Lists cascade in when a screen opens */
+.view.entering .list-pane .scroll > *:nth-child(-n+14), .view.entering #p-list > *:nth-child(-n+14), .view.entering #visit-list > *:nth-child(-n+10), .view.entering .board > *, .view.entering .tiles > * { animation: drop-in .38s cubic-bezier(.2,.9,.25,1) both; }
+.view.entering .list-pane .scroll > *:nth-child(2), .view.entering #visit-list > *:nth-child(2), .view.entering .tiles > *:nth-child(2), .view.entering .board > *:nth-child(2) { animation-delay: 30ms; }
+.view.entering .list-pane .scroll > *:nth-child(3), .view.entering #visit-list > *:nth-child(3), .view.entering .tiles > *:nth-child(3), .view.entering .board > *:nth-child(3) { animation-delay: 60ms; }
+.view.entering .list-pane .scroll > *:nth-child(4), .view.entering #visit-list > *:nth-child(4), .view.entering .tiles > *:nth-child(4) { animation-delay: 90ms; }
+.view.entering .list-pane .scroll > *:nth-child(5), .view.entering #visit-list > *:nth-child(5), .view.entering .tiles > *:nth-child(5) { animation-delay: 120ms; }
+.view.entering .list-pane .scroll > *:nth-child(n+6), .view.entering #visit-list > *:nth-child(n+6) { animation-delay: 150ms; }
+/* Everything you press gives a little */
+.btn, .icon-btn, .tile, .nav-item, .seg-toggle button, .cat-chip, .bg-chip, .ws-day { transition: transform .14s cubic-bezier(.3,1.4,.5,1), background-color .15s, box-shadow .15s, border-color .15s, color .15s; }
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled), .seg-toggle button:active, .cat-chip:active, .bg-chip:active { transform: scale(.95); }
+.tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+.tile:active { transform: scale(.98); }
+.nav-item:hover:not(.active) { transform: translateX(2px); }
+/* Checklist tick: the circle pops and the line strikes through */
+.cl-item .check input:checked + span { animation: tick-pop .32s cubic-bezier(.3,1.6,.5,1); }
+@keyframes tick-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.cl-item.done .txt { background: linear-gradient(var(--sage), var(--sage)) 0 55% / 100% 1.5px no-repeat; text-decoration: none; animation: strike .35s ease both; }
+@keyframes strike { from { background-size: 0 1.5px; } }
+/* Badges bounce when they grow */
+.badge, .nav-badge { transition: transform .2s cubic-bezier(.3,1.6,.5,1); }
+/* Opening a conversation, email or fax: the reading pane eases in */
+#tx-pane > *, #em-pane > *, #fx-pane > *, #call-pane > * { animation: fade .22s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .view.entering *, .cl-item .check input:checked + span, .cl-item.done .txt, #tx-pane > *, #em-pane > *, #fx-pane > * { animation: none !important; }
+  .btn:active, .icon-btn:active, .tile:hover, .nav-item:hover { transform: none !important; }
+}

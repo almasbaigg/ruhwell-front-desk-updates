@@ -69,14 +69,26 @@ let view = 'today', schedMode = 'visits';
 function greet() {
   if (greet.done) return; greet.done = true;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const h = new Date().getHours(), n = (settings.userName || '').trim();
-  const word = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const full = typeof smartHello === 'function' ? smartHello() : 'Welcome';
+  const ci = full.indexOf(', '), word = ci > 0 ? full.slice(0, ci) : full, n = ci > 0 ? full.slice(ci + 2).replace(/\?$/, '') : '', q = /\?$/.test(full) ? '?' : '';
   const el = document.createElement('div'); el.id = 'greet'; el.className = reduce ? 'still' : '';
-  el.innerHTML = `<div class="g-card"><img src="../assets/logo.svg" alt="" class="g-logo"><h1>${esc(word)}${n ? `,<br><em>${esc(n)}</em>` : ''}</h1><p>${esc(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</p><i class="g-line"></i></div>`;
+  el.innerHTML = `<div class="g-card"><img src="../assets/logo.svg" alt="" class="g-logo"><h1>${esc(word)}${n ? `,<br><em>${esc(n)}</em>${q}` : q}</h1><p>${esc(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</p><i class="g-line"></i></div>`;
   document.body.appendChild(el);
-  const end = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 650); removeEventListener('keydown', end, true); };
+  const end = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => { el.remove(); if (!settings.userName) askWhoUses(); }, 650); removeEventListener('keydown', end, true); };
   el.onclick = end; addEventListener('keydown', end, true); setTimeout(end, reduce ? 1400 : 2800);
   uiLog && uiLog('greet', { shown: true });
+}
+// Asked once per computer (after the update): who uses it. Sets the name in greetings and in the activity log.
+// Changeable later in Settings → You & Alerts → Your Name.
+function askWhoUses() {
+  if (settings.userName || $('overlay').classList.contains('hidden') === false) return;
+  openModal(`<div class="who-ask"><img src="../assets/logo.svg" alt="" class="who-logo"><h2>Who uses this computer?</h2><p class="muted">So the app can greet you by name. You can change it later in Settings.</p>
+    <div class="who-pick"><button class="who-btn" data-n="Maria"><span>M</span>Maria</button><button class="who-btn" data-n="Almas"><span>A</span>Almas</button></div>
+    <div class="who-other"><input id="who-name" placeholder="Someone else? Type a name" maxlength="40"><button class="btn" id="who-ok">Save</button></div></div>`);
+  const save = async (n) => { n = String(n || '').trim().slice(0, 40); if (!n) return; settings.userName = n; await window.api.setSettings({ userName: n }); closeModal(); toast(`Hi ${n}!`); if (view === 'today') loadToday(); };
+  document.querySelectorAll('.who-btn').forEach((b) => (b.onclick = () => save(b.dataset.n)));
+  $('who-ok').onclick = () => save($('who-name').value);
+  $('who-name').onkeydown = (e) => { if (e.key === 'Enter') save($('who-name').value); };
 }
 function showShell() {
   greet();
@@ -90,6 +102,8 @@ function go(v) {
   if (v === 'alerts' || v === 'desk') v = 'today';
   if (typeof uiLog === 'function') { uiLog('screen', { name: v }); clearTimeout(go._lc); go._lc = setTimeout(() => layoutCheck(v), 2000); }
   view = v; hidePopover();
+  // Lists slide in one after another when a screen opens (skipped with Reduce Motion).
+  try { const el = document.getElementById('view-' + v); if (el) { el.classList.remove('entering'); void el.offsetWidth; el.classList.add('entering'); clearTimeout(go._en); go._en = setTimeout(() => el.classList.remove('entering'), 900); } } catch {}
   if (v === 'visits' || v === 'calendar') schedMode = v;
   const navKey = v === 'visits' || v === 'calendar' ? 'schedule' : v;
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === navKey));
@@ -137,10 +151,10 @@ function paintSync(st) {
   $('status-line').className = 'status-line ' + (issue ? 'warn' : working ? 'busy' : 'on');
   // "Synced" only with a real, confirmed read behind it; until then it says it's still checking.
   const proven = (st.fresh || {}).schedule, pendingAcc = Object.keys(NAMES).find((k) => ['checking', 'retrying'].includes((A[k] || {}).state));
-  $('status-text').textContent = issue || (working ? 'Syncing…' : !proven ? 'Checking connections…' : pendingAcc ? (A[pendingAcc].short || 'Checking…') : `${notSetUp.length ? 'Synced · ' + notSetUp.join(', ') + ' not set up' : 'Synced'} · ${minsAgo(new Date(proven).toISOString())}`);
+  $('status-text').textContent = issue || (working ? 'Syncing…' : !proven ? 'Checking connections…' : pendingAcc ? (A[pendingAcc].short || 'Checking…') : `${notSetUp.length ? 'Synced · ' + notSetUp.join(', ') + ' not set up' : 'Synced'} · ${minsAgo(new Date(proven).toISOString())}`); $('status-line').title = $('status-text').textContent;
 }
 async function paintConnections() { const st = await window.api.syncStatus(); accounts.rxnt.connected = st.rxnt; accounts.ringrx.connected = st.ringrx; paintSync(st); }
-window.api.onSync((st) => { paintSync(st); if (!st.patients.running && view === 'patients') loadPatients(true); if (view === 'settings') paintSyncTimes(); });
+window.api.onSync((st) => { paintSync(st); if (view === 'today' && typeof paintNeeds === 'function') paintNeeds(st); if (!st.patients.running && view === 'patients') loadPatients(true); if (view === 'settings') paintSyncTimes(); });
 setInterval(() => paintSync(), 30000);
 // The status line only shows status; details and resync live in Settings → Sync.
 // Sync / Check everything: a small card with the Ruhwell mark filling with teal as each part finishes,

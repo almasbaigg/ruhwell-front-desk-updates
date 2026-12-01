@@ -176,6 +176,11 @@ module.exports = {
         // (an address typed in this app is kept separately as emailTyped and isn't touched).
         if (p.emailRead && p.email === '' && cur.email) delete m.email;
         delete m.emailRead;
+        // Phones: a chart actually read with a number blank means it was removed in RxNT, so it's removed here too
+        // (a number typed in this app is kept; it's marked Typed).
+        if (p.phonesRead) { for (const f of ['cell', 'home', 'preferred']) m[f] = p[f] || ''; }
+        const phonesCleared = !!p.phonesRead;
+        delete m.phonesRead;
         // Last visit = most recent appointment that has already started; next visit = earliest one still ahead.
         if (visitAt) {
           const t = new Date(visitAt), now = new Date();
@@ -193,7 +198,7 @@ module.exports = {
           const opts = [['Cell', m.cell], ['Preferred', m.preferred], ['Listed', m.listedPhone], ['Home', m.home]];
           const hit = opts.find(([, v]) => d(v));
           m.rxPhone = hit ? d(hit[1]) : ''; m.rxPhoneSource = hit ? hit[0] : '';
-          if (m.phoneSource !== 'Typed') { m.phone = m.rxPhone || d(m.phone); m.phoneSource = m.rxPhone ? m.rxPhoneSource : (m.phone ? 'Saved' : ''); }
+          if (m.phoneSource !== 'Typed') { m.phone = m.rxPhone || (phonesCleared && !m.listedPhone ? '' : d(m.phone)); m.phoneSource = m.rxPhone ? m.rxPhoneSource : (m.phone ? 'Saved' : ''); }
         }
         if ((m.age == null || m.age === '') && m.dob) {
           const dt = new Date(String(m.dob).includes('/') ? m.dob : m.dob + 'T00:00:00');

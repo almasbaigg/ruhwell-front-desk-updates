@@ -176,6 +176,135 @@
 - Splitting main.js into smaller files (no behavior change): saved for a quiet release, so it can't mix with these fixes.
 
 ## Logged for later (not built)
+- **Second outside review (sending, data, alerts, two computers), checked against the code. Plan: a patient-safety release (3.1) before any new features.**
+  - Already fixed on `sync-review`, from its notes on my two fax changes:
+    - A lost reply after pressing Save now counts as "uncertain" and is never retried. Before, a failed call looked like "still loading", so a reloaded page could be clicked again.
+    - An unsettled try in chart A now blocks uploading the same fax into chart B.
+  - **Confirmed in the code, must fix:**
+    - **S3:** after RingRx accepts a text, the history write isn't protected. If it throws (disk full or locked), the send can look failed and be retried, so a duplicate text. Email already guards this.
+    - **S4:** a batch with one "uncertain" text can come back as a plain failure, and a later failure in the batch can make the whole batch retryable. Each message needs its own state: sent and uncertain are never retried.
+    - **S9:** Send Now texts aren't in the durable outbox (in-memory only), so a restart mid-send leaves no record. Route every send through the outbox.
+    - **S12:** RingRx sign-in failures before sending are lumped with "maybe sent". Get the token before the send call.
+    - **S10:** quiet hours are checked before sign-in/token refresh, not right before the actual send. Use practice time (America/Chicago).
+    - **S11:** a Gmail "accepted" reply without an id gives a plain failure instead of "uncertain".
+    - **S7:** RingRx "did it go out?" matching (same number and text within 2 min) can mistake an earlier send for this one. Compare message ids before and after.
+    - **S6:** a phone number removed in RxNT stays in the app (empty fields are ignored on update; only email has the exception).
+    - **S14:** `recordFor` falls back to the phone number, so siblings sharing a parent's phone can be mixed up (wrong name or template). Match by patient id or chart only; with a shared number, ask which patient.
+    - **S1:** a scheduled text keeps its number. If the number changes in RxNT before it goes, hold it for review instead of sending to the old number.
+    - **S8:** scheduled email attachments are loaded at send time, and a missing one is silently dropped. Save the approved files with the scheduled email, and don't send if one is missing.
+    - **S13 / R3 / R4:** changing an email's recipient after a personalized template keeps the old patient's text. Clear it or confirm. The final check must show every recipient (To, Cc) and every attachment, and send exactly what was confirmed.
+    - **R1 / R2:** switching text conversations keeps the previous conversation's composer usable while the new one loads. Clear it at once, and use one patient identity per conversation.
+    - **A1:** the timer pop-up shows its label ("Time's up: <label>"), which could be a patient name on the lock screen. Make it generic.
+    - **A2 / A3:** checklist reminders are marked "reminded" before the pop-up or text is delivered, and schedule alert texts that fail are dropped. Track delivery separately and show failures.
+    - **A4:** a cancel → restore → cancel again can suppress the second alert (dedupe by kind + appointment). Dedupe by state change instead.
+    - A5 / A6: the timer is lost on restart; recurring tasks drop their patient link.
+    - **D1 / D2:** backups leave out the outbox, fax attempts, saved files and the activity log. Restoring old backups can overwrite newer phone numbers or a STOP. On restore: keep the newer values, never clear a STOP, and hold restored scheduled sends for review.
+    - **D3:** a locked encrypted file (e.g. a Keychain prompt denied) reads as empty. Make it a clear "locked" state and pause sending.
+    - D4: callbacks are stored in plain JSON (phone numbers); the contacts CSV export and attachment temp files are unencrypted. Warn, and clean up.
+    - D5: the activity log silently drops entries on write errors.
+    - **D6 / D7:** an update can't roll back data, and an install isn't blocked by a failed pre-update backup. Releases are unsigned (ad hoc on Mac, none on Windows).
+  - **Two computers (the big one):** both run the same accounts with separate records, so reminders, review requests, schedule alert texts and faxes can be done twice, and a STOP seen on one isn't known on the other. Options:
+    1. One computer does all outgoing actions (texts, emails, fax filing, alert texts); the other is read-and-reply only. This fits "who uses this computer".
+    2. Use RingRx and Gmail themselves as the shared record: before any automatic or scheduled send, check the account's own sent history for that item.
+    - Likely both: 1 for automatic and scheduled sends and fax filing, 2 as a safety check.
+  - Missing regression tests listed by the review (15 scenarios) to add with these fixes.
+- **Outside review (ChatGPT, Nov 30), checked against the code. Confirmed:**
+  - **Faxes stuck:** faxes.js keeps its own `running` flag, cleared only in the worker's `finally`. abort() destroys the window, but if an await never settles, `running` stays on forever. `syncAbort` is declared and unused. The Doximity sign-in window isn't owned by the run either.
+  - **RxNT "304 retries" were mostly cached answers**, not 304 password submissions. The code latch was already respected; Today's refresh kept triggering `rxntSignedOut`, which re-checked and logged the cached "code" every 3 min. The real failure is that a 4-day "needs a code" state was easy to miss (pop-up limited to once per 30 min, no lasting banner) and kept work scheduled against a blocked account.
+  - **RxNT "landed" detection bug:** rxnt-reader.js tests `/app2\.rxnt\.com/` against the whole URL, so an auth page with an app2 return address counts as "landed" (matches the Mac's "landed:auth.rxnt.com"). Check the page's host instead.
+  - **Schedule 4 → 2 loop: found the cause.** The fresh read is compared with the cache before today's EHR-only visits are merged in, but the cache already holds the merged list. 2 scheduler visits + 2 EHR-only ones loop forever. Fix: merge first, then compare.
+  - **Window restore** clamps saved size to the primary display even when the window was on another monitor (likely part of the monitor bouncing; needs logging before changing).
+  - **A failed weekly read can look fresh:** watcher.js saves lastOkAt and clears the error before returning the "Availability didn't load" error.
+  - **runPart accepts a result that finishes after its deadline** (an Rx read logged OK after 970 s).
+  - comms and patients set their busy flags just before `try`; an error at the wrong moment could strand them like faxes.
+  - Some entry points (tray Sync, patients start-up, watcher timers) bypass runPart.
+- **Plan from the review:**
+  - One owner per run (id, deadline, cancel) that every window, flag and write checks; nothing commits after its deadline.
+  - "Needs a person" as a stored account state that every trigger respects, with a lasting Today banner and one Finish Sign-in button.
+  - Prove the RxNT session in a second window on the same profile.
+  - Clock-gap check at dispatch.
+  - Schedule accepted by one component comparing like with like.
+  - Diagnostics with fixed allowlisted fields per event (run lifecycle, auth steps, schedule source counts, fax filing steps, window/display/power) instead of free text plus a scrubber.
+- **ChatGPT's patch reviewed and staged on branch `sync-review`** (not merged, not released). It applies cleanly, all tests pass (two old tests updated for the renamed functions) and the app starts.
+  - **Taken as is:**
+    - fax run owned by an AbortController (fixes the stuck "already running")
+    - RxNT "needs a code / password" state checked before every RxNT read, probe and keep-alive
+    - landing check by real origin
+    - sign-in proof in a separate window
+    - EHR rows merged before the drop comparison (4 → 2 loop)
+    - late results rejected after the deadline
+    - Mac clock gap treated like sleep
+    - tray Sync goes through runPart
+    - filed faxes protected from pruning
+  - **Changed, 1 — Save to Chart:** the patch clicked Save in a single try and treated "form not ready" as "uncertain". Combined with change 2 below, a fax could get stuck for good. Kept the old short retry (the page's one-click guard still prevents a second click), and "not ready" means nothing was saved.
+  - **Changed, 2 — re-upload:** the patch removed the "It's not there, upload again" path completely. Kept it, but only after Maria confirms and at least 15 minutes after the earlier try (RxNT can be slow to list a document).
+  - **Still to add on top:** the loud "RxNT needs your code" banner with one button, the new diagnostics fields, and "who uses this computer" (filing only on Maria's).
+- **Who's using this computer (decided by Almas):**
+  - The app asks once, on first start after the update: "Who uses this computer? Maria / Almas".
+  - It remembers the answer and never asks again; it can be changed in Settings.
+  - It drives:
+    - the greeting name
+    - Save to Chart: only on Maria's computer, so the same fax can't be filed from both (Almas's computer shows the fax but says "Filing happens on Maria's computer")
+    - who "confirmed_by" is in the activity log.
+- **Smarter greetings (Almas):** time- and situation-aware, with the person's name.
+  - "Good morning, Maria" / "Good afternoon" / "Good evening".
+  - "Burning the midnight oil, Almas?" after 11 PM; "Early start, Maria" before 7 AM.
+  - "Happy Friday", "Welcome back" after a few days away.
+  - A light nod to the day when it's useful: "Quiet day: 3 visits".
+  - Varied so it doesn't repeat every time; never names patients; on the opening screen and the Today header.
+- **From Maria (Nov 30 note):**
+  - **Save Fax to Chart isn't working (Mac).** The diagnostics don't show why: fax filing results aren't logged at all, only the activity log has them.
+    - Log every filing attempt and its outcome in the diagnostics (step reached, error code such as signin / confirm-expired / nochart / busy / uncertain / upload failed; no names).
+    - Check the Mac case specifically: RxNT was often signed out or stuck after sleep there, a "filing" flag could stay on and block every later try ("busy"), and the chart confirmation expires after 20 minutes.
+    - Ask Maria what she sees when it fails (message or nothing).
+  - **Automatic text-back for missed calls.** When a call goes to voicemail, the caller automatically gets a text from the office (e.g. "Sorry we missed your call…"). To decide with Almas:
+    - Who gets it: everyone, or only known patients and new callers, never spam numbers.
+    - When: office hours only, or after hours with different wording.
+    - Wording: a template editable in Settings.
+    - Only once per caller per day.
+    - It shows as "Auto-texted" in Calls and Texts, and counts as answered or not.
+  - **Checklist: "Add a task" box at the bottom of the list**, not at the top.
+- **Fixed (not released): sidebar footer spilling into the page.** A long sync message (e.g. "RxNT: can't confirm schedule and prescriptions") stretched Settings, the status pill and Sync Now past the sidebar edge. The footer is now locked to the sidebar width; long messages end in "…" with the full text on hover. This is likely the same break Maria saw on the Mac.
+- **Fixed (not released): Schedule send buttons.** "Send Message" and its ▾ opened the same menu, which was confusing.
+  - When no message is suggested yet, the row shows one calm outline button, "Choose Message ▾".
+  - When a message is ready (e.g. "Send Google Review Request"), the solid teal button sends exactly that, and ▾ means "Send a different message".
+- **Wording and button pass across the whole app (Almas):** go screen by screen so every button says exactly what it does, no two buttons do the same thing, and one main action per row or window (solid teal) with the rest calmer (outline or text). Same verbs everywhere (Send, Reply, Text Back, Save to Chart, Done, Later), Title Case on buttons, short helper text where an action isn't obvious.
+- **Fixed (not released): Notes header.** The date now sits on one line in a pill with its arrows ("‹ Mon, Nov 23 ›"). When you're looking back, a "Today" button sits next to it (replacing the "Back to today" chip on its own line). Search and pin are on the right.
+- **Fixed (not released): A–Z strip in Patients.** The teal bar beside the letters was the strip's own scrollbar (stopping at "V"). It has no scrollbar now, and the letters share the height evenly.
+- **From the Windows log (Nov 24–30, 3.0.1):**
+  - **RxNT was disconnected on Windows for 4 days** (Nov 26, 5:26 PM to Nov 30, 6:54 PM). RxNT asked for an authenticator code, and the app retried the quiet sign-in every 3 minutes, 304 times, each ending "needs a code". Nobody entered a code, so schedule, prescriptions and patient checks were all skipped until Almas signed in by hand. Fix:
+    - Once RxNT asks for a code, stop retrying.
+    - Show a clear, hard-to-miss "RxNT needs a code" prompt (Today banner, sidebar, a pop-up with no names, optionally a text to Your Cell), with one click to enter it.
+    - Remind again after a while if it's still waiting.
+    - Retrying every 3 minutes might also get the account flagged by RxNT.
+  - **Quiet sign-in that "lands" but doesn't stick (Nov 25 and 26):** username and password went through and it reached app2.rxnt.com, but both checks then bounced back to the sign-in page. The session isn't being kept between the landing page and the schedule. Look at which cookies/host the landing sets versus what the schedule page needs.
+  - **Window jumping between screens every ~2.5 minutes (Nov 30, 5:52 to 6:38 PM):** the window kept switching between the big monitor (1.25 scale) and the smaller one (1.5625 scale) and back, 2 seconds apart, about 20 times. Check whether the app's own "keep the window on screen / restore position" code fights with a display change (monitor sleeping or reconnecting). If it's the app, stop moving the window when a display briefly disappears.
+  - Same "sudden drop held" as on the Mac (5 → 2 visits on Nov 30).
+  - One "RxNT reader rebuilt why=killed" (Nov 28): the hidden RxNT window crashed or was closed and rebuilt itself; fine, keep watching.
+- **From the Mac log (Nov 24–30, 3.0.1):**
+  - **Faxes stopped syncing for the whole day on Nov 30** (from about 5 AM; every check after that said "already running"). A fax check was cut off after a sleep, but faxes.js kept its own "running" flag set, so every later check was skipped. Fix: cancelling a fax check must clear that flag, and the flag should expire on its own after a few minutes.
+  - **Schedule "sudden drop" loop:** all day the schedule read went back and forth between 4 and 2 visits for the same day. Every few minutes the app held the drop, read twice more, accepted it, then saw 4 again. That's about three times as many RxNT reads, and the count may flicker. Likely cause: 2 visits that only show in one RxNT view (probably Availability) appear in some reads and not others, without being flagged as an incomplete read. Find which view the 2 come from, and stop re-holding the same drop.
+  - **Overnight runs while the Mac is idle:** dozens of checks between midnight and 8 AM were cut off as "stopped after a sleep", with "timers were paused" every 10–20 minutes. The Mac is napping without sending a sleep event, so the doze guard never turns on. Fix: treat a timer pause longer than 2 minutes like a sleep (wait until someone's back), and check much less often outside office hours when nobody has used the computer for 15+ minutes.
+  - **Mac: every screen scrolls by 28 px** (layout checker at 1376×846). 28 px is the height of the macOS title bar, so the window content is probably sized to the full window, not the area below the title bar. Fix the Mac window height.
+  - **RxNT quiet sign-in at start-up (Nov 30):** after the password step it landed back on the RxNT sign-in page (steps: username, password, then auth.rxnt.com/auth twice). Maria then signed in by hand. Possibly RxNT asking for a code or a fresh device check. Next: log which fields that page shows (code box, error text; no values).
+- **Automatic diagnostics → improvements (Almas chose GitHub):**
+  - The app uploads the diagnostics file on its own to a small private GitHub repository used only for this: once a day, plus right after a failure (no patient details, as now).
+  - It writes with a key Almas creates that can only write to that one repository, stored encrypted on the computer.
+  - The logs must actually drive fixes: a scheduled review (e.g. daily) reads new uploads, compares Windows and Mac, and adds what it finds to "Logged for later" here, flagging anything urgent (like faxes stopping).
+  - Nothing is built or released without Almas asking.
+- **Fuller diagnostics for a feedback / self-improvement loop (Almas):**
+  - Every sync step timed (each RxNT view, each page load), so slow parts show exactly where.
+  - Start-up time, memory and CPU, and any screen that freezes or stutters.
+  - Every button used (button name and screen only), time spent per screen, features never used.
+  - Frustration signals: repeated clicks, back-and-forth between screens, windows opened then cancelled, undo right after an action.
+  - All errors with their code location; when RxNT, RingRx or Doximity pages change shape, record what changed (structure only).
+  - The layout checker on every screen and window size.
+  - Optional layout snapshots with all text blurred out (shapes only).
+  - Daily numbers only: texts sent, faxes filed, average reply time, items left at closing.
+  - **Feedback button / shortcut:** Maria or Almas types a note ("this is confusing") and it's attached with the screen name, window size and a blurred snapshot.
+  - **Hard limit:** no patient names, phone numbers, DOBs, message, email or fax text, ever (GitHub isn't covered for patient data). Everything is scrubbed before upload, and a test blocks any upload that looks like patient data.
+- **Mac: left sidebar broken.** Buttons spilled out of the narrow icon sidebar on Maria's MacBook (3.0.1, window about 1239 px wide, so the narrow icon sidebar is used). The 3.0.1 sidebar fix was only checked on the Windows-style layout; the Mac styles (translucent sidebar, 90% zoom, window-button spacing) likely override it. Check the narrow sidebar with the Mac styles on, at Maria's window size. A screenshot would help.
+- **Faxes: Print button.** Print the open fax from the app (the system print dialog; all pages, as received).
 - From the Windows log (Nov 24, 3.0.0): one schedule read ran 76 s and failed with "RxNT didn't finish loading" (the next one worked). Schedule reads are 14–20 s and Prescriptions 18–40 s; still the slowest parts (see the speed-up item below). The 3.0 sign-in step trace hasn't fired yet because no quiet sign-in has failed on 3.0; check the next log after a restart.
 - Speed up the schedule read (all 7 days in one pass, Availability only for today and tomorrow) and the Prescriptions read further.
 - **Week view overlaps (checked in the code).** The Week grid draws every visit in its original slot, including cancelled, no-show and moved ones (moved visits appear twice: the old slot and the new one). When a new patient is booked into a freed slot, the blocks stack and one hides the other. Fix:
@@ -191,6 +320,67 @@
 - Optionally: a one-time "copy sign-ins from my other computer" step.
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
+
+## 3.1.0 (Windows + Mac): patient safety, sync reliability, Maria's requests
+**Syncing and sign-in** (from the outside review, checked and adjusted)
+- Faxes can't get stuck on "already running": each fax check owns its windows, and a cut-off check ends cleanly.
+- RxNT "needs a code / password": every RxNT check stops until someone signs in (no repeated tries). A banner on Today says what's paused and since when, with one **Finish Sign-in** button. It works the same for RingRx, Gmail and Doximity.
+- RxNT sign-in: "landed" now means really on RxNT's app (not a sign-in page carrying it as a return address). The session is proven in a separate window.
+- The schedule no longer flips between visit counts (today's EHR-only visits were compared before being added back).
+- A check finishing after its time limit no longer counts as success. On a napping Mac, a long pause counts as sleep (no checks until someone's back). Tray "Sync Now" goes through the normal checks.
+
+**Save to Chart** (Maria: it kept saying "Try again")
+- Every filing is logged step by step: how far it got and which form fields RxNT still called invalid (field names only), so the next diagnostics show the cause.
+- The form is filled the way RxNT's date field expects (it now also gets a "leave the field" signal), with one more fill before giving up.
+- Before uploading, the app checks whether that exact fax is already in the chart (e.g. filed from the other computer); if so it's marked filed, not uploaded again.
+- A lost reply after pressing Save counts as "not sure" and is never retried automatically.
+- An unconfirmed try in one chart blocks filing the same fax into a different chart.
+- After a "not found", uploading again needs Maria's confirmation and 15 minutes.
+
+**Patient safety** (texts and emails)
+- If saving the history fails after RingRx accepted a text, the text still counts as sent (no resend).
+- Sign-in problems before a text is sent are clear failures, not "maybe sent".
+- "Did it go out?" only counts a new text, not an identical one sent earlier.
+- Sending hours are checked again right before a retry.
+- Gmail accepting an email without confirming it counts as "not sure, check Sent".
+- Timer pop-ups say "Time's up" without the label (no patient names on a lock screen).
+- A phone number removed in RxNT is removed here too.
+- Switching text conversations clears the previous message box at once, so the wrong conversation can't be answered.
+- An email filled in for one patient can't go to a different recipient until it's filled in again, or you confirm you checked it.
+
+**Maria's requests**
+- **Missed calls:** a bar in Needs Attention, "3 missed calls not answered yet · Text Them Back". Pick who gets it (all ticked), see the message, then the usual review and send; answered calls are marked done. New template type in Settings → Templates: **Missed Calls** (a built-in message is used until one is added).
+- **Next Up** shows on its own, with **See N More** to open the rest (remembered). Before You Go chips still jump straight to their section.
+- The **Add a task** box is at the bottom of the checklist.
+- Faxes have a **Print** button (all pages, the normal print window).
+- Notes: the date sits on one line in a pill with its arrows, and **Today** appears when looking back. "Line → task" is now a button, **Make Line a Task**.
+
+**Who uses this computer**
+- Asked once ("Maria / Almas / someone else"); changeable in Settings → Your Name.
+- Used in greetings and in the activity log ("confirmed by").
+- Greetings fit the moment: "Good morning, Maria", "Happy Friday", "Burning the midnight oil?", "Welcome back" after a few days away.
+
+**Look and motion**
+- The sidebar's bottom (status, Sync Now) no longer spills out with a long sync message.
+- The window can't scroll at all (the Mac's extra 28 px).
+- The A–Z strip in Patients lost its stray scrollbar.
+- Schedule rows show one "Choose Message" button when nothing is suggested yet.
+- Motion:
+  - lists cascade in when a screen opens
+  - Today's numbers count up when they change
+  - buttons give a little when pressed
+  - a checklist tick pops and strikes through
+  - reading panes ease in
+  - Needs Attention items drop in when expanded
+  - all of it is off with Reduce Motion
+
+**Diagnostics** (no patient details)
+- Fax filing steps.
+- Which screen the window is on, and screens added, removed or changed (for the window jumping between monitors).
+- Where each schedule "drop" came from (scheduler / EHR / Availability counts).
+- What sticks out when the page is too tall.
+
+**Tests:** a new 3.1 test covering the safety fixes and Maria's changes (also checked with Windows line endings).
 
 ## 3.0.1 (Windows + Mac): fixes from testing 3.0.0
 - Calls and Texts: the grey "Not a Patient" tag was drawn as a tiny circle, with its text spilling over the call details. It shared a class name with the (i) info icons. The info-icon style now applies only to the icons.

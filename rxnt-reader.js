@@ -113,7 +113,7 @@ async function waitForSchedule(win, target, timeoutMs = 45000, view) {
     if (win.isDestroyed()) return { state: 'closed' };
     const r = await evaluate(win, target, view);
     if (r.state === 'login') return r;
-    if (r.state === 'elsewhere' && /app2\.rxnt\.com/.test(r.url || '')) { win.loadURL(SCHEDULER).catch(() => {}); await sleep(2000); continue; }
+    if (r.state === 'elsewhere' && String(r.url || '').startsWith('https://app2.rxnt.com/')) { win.loadURL(SCHEDULER).catch(() => {}); await sleep(2000); continue; }
     if (r.state === 'navigating') { last = null; idle = 0; okSince = 0; await sleep(250); continue; }
     if (r.state === 'ok' && r.closed) return r;
     if (r.state === 'navfail') return r;
@@ -250,6 +250,8 @@ function readDash(expectChart) {
     patientId: p.PatientId, chart, first, last, age: typeof per.Age === 'number' && per.Age > 0 ? per.Age : null,
     dob: String(pi.DOB || per.DOB || '').replace(/Z$/, '').slice(0, 10),
     cell: pi.CellPhone || '', home: pi.HomePhone || '', preferred: pi.PreferedNumber || '', emailChecked: true,
+    // The chart's phone fields were really read (filled or blank), so a number removed in RxNT can be removed here too.
+    phonesRead: !!pi && ['CellPhone', 'HomePhone', 'PreferedNumber'].some((k) => k in pi),
     // Only a chart that actually has an email field (filled or blank) can say the email was removed.
     emailRead: [pi, per].some((o) => o && Object.keys(o).some((k) => /mail/i.test(k))),
     email: ((roots) => { const seen = new Set(), ok = (v) => typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v.trim()) && !/@ruhwellmed\.com$/i.test(v.trim()); let out = ''; const skip = /guarant|responsib|guardian|parent|emergency|relation|provider|doctor|physician|practice|staff|user|employer|pharmac|insur|referr/i; const go = (o, d) => { if (out || !o || typeof o !== 'object' || d > 4 || seen.has(o)) return; seen.add(o); for (const [k, v] of Object.entries(o)) if (!out && /mail/i.test(k) && ok(v)) out = v.trim(); for (const [k, v] of Object.entries(o)) if (!out && v && typeof v === 'object' && !skip.test(k)) go(v, d + 1); }; roots.forEach((r) => go(r, 0)); return out; })([pi, per, typeof P !== 'undefined' ? P : null, typeof p !== 'undefined' ? p : null]),
@@ -333,7 +335,7 @@ function readLoginBoxes() {
 }
 // Runs in the RxNT login page: which step is showing, and fills + submits it once.
 function autofillStep(u, pw, submit) {
-  if (/app2\.rxnt\.com/.test(location.host)) return { step: 'in' };
+  if (location.origin === 'https://app2.rxnt.com') return { step: 'in' };
   const vis = (el) => el && el.offsetParent !== null;
   const text = (document.body.innerText || '').toLowerCase();
   const pass = [...document.querySelectorAll('input[type=password]')].find(vis);
@@ -360,16 +362,36 @@ function autofillStep(u, pw, submit) {
 // "A code was asked for" is saved (survives restarts) and only cleared when the user signs in themselves, so the
 // saved password is never sent again while RxNT is waiting for a code.
 const autoInflight = {};
-const codeWait = (pid) => !!((store.settings.get().rxntCodeWait || {})[pid]);
 function setCodeWait(pid, v) { const s = store.settings.get(), m = { ...(s.rxntCodeWait || {}) }; if (v) m[pid] = new Date().toISOString(); else delete m[pid]; store.settings.set({ ...s, rxntCodeWait: m }); }
+// The timestamp used by older builds remains authoritative after an upgrade.
+function blockedAuth(pid) {
+  const s = store.settings.get();
+  return s.rxntCodeWait?.[pid] ? 'code' : s.rxntHumanStep?.[pid] || '';
+}
+function recordHumanStep(pid, reason) {
+  const s = store.settings.get(), byProfile = { ...(s.rxntHumanStep || {}) };
+  if (reason) byProfile[pid] = reason;
+  else delete byProfile[pid];
+  store.settings.set({ ...s, rxntHumanStep: byProfile });
+}
 function autoSignIn(pid) {
-  if (codeWait(pid)) return Promise.resolve('code');
-  if (!autoInflight[pid]) autoInflight[pid] = autoSignInOnce(pid).then((r) => { if (r === 'code') setCodeWait(pid, true); return r; }).finally(() => { delete autoInflight[pid]; });
+  const blocked = blockedAuth(pid);
+  if (blocked) return Promise.resolve(blocked === 'password' ? 'bad' : blocked);
+  if (!autoInflight[pid]) autoInflight[pid] = autoSignInOnce(pid).then((r) => {
+    if (r === 'code') setCodeWait(pid, true);
+    if (r === 'bad') recordHumanStep(pid, 'password');
+    return r;
+  }).finally(() => { delete autoInflight[pid]; });
   return autoInflight[pid];
 }
 // Signed in for real = RxNT's scheduler shows a day (not just an RxNT address, which could be a notice page).
 const hostOf = (u) => { try { return new URL(u).host + new URL(u).pathname.split('/').slice(0, 2).join('/'); } catch { return '?'; } };
-async function provenIn(pid, win, trace = []) {
+async function provenIn(pid, trace = []) {
+  const probe = makeWindow(pid, false);
+  try { return await proveSchedule(pid, probe, trace); }
+  finally { if (!probe.isDestroyed()) probe.destroy(); }
+}
+async function proveSchedule(pid, win, trace) {
   // RxNT sometimes needs a moment after sign-in before the scheduler opens: try twice before deciding.
   for (let attempt = 1; attempt <= 2; attempt++) {
     await win.loadURL(SCHEDULER).catch(() => {});
@@ -400,12 +422,12 @@ async function autoSignInSteps(pid, trace) {
       await sleep(1500);
       const url = win.webContents.getURL();
       if (!AUTH_OK.test(url)) { trace.push('left-rxnt:' + hostOf(url)); return 'failed'; }   // somewhere unexpected: never fill anything
-      if (/app2\.rxnt\.com/i.test(url)) { trace.push('landed:' + hostOf(url)); return await provenIn(pid, win, trace); }   // await: the window must stay open while it checks
+      if (new URL(url).origin === 'https://app2.rxnt.com') { trace.push('landed:' + hostOf(url)); return await provenIn(pid, trace); }   // await: the window must stay open while it checks
       const look = await call(win, autofillStep, '', '', false);
       const here = `${hostOf(url)}:${look.step}`; if (here !== last) { trace.push(here); last = here; }
       if (look.step === 'bad') { markLoginBad(pid); return 'bad'; }
       if (look.step === 'code') return 'code';
-      if (look.step === 'in') return await provenIn(pid, win, trace);
+      if (look.step === 'in') return await provenIn(pid, trace);
       if ((look.step === 'username' || look.step === 'password') && !done.has(look.step)) {
         done.add(look.step); await call(win, autofillStep, c.u, c.p, true);
       } else if (look.step === 'password' && done.has('password')) { await sleep(3000); const again = await call(win, autofillStep, '', '', false); if (again.step === 'bad') { markLoginBad(pid); return 'bad'; } /* still on the password page: slow, not wrong; keep waiting */ }
@@ -415,7 +437,7 @@ async function autoSignInSteps(pid, trace) {
   } finally { if (!win.isDestroyed()) win.destroy(); }
 }
 
-const clearCodeWait = (pid) => setCodeWait(pid, false);
+const clearCodeWait = (pid) => { setCodeWait(pid, false); recordHumanStep(pid, ''); };
 function signIn(pid, parent) {
   return new Promise((resolve) => {
     const win = makeWindow(pid, true, parent);
@@ -448,7 +470,7 @@ function signIn(pid, parent) {
         const r = await evaluate(win);
         if (r.state === 'ok') { clearInterval(peek); saveLogin(pid, typed.u, typed.p); await sleep(800); return finish(true); }
         // Signed in but landed on another RxNT page (EHR, billing…): go to the scheduler.
-        if (r.state === 'elsewhere' && /app2\.rxnt\.com/i.test(r.url || '') && Date.now() - lastJump > 6000) {
+        if (r.state === 'elsewhere' && String(r.url || '').startsWith('https://app2.rxnt.com/') && Date.now() - lastJump > 6000) {
           lastJump = Date.now(); win.loadURL(SCHEDULER).catch(() => {});
         }
         await sleep(1000);
@@ -840,7 +862,8 @@ function uploadStep(step, b64, fileName, title, category, docDate, expectId, mim
     const file = new w.File([bytes], fileName, { type: mime || 'application/pdf' });
     const dt = new w.DataTransfer(); dt.items.add(file); fi.files = dt.files;
     fi.dispatchEvent(new w.Event('change', { bubbles: true }));
-    const setv = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+    // input + change + blur: some RxNT fields (the date picker) only update their model when the field is left.
+    const setv = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); el.dispatchEvent(new w.Event('blur', { bubbles: true })); };
     const t = form.querySelector('[ng-model="vm.PatientDocumentsInfo.Title"]'); if (t) setv(t, title);
     const ds = form.querySelector('[ng-model="vm.PatientDocumentsInfo.Description"]'); if (ds) setv(ds, 'Fax received by Doximity, filed by Ruhwell Front Desk');
     const dd = form.querySelector('[ng-model="vm.PatientDocumentsInfo.DocumentDate"]'); if (dd) setv(dd, docDate);
@@ -854,7 +877,9 @@ function uploadStep(step, b64, fileName, title, category, docDate, expectId, mim
     const t = form.querySelector('[ng-model="vm.PatientDocumentsInfo.Title"]'), sel = form.querySelector('select[name="CategoryId"]');
     const save = [...form.querySelectorAll('input[type=button], button')].find((b) => /^save$/i.test((b.value || b.innerText || '').trim()));
     const ok = n === 1 && size === Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0) && t && t.value === title && sel && sel.selectedIndex > 0 && !/ng-invalid/.test(form.className) && save && !save.disabled;
-    return ok ? { state: 'ready' } : { state: 'wait', why: { n, size, title: !!(t && t.value === title), cat: !!(sel && sel.selectedIndex > 0), valid: !/ng-invalid/.test(form.className), save: !!(save && !save.disabled) } };
+    // Which fields RxNT still calls invalid (field names only, never values), so the log says exactly what's missing.
+    const invalid = [...form.querySelectorAll('.ng-invalid[ng-model], .ng-invalid[name]')].map((el) => String(el.getAttribute('ng-model') || el.getAttribute('name') || '').replace(/^vm\.PatientDocumentsInfo\./, '').toLowerCase().slice(0, 30)).slice(0, 6).join('+');
+    return ok ? { state: 'ready' } : { state: 'wait', why: { n, sizeOk: size === Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0), title: !!(t && t.value === title), cat: !!(sel && sel.selectedIndex > 0), valid: !/ng-invalid/.test(form.className), save: !!(save && !save.disabled), invalid } };
   }
   if (step === 'save') {   // re-check right before the single click: right chart (checked above), one file, title, valid form, Save enabled
     if (!fi) return { state: 'wait' };
@@ -899,17 +924,29 @@ async function uploadToChart(pid, internalId, pdfBase64, { fileName, title, cate
     await win.loadURL(patientDashUrl(internalId, 'PatientDocuments')).catch(() => {});
     const h = await chartHeader(win); if (h.needsLogin) return h; if (!h.patient || String(h.patient.internalId) !== String(internalId)) return { error: 'chart' };
     const run = async (step, n = 25) => { for (let i = 0; i < n && !win.isDestroyed(); i++) { const r = await call(win, uploadStep, step, ['fill', 'ready'].includes(step) ? pdfBase64 : '', fileName, title, category, docDate, internalId, mime); if (r.state === 'wrongpatient') return r; if (!['wait', 'loading'].includes(r.state)) return r; await sleep(700); } return { state: 'timeout' }; };
-    let r = await run('open'); if (r.state !== 'open') return { error: r.state === 'wrongpatient' ? 'chart' : 'form' };
+    let r = await run('open'); if (r.state !== 'open') return { error: r.state === 'wrongpatient' ? 'chart' : 'form', step: 'open' };
     await sleep(500);
-    r = await run('fill'); if (r.state !== 'filled') return { error: r.state === 'wrongpatient' ? 'chart' : 'form' };
-    r = await run('ready', 20); if (r.state !== 'ready') return { error: r.state === 'wrongpatient' ? 'chart' : 'notready' };   // nothing saved
+    r = await run('fill'); if (r.state !== 'filled') return { error: r.state === 'wrongpatient' ? 'chart' : 'form', step: 'fill' };
+    r = await run('ready', 20);
+    if (r.state !== 'ready' && r.state !== 'wrongpatient') {   // one more fill (a slow form can drop the first one), then decide
+      await run('fill'); r = await run('ready', 15);
+    }
+    if (r.state !== 'ready') return { error: r.state === 'wrongpatient' ? 'chart' : 'notready', step: 'ready', why: r.why };   // nothing saved
     if (onSaving) onSaving();   // from here on the result is uncertain until the chart shows it
-    r = await run('save', 6);
-    if (r.state === 'notready') return { error: 'notready' };   // nothing clicked, nothing saved
-    if (r.state !== 'saved') return { error: 'uncertain' };
+    // Save: only a definite answer from the page counts. "notready"/"wait" mean the page itself said nothing was
+    // clicked, so it's safe to look again (up to 6 times). A lost reply (page reloaded, navigation, timeout) might
+    // have followed a click, so it's uncertain and is never retried here.
+    r = { state: 'notready' };
+    for (let i = 0; i < 6 && !win.isDestroyed(); i++) {
+      r = await win.webContents.executeJavaScript(`(${uploadStep.toString()})(${argCode(['save', '', fileName, title, category, docDate, internalId, mime])})`, true).catch(() => ({ state: 'lost' }));
+      if (!['notready', 'wait'].includes(r.state)) break;
+      await sleep(700);
+    }
+    if (['notready', 'wait'].includes(r.state)) return { error: 'notready' };   // the page confirmed: nothing clicked
+    if (r.state !== 'saved') return { error: 'uncertain', step: 'save', why: { reply: r.state } };
     await sleep(2500);
     r = await run('check', 15); if (r.state === 'ok') return { ok: true };
-    return { error: 'uncertain' };   // never press Save again on our own: check the chart instead
+    return { error: 'uncertain', step: 'check' };   // never press Save again on our own: check the chart instead
   } finally { if (!win.isDestroyed()) win.destroy(); }
 }
 
@@ -990,4 +1027,4 @@ async function readMessages(pid) {
   return { me: { id: me.id, name: (me.profile && me.profile.name) || '' }, conversations: out };
 }
 
-module.exports = { abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };
+module.exports = { blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };

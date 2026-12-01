@@ -102,22 +102,28 @@ function normalize(phone) {
 // confirm it, so nobody blindly sends it twice.
 async function sendSms(pid, to, message) {
   const num = normalize(to), started = Date.now();
+  // Sign-in first, outside the "maybe sent" handling: a sign-in problem means nothing was sent (a clear failure).
+  const auth = await token(pid);
+  let ids0 = null;   // texts already in RingRx before this send, so an older identical text can't count as this one
+  try { const l0 = await messages(pid, new Date(started - 10 * 60000).toISOString()); ids0 = new Set((l0 || []).map((m) => m.id)); } catch {}
   let r;
-  try { r = await post('/messaging/send_message', null, await token(pid), { to: num, message }, 30000); }
+  try { r = await post('/messaging/send_message', null, auth, { to: num, message }, 30000); }
   catch { r = null; }
   if (r && r.status === 401) { delete cache[pid]; throw new RingRxError('RingRx session expired. Try again.', 'RETRY'); }
   if (r && r.ok) return true;
   if (r && r.status >= 400 && r.status < 500) throw new RingRxError(`RingRx couldn't send (${r.status}). ${String(r.text).slice(0, 160)}`, 'SEND_FAILED');
-  if (await wentOut(pid, num, message, started)) return true;
+  if (await wentOut(pid, num, message, started, ids0)) return true;
   throw new RingRxError("Couldn't confirm this text went out. Check the conversation in Texts in a minute before sending it again.", 'UNCERTAIN');
 }
-async function wentOut(pid, num, message, since) {
+async function wentOut(pid, num, message, since, before) {
   const d = String(num).replace(/\D/g, '').slice(-10), body = String(message).trim();
   for (let i = 0; i < 3; i++) {
     await new Promise((res) => setTimeout(res, 3000));
     try {
       const list = await messages(pid, new Date(since - 2 * 60000).toISOString());
-      if (list && list.some((m) => !m.inbound && m.phone === d && String(m.body || '').trim() === body)) return true;
+      // Only a new text counts: not one that was already there before this send (e.g. sent earlier from the other computer).
+      // Without the before-list, only texts dated after this send started (minus a little clock slack).
+      if (list && list.some((m) => !m.inbound && m.phone === d && String(m.body || '').trim() === body && (before ? !before.has(m.id) : new Date(m.at) >= since - 15000))) return true;
     } catch {}
   }
   return false;
