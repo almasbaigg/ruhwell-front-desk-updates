@@ -276,9 +276,9 @@ const ACT_IC = { msg: () => I.msg, phone: () => I.phone, mail: () => I.mail, fax
 function paintNext(d) {
   const el = $('today-next'), top = d.items.find((i) => i.lane !== 'day') || null;
   if (!top) { el.innerHTML = ''; return; }
-  const quick = MINS[top.kind] && MINS[top.kind] <= 2 ? 'Quick one, about 2 min' : '';
-  const waited = top.at && hoursSince(top.at) >= 2 ? `Waiting ${waitLabel(top.at)}` : '';
-  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><b>${esc(top.title)}</b><span>${esc(top.sub)}</span>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div>
+  const quick = MINS[top.kind] && MINS[top.kind] <= 2 ? 'about 2 min' : '';
+  const waited = top.at && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
+  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(top.sub.replace(/ · \d+\s?\w+ ago$/, ''))}</span></div>
     <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}Done</button>` : ''}</div></div>`;
   if (top.action) el.querySelector('.act').onclick = top.action[1];
   if (top.key) el.querySelector('.later').onclick = (e) => laterMenu(e.currentTarget, top);
@@ -303,13 +303,14 @@ function paintLanes(d, counts) {
   el.innerHTML = groupChips(LANES.map((L, li) => {
     const n = counts[L.k];
     if (!n) return `<button class="lane-chip lc-${L.k}" data-view="${L.view}"><span class="lc-ic">${I.check}</span>${esc(L.name)} clear</button>`;
-    const list = d.items.filter((i) => i.lane === L.k).slice(0, laneCap(busy.length));
+    const list = d.items.filter((i) => i.lane === L.k).slice(0, 8);   // trimmed to what fits after drawing (fitLanes)
     return `<section class="lane ln-${L.k}" style="--i:${li}"><button class="ln-head" data-view="${L.view}"><span class="ln-ic">${L.ic()}</span><b>${esc(L.name)}</b><em>${n}</em></button>
       <div class="ln-items">${list.map((it) => `<div class="ln-item u-${it.urg} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
         <div class="lni-t"><b>${esc(it.title)}</b>${it.tag ? `<i class="lni-tag">${esc(it.tag)}</i>` : ''}</div><p>${esc(it.sub)}</p>
         <div class="lni-acts">${it.key ? `<button class="icon-btn later" title="Later">${I.clock || I.bell}</button>` : ''}${it.done || it.doneHere ? `<button class="icon-btn done" title="${it.done ? 'Done' : 'Done here (stays in RxNT)'}">${I.check}</button>` : ''}</div></div>`).join('')}</div>
       <button class="ln-more" data-view="${L.view}">See all ${n} →</button></section>`;
   }));
+  requestAnimationFrame(fitLanes);
   if (first && !reduce) el.classList.add('enter');
   el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => goTodo(b.dataset.view)));
   el.querySelectorAll('.ln-item').forEach((row) => {
@@ -321,6 +322,15 @@ function paintLanes(d, counts) {
   });
 }
 
+// Each lane shows as many items as fit in its half of the page (no empty gaps, nothing cut off); the rest are behind "See all".
+function fitLanes() {
+  document.querySelectorAll('#today-lanes .lane').forEach((ln) => {
+    const box = ln.querySelector('.ln-items'); if (!box) return; const bottom = box.getBoundingClientRect().bottom;
+    const items = [...box.children]; items.forEach((x) => (x.style.display = ''));
+    items.forEach((x, i) => { if (i > 0 && x.getBoundingClientRect().bottom > bottom + 1) x.style.display = 'none'; });
+  });
+}
+addEventListener('resize', () => { if (view === 'today') requestAnimationFrame(fitLanes); });
 // How many items a lane shows so Today fits one window: more on tall screens, fewer when lanes wrap to two rows.
 function laneCap(nBusy) { const w = ($('today-lanes').clientWidth || innerWidth), perRow = Math.max(1, Math.floor((w + 14) / (184 + 14))), rows = Math.ceil(nBusy / perRow);
   const h = innerHeight; return rows > 1 ? 2 : h >= 1050 ? 4 : h >= 860 ? 3 : 2; }

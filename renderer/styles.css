@@ -2661,3 +2661,19 @@ button.ch-who:hover h2 { color: var(--teal); text-decoration: underline; text-un
 .lni-acts { opacity: 0; background: linear-gradient(90deg, rgba(255,255,255,0), #fff 30%); padding-left: 14px; border-radius: 0 12px 0 12px; }
 .ln-item:hover .lni-acts, .ln-item:focus-within .lni-acts { opacity: 1; }
 .nt-day { min-width: 56px; white-space: nowrap; }
+/* Today: Next up slim; lanes and the bottom row share the page height equally; lanes show what fits */
+#today-next .next-strip { padding: 9px 14px; margin-bottom: 12px; gap: 12px; border-radius: 16px; }
+.next-strip .ns-ic { width: 30px; height: 30px; border-radius: 10px; }
+.ns-top { display: flex; align-items: baseline; gap: 10px; }
+.ns-top b { font-size: 15px; }
+.ns-top em { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--terra-ink); background: rgba(228,146,110,.16); border-radius: 99px; padding: 1px 8px; }
+.ns-w span { -webkit-line-clamp: 1 !important; font-size: 13px; }
+#today-next .ns-acts .btn { height: 34px; }
+#view-today .lanes:not(.all-clear-mode) { flex: 1 1 0; min-height: 200px; align-items: stretch; margin-bottom: 14px; }
+#view-today .board.board3 { flex: 1 1 0 !important; min-height: 200px; }
+#view-today .lane { min-height: 0; overflow: hidden; }
+#view-today .ln-items { flex: 1; min-height: 0; overflow: hidden; align-content: start; }
+#view-today .ln-item { padding: 8px 10px; }
+#view-today .ln-more { margin-top: 0; padding-top: 6px; }
+#view-today .chip-stack { align-self: flex-start; }
+#view-today .lanes:not(.all-clear-mode) { overflow: hidden; align-content: stretch; padding: 2px 2px 8px; margin: -2px -2px 6px; } #view-today .lane { max-height: 100%; }

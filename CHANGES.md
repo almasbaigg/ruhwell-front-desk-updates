@@ -368,6 +368,18 @@
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
 
+## 3.3.2 (Windows + Mac)
+- Today: lanes and the bottom row share the height equally; Next up is one slim line (name, a small "waiting 13 h" tag, one-line preview); each lane shows exactly as many items as fit, then "See all".
+- Emails To Do uses Gmail's own sorting: only Primary (Promotions, Social, Updates, Forums don't count).
+- Problem or Idea (was Report a Problem): feedback from Maria or Almas for future builds; sends only the note, screen and version (no logs). Files: Reports/… – Feedback – Almas PC.txt.
+- RxNT: once a code or extra step is needed, the app stops retrying quiet sign-in (it had retried ~300 times over 5 days); the Finish Sign-in banner stays until done.
+
+## Next build
+- Planned: Diagnostics become a findings report, not a raw log: sign-in problems (what, since when, how many times), technical errors, failed/uncertain faxes and sends, data that looks wrong (phones, duplicates, minors without a parent, mismatched counts), encounters/visits that don't add up, and each with a count and time. Raw log only as a short appendix.
+- Diagnostics repo: two folders only, Diagnostics and Reports, no subfolders; plain names that sort by date, e.g. "2026-12-01 9.19 AM – Problem report – Almas PC.txt" or "… – Weekly check – Maria Mac.txt".
+- (Process) Once a report or diagnostics file has been addressed in a released build, it's deleted from the repo (needs Claude's GitHub access to ruhwell-diagnostics).
+- From 3.3.1 list: Later items stop counting in each section's To Do; Today and sections both read 7 days of texts/calls.
+
 ## 3.3.1 (Windows + Mac): fix "683 things left"
 - Emails counted the whole inbox (646 old threads), so Today said 683 things and 33 hours. Emails "To Do" is now inbox email from the last 14 days that isn't ours or promotions/social: the same number on the sidebar badge, the Emails lane, and Emails → To Do.
 - Your Day shows at most 3 schedule items to handle, with "Show N more", so the timeline stays in view.

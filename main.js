@@ -151,7 +151,9 @@ async function rxntSignedOut(id) {
     const r = await rxnt.status(id);
     if (r.connected || r.unknown) return false;
     const saved = rxnt.savedLogin(id);
-    if (saved && !saved.bad && !userOut('rxnt')) {
+    // Once RxNT has asked for a code or an extra step, quiet sign-in stops (it can't get past that by itself and
+    // was retrying every 3 minutes for days); the Finish Sign-in banner stays until someone completes it.
+    if (saved && !saved.bad && !userOut('rxnt') && !['code', 'step'].includes(rxntNeeds)) {
       const a = await rxnt.autoSignIn(id);
       diag('rxnt', 'quiet sign-in', { result: a });
       if (a === 'ok') { setRxntFlag(id, true); send('sync', syncStatus()); return false; }
@@ -670,6 +672,14 @@ function usageSummary() {
   const snap = [`sending hours ${(st.quietHours || {}).start || '?'}-${(st.quietHours || {}).end || '?'}`, `office hours ${(st.sync || {}).busyStart || '?'}-${(st.sync || {}).busyEnd || '?'}`, `signature ${on(st.signatureOn)}`, `morning summary ${on((st.summary || {}).on)}`, `wrap-up nudge ${on((st.nudge || {}).on)}`, `start at login ${on(st.openAtLogin)}`, `keep running ${on(st.closeToTray)}`, `sound ${on(st.sound)}`, `daily backup ${on(st.autoBackup)}`, `templates ${(st.templates || []).length}`, `greetings ${on(st.greetings !== false)}`, `alerts ${Object.entries(st.alertPrefs || {}).map(([k, v]) => `${k}:${v && v.desk ? 'P' : ''}${v && v.text ? 'T' : ''}`).join(' ')}`, `mac zoom ${st.macZoom || 'default'}`].join(' · ');
   return `Usage (last 7 days):\n  screens: ${screens || '—'}\n  time on screens: ${time || '—'}\n  buttons: ${buttons || '—'}\n  never used (60 days): ${never || '—'}\nSettings: ${snap}\n\n`;
 }
+// A problem report carries only what's needed for that moment: the accounts and the last 2 hours of the log
+// (the weekly check carries the full week).
+function reportText() {
+  const acc = Object.entries(accountHealth()).map(([k, a]) => `  ${k}: ${a.state || a.level}${a.why ? ' · ' + scrub(a.why) : ''}`).join('\n');
+  const since = Date.now() - 2 * 3600e3, recent = [];
+  for (const l of diagBundle(1).split('\n')) { const m = l.match(/^(\d\d):(\d\d):(\d\d) /); if (!m) continue; const t = new Date(); t.setHours(+m[1], +m[2], +m[3], 0); if (+t >= since) recent.push(l); }
+  return `Ruhwell Front Desk ${app.getVersion()} · ${process.platform}\nAccounts:\n${acc}\n\nLast 2 hours:\n${recent.slice(-300).join('\n') || '(nothing logged)'}\n`;
+}
 function diagText() {
   // Header from safe fields only (state + scrubbed reason), never raw text.
   const acc = Object.entries(accountHealth()).map(([k, a]) => `  ${k}: ${a.state || a.level}${a.action ? ' (' + a.action + ')' : ''}${a.why ? ' · ' + scrub(a.why) : ''}${a.at ? ' · last confirmed ' + a.at : ''}`).join('\n');
@@ -719,9 +729,12 @@ async function ghSendOnce(why = 'manual', note = '', screen = '') {
   const c = await ghCheck(); if (!c.ok) { diag('diag', 'github not sent', { why: c.error }); return c; }
   const who = String(store.settings.get().userName || process.platform).replace(/[^\w-]/g, '').slice(0, 20) || 'computer';
   const d = new Date(), stamp = `${ymd(d)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-  const file = `${note ? 'reports' : 'logs'}/${who}-${process.platform}/${stamp}.txt`;
-  const body = (note ? `PROBLEM REPORT\nScreen: ${String(screen).replace(/[^\w -]/g, '').slice(0, 30)}\nWhat happened:\n${scrubNote(note)}\n\n----- Diagnostics -----\n` : '') + diagText();
-  let r; try { r = await gh(`/repos/${ghCfg().repo}/contents/${file}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `${note ? 'Problem report' : 'Diagnostics'} ${stamp} (${who}, ${app.getVersion()}, ${why})`, content: Buffer.from(body, 'utf8').toString('base64') }) }); }
+  // Two folders, no subfolders; plain file names that sort by date: "Reports/2026-12-01 9.19 AM – Problem report – Almas PC.txt".
+  const h12 = d.getHours() % 12 || 12, ampm = d.getHours() < 12 ? 'AM' : 'PM', dev = process.platform === 'darwin' ? 'Mac' : 'PC';
+  const nice = `${ymd(d)} ${h12}.${String(d.getMinutes()).padStart(2, '0')} ${ampm} – ${note ? 'Feedback' : why === 'weekly' ? 'Weekly check' : 'Diagnostics'} – ${who} ${dev}.txt`;
+  const file = `${note ? 'Reports' : 'Diagnostics'}/${nice}`;
+  const body = (note ? `FEEDBACK (problem or idea)\nScreen: ${String(screen).replace(/[^\w -]/g, '').slice(0, 30)}\nWhat happened:\n${scrubNote(note)}\n\nVersion ${app.getVersion()} · ${process.platform === 'darwin' ? 'Mac' : 'PC'}\n` : diagText());
+  let r; try { r = await gh(`/repos/${ghCfg().repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `${note ? 'Problem report' : 'Diagnostics'} ${stamp} (${who}, ${app.getVersion()}, ${why})`, content: Buffer.from(body, 'utf8').toString('base64') }) }); }
   catch { return { error: "Couldn't reach GitHub." }; }
   if (r.status !== 201 && r.status !== 200) { diag('diag', 'github not sent', { status: r.status }); return { error: `GitHub answered ${r.status}.` }; }
   store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), lastAt: d.toISOString() } });

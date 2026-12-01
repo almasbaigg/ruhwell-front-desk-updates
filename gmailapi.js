@@ -147,7 +147,7 @@ async function pool(items, n, fn) { const out = new Array(items.length); let i =
 const metaCache = new Map();
 // "To do" email: in the inbox, from the last 14 days, not sent by us, not promotions/social. The inbox's full size
 // (hundreds of old threads never archived) is not a to-do list.
-const TODO_Q = 'newer_than:14d -from:me -category:promotions -category:social';
+const TODO_Q = 'newer_than:14d -from:me category:primary';   // Gmail's own sorting: only Primary (not Promotions, Social, Updates, Forums)
 // folder: inbox | sent | all ; q: Gmail search words
 async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {}) {
   const p = new URLSearchParams({ maxResults: String(max) });

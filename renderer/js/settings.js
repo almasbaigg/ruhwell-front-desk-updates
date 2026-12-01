@@ -320,15 +320,15 @@ setTimeout(paintGh, 1500);
 // No screenshots (they could show patients); known patient names, numbers and emails are removed from the text.
 function reportProblem() {
   const screen = typeof view === 'string' ? view : '';
-  openModal(`<h2>Report a Problem</h2>
-    <textarea id="rp-note" rows="5" maxlength="4000" placeholder="What went wrong?"></textarea>
-    <p class="muted small">Sent with diagnostics. No patient names.</p>
+  openModal(`<h2>Problem or Idea</h2>
+    <textarea id="rp-note" rows="5" maxlength="4000" placeholder="Something broken, confusing, or an idea for the app"></textarea>
+    <p class="muted small">Goes to the list for the next update. No patient names.</p>
     <div class="modal-actions"><button class="btn" id="rp-cancel">Cancel</button><button class="btn primary" id="rp-send">Send</button></div>`);
   setTimeout(() => $('rp-note') && $('rp-note').focus(), 50);
   $('rp-cancel').onclick = closeModal;
   $('rp-send').onclick = async () => {
     const note = $('rp-note').value.trim(); if (!note) { $('rp-note').focus(); return; }
-    const go = () => bg('Sending your report', async () => { const r = await window.api.ghReport({ note, screen }); if (r && r.error) throw new Error(r.error); return r; }, 'Report sent').then(paintGh);
+    const go = () => bg('Sending your report', async () => { const r = await window.api.ghReport({ note, screen }); if (r && r.error) throw new Error(r.error); return r; }, 'Sent. Thanks').then(paintGh);
     const g = await window.api.ghStatus().catch(() => ({}));
     closeModal();
     if (!g.hasKey) { toast('One-time setup first: paste the GitHub key'); setTimeout(() => ghSetupModal(go), 350); return; }

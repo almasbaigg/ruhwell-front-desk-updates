@@ -25,7 +25,7 @@ assert.ok(/Next Week/.test(today) && /Pick a Time/.test(today) && /Done Here/.te
 // Lanes: min width (wrap, never squeeze), up to 5 items, full names, two-line previews.
 const css = read('renderer/styles.css');
 assert.ok(/\.lane \{ flex: 1 1 184px; min-width: 184px; \}/.test(css));
-assert.ok(/function laneCap/.test(today) && /slice\(0, laneCap\(/.test(today), 'lanes cap items to fit one window');
+assert.ok(/function fitLanes/.test(today) && /requestAnimationFrame\(fitLanes\)/.test(today), 'lanes show what fits');
 assert.ok(/\.ln-item p \{[^}]*-webkit-line-clamp: 2/.test(css));
 assert.ok(/See all \$\{n\} →/.test(today));
 
