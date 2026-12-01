@@ -219,9 +219,13 @@ async function emailCompose(o = {}) {
   $('ec-attach').onclick = async (e) => {
     if (!savedFiles.length) { const f = await window.api.emailPickFiles(); c.files.push(...f); paintFiles(); return; }
     const P = $('popover'), r = e.currentTarget.getBoundingClientRect();
-    P.innerHTML = `<div class="menu attach-menu"><div class="menu-title">Saved Files</div>${savedFiles.map((f) => `<button data-s="${esc(f.id)}" ${c.saved.includes(f.id) ? 'disabled' : ''}>${esc(f.name)}<em>${esc(fmtSize(f.size))}</em></button>`).join('')}<div class="menu-sep"></div><button data-pc="1">From This Computer…</button></div>`;
-    P.style.left = `${r.left}px`; P.style.top = `${Math.max(8, r.top - 8 - Math.min(320, 44 + savedFiles.length * 36 + 50))}px`; P.style.width = '280px'; P.classList.remove('hidden');
-    P.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { c.saved.push(b.dataset.s); hidePopover(); P.style.width = ''; paintFiles(); }));
+    // Saved files grouped by category, with a search box when there are many.
+    const cats = [...new Set(savedFiles.map((f) => f.category || 'Other'))].sort((x, y) => (x === 'Other') - (y === 'Other') || x.localeCompare(y));
+    const rows = (q) => cats.map((ct) => { const fs = savedFiles.filter((f) => (f.category || 'Other') === ct && (!q || f.name.toLowerCase().includes(q))); return fs.length ? `<div class="mm-group">${esc(ct)}</div>` + fs.map((f) => `<button data-s="${esc(f.id)}" ${c.saved.includes(f.id) ? 'disabled' : ''}>${esc(f.name)}<em>${esc(fmtSize(f.size))}</em></button>`).join('') : ''; }).join('') || '<p class="muted small" style="padding:6px 12px">No match</p>';
+    P.innerHTML = `<div class="menu attach-menu"><div class="menu-title">Attach a Saved File</div>${savedFiles.length > 6 ? '<input id="at-q" placeholder="Search files" autocomplete="off">' : ''}<div class="at-list">${rows('')}</div><div class="menu-sep"></div><button data-pc="1">From This Computer…</button></div>`;
+    P.style.left = `${r.left}px`; P.style.top = `${Math.max(8, r.top - 8 - Math.min(380, 60 + savedFiles.length * 36 + cats.length * 26 + 50))}px`; P.style.width = '300px'; P.classList.remove('hidden');
+    const bindS = () => P.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { c.saved.push(b.dataset.s); hidePopover(); P.style.width = ''; paintFiles(); }));
+    bindS(); if ($('at-q')) { $('at-q').oninput = () => { P.querySelector('.at-list').innerHTML = rows($('at-q').value.trim().toLowerCase()); bindS(); }; setTimeout(() => $('at-q').focus(), 30); }
     P.querySelector('[data-pc]').onclick = async () => { hidePopover(); P.style.width = ''; const f = await window.api.emailPickFiles(); c.files.push(...f); paintFiles(); };
   };
   const collect = () => {
@@ -276,7 +280,15 @@ async function loadEmails(more) {
   const folder = { needs: 'inbox', all: 'inbox', unread: 'unread', sent: 'sent', spam: 'spam' }[emFolder] || 'inbox';
   const r = await loading(() => window.api.emailList({ folder, q, pageToken: more ? emData.next : '' }));
   if (seq !== emSeq) return;
-  if (r.error) { $('em-list').innerHTML = `<p class="muted small" style="padding:12px">Couldn't load email: ${esc(r.error)}</p>`; return; }
+  if (r.error) {
+    // Gmail busy (its per-minute limit): a calm note and an automatic retry, never Google's raw message.
+    const busy = /busy|quota|rate/i.test(r.error);
+    if (busy && emData.items && emData.items.length && !more) { toast('Gmail is busy. The list will refresh in a minute.'); setTimeout(() => view === 'emails' && loadEmails(), 60000); return; }
+    $('em-list').innerHTML = `<div class="all-clear small-clear"><b>${busy ? 'Gmail is busy right now' : "Couldn't load email"}</b><span>${busy ? 'Trying again in a minute.' : esc(r.error)}</span><button class="btn small" id="em-retry">Try Again</button></div>`;
+    $('em-retry').onclick = () => loadEmails();
+    if (busy) setTimeout(() => view === 'emails' && loadEmails(), 60000);
+    return;
+  }
   emData = { items: more ? emData.items.concat(r.items) : r.items, next: r.next, missing: (more ? emData.missing || 0 : 0) + (r.missing || 0) };   // missing adds up across pages; Try again reloads from the top
   renderEmailList();
   if (!emOpen) $('em-pane').innerHTML = `<div class="empty-state">${I.mail}<h3>Pick an email</h3><p>Or write a new one.</p></div>`;

@@ -175,7 +175,7 @@ function showShell() {
   window.api.spamReview().then((l) => { if (l && l.length) toast(`${l.length === 1 ? 'A number' : l.length + ' numbers'} on your spam list now belong to a patient, so ${l.length === 1 ? 'it was' : 'they were'} taken off: ${l.map(fmtPhone).join(', ')}`); }).catch(() => {});
   window.api.ringrxFrom().then((n) => { sendFrom = n || ''; }).catch(() => {});
 }
-document.querySelectorAll('.nav').forEach((b) => (b.onclick = () => go(b.dataset.view === 'schedule' ? schedMode : b.dataset.view)));
+document.querySelectorAll('.nav[data-view]').forEach((b) => (b.onclick = () => go(b.dataset.view === 'schedule' ? schedMode : b.dataset.view)));
 document.querySelectorAll('.sched-toggle button').forEach((b) => (b.onclick = () => { schedMode = b.dataset.mode; if (schedMode === 'calendar') weekStart = mondayOf(currentDate); go(schedMode); }));
 function go(v) {
   if (v === 'alerts' || v === 'desk') v = 'today';
@@ -290,7 +290,7 @@ async function syncEverything(only, opts = {}) {
 /* ---------- Date popover ---------- */
 let popMonth = null;
 const knownDays = {}, knownCancels = {};   // visits per day (dots) and days with cancellations, from what the app has read
-function hidePopover() { $('popover').classList.add('hidden'); $('popover').classList.remove('cal-pop'); }
+function hidePopover() { $('popover').classList.add('hidden'); $('popover').classList.remove('cal-pop'); delete $('popover').dataset.owner; }
 function showDatePopover(anchor) {
   const [y, m] = popMonth.split('-').map(Number), first = new Date(y, m - 1, 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
   let cells = ''; for (let i = 0; i < 42; i++) { const d = new Date(start); d.setDate(start.getDate() + i); const s = ymd(d); cells += `<button data-d="${s}" class="${d.getMonth() !== m - 1 ? 'out' : ''} ${s === ymd() ? 'today' : ''} ${s === currentDate ? 'sel' : ''} ${d.getDay() === 0 || d.getDay() === 6 ? 'wkend' : ''} ${knownCancels[s] ? 'has-cancel' : ''}">${d.getDate()}${knownDays[s] > 0 ? `<span class="dots">${'<i></i>'.repeat(Math.min(3, Math.ceil(knownDays[s] / 3)))}</span>` : ''}</button>`; }

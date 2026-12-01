@@ -241,10 +241,12 @@ function paintTodo(items) {
   const stillChecking = Object.entries((todaySync || {}).accounts || {}).filter(([, a]) => a && ['checking', 'retrying'].includes(a.state)).map(([k]) => ({ rxnt: 'RxNT', ringrx: 'RingRx', gmail: 'Gmail', doximity: 'faxes' }[k] || k));
   if (!items.length) { L.insertAdjacentHTML('beforeend', stale.length ? `<div class="all-clear partial">${I.check}<b>Nothing waiting from what loaded</b><span>The app keeps retrying the rest.</span></div>` : (stillChecking.length ? `<div class="all-clear partial">${I.check}<b>Nothing waiting so far</b><span>Still checking ${esc(stillChecking.join(', '))}.</span></div>` : '') || `<div class="all-clear ${hadItems ? 'cheer' : ''}">${I.check}<b>All caught up</b><span>Texts, calls, schedule changes and prescriptions that need you show up here.</span></div>`); return; }
   // Missed calls nobody has answered yet: one bar to text them all back (reviewed and confirmed first).
-  const missed = items.filter((i) => i.kind === 'call' && i.phone);
+  // The call already shown in Next up isn't counted again here ("1 more missed call").
+  const missed = items.filter((i) => i.kind === 'call' && i.phone && !(nextShown && i === top));
   if (missed.length) {
+    const more = nextShown && top && top.kind === 'call';
     const mb = document.createElement('button'); mb.className = 'missed-bar';
-    mb.innerHTML = `<span class="mb-ic">${I.phone}</span><span class="mb-t"><b>${missed.length} missed call${missed.length > 1 ? 's' : ''}</b> not answered yet</span><span class="mb-go">Text Them Back${I.send || ''}</span>`;
+    mb.innerHTML = `<span class="mb-ic">${I.phone}</span><span class="mb-t"><b>${missed.length}${more ? ' more' : ''} missed call${missed.length > 1 ? 's' : ''}</b> not answered yet</span><span class="mb-go">Text Back${missed.length > 1 ? ' All' : ''}${I.send || ''}</span>`;
     mb.onclick = () => textBackMissed(missed);
     L.appendChild(mb);
   }
@@ -314,7 +316,7 @@ function paintVisits(range) {
   }
   linkMoves(td, Object.values(range).flatMap((x) => x.items || []));
   $('today-visits').innerHTML = timeStrip(td) + td.map((v) => { const st = stateOf(v), b = ['booked', 'confirmed'].includes(st) ? visitBrief(v) : '';
-    if (v.movedTo) return `<button class="visit-line moved" data-d="${esc(ymd())}"><time>${esc(fmtTime(v.start))}</time><span class="nm">${esc(fullName(v))}</span><span class="moved-tag">${esc(movedLabel(v.movedTo, v.start))}</span></button>`;
+    if (v.movedTo) return `<button class="visit-line moved" data-d="${esc(ymd())}"><time>${esc(fmtTime(v.start))}</time><span class="nm">${esc(fullName(v))}<small>${esc(movedLabel(v.movedTo, v.start).replace(/^Cancelled · moved/, 'Moved'))}</small></span><span class="st-tag cancelled">Moved</span></button>`;
     return `<button class="visit-line st-${st}" data-d="${esc(ymd())}"><time>${esc(fmtTime(v.start))}</time><span class="nm">${esc(fullName(v))}${v.visitType ? `<small>${esc(v.visitType)}</small>` : ''}${v.movedFrom ? `<small class="brief">Moved from ${esc(new Date(v.movedFrom).toDateString() === new Date(v.start).toDateString() ? fmtTime(v.movedFrom) : fmtDateShort(v.movedFrom))}</small>` : b ? `<small class="brief">${esc(b)}</small>` : ''}</span>${stateTag(st)}</button>`; }).join('');
   $('today-visits').querySelectorAll('.visit-line, .ts-b').forEach((b) => (b.onclick = () => { go('visits'); loadDay(ymd()); }));
 }

@@ -61,6 +61,7 @@ function callRow(c, due, group) {
     <div class="acts">${c.inbound && c.who.kind !== 'patient' ? (c.spam ? '<button class="btn act-block">Block in RingRx</button><button class="btn act-notspam">Not Spam</button>' : `<button class="icon-btn ghost act-spam" title="Spam / not relevant">${I.x}</button>`) : ''}${unknown ? `<button class="icon-btn ghost act-who" title="Save as a patient contact">${I.user}</button>` : ''}${due ? `<button class="icon-btn ghost act-done" title="Done (called back)">${I.check}</button>` : ''}${c.voicemail && c.vmId ? `<button class="btn act-play" title="Play voicemail"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Play</button>` : ''}${!(c.who.dnt) && !c.spam ? `<button class="btn outline-teal act-text">${I.msg}Text</button>` : ''}</div>
   </div>`;
 }
+let caShow = 150;
 function renderCalls() {
   const q = $('ca-search').value.trim().toLowerCase(), qd = digits(q);
   // Needs you = callbacks due (oldest wait first, with how long); the rest are the same filters as Texts and Emails.
@@ -70,17 +71,13 @@ function renderCalls() {
   if (caFilter === 'needs') { $('ca-list').innerHTML = ''; bindCallRows(); return; }
   const F = { all: (c) => !c.spam, sent: (c) => !c.inbound, spam: (c) => c.spam, unread: (c) => !c.spam && c.voicemail && !c.heardAt };
   const list = caData.filter((c) => (F[caFilter] || F.all)(c) && (!q || (c.who.name || '').toLowerCase().includes(q) || (qd.length >= 3 && c.phone.includes(qd))));
-  // Today stays open; earlier days fold into one "Earlier" section so the page stays short.
-  const today = new Date().toDateString(), todays = list.filter((c) => new Date(c.at).toDateString() === today), older = list.filter((c) => new Date(c.at).toDateString() !== today);
-  let html = `<div class="group-head">Today · ${todays.length} call${todays.length === 1 ? '' : 's'}</div>` + (todays.length ? groupCalls(todays).map((g) => callRow(g.main, false, g)).join('') : '<p class="muted small" style="padding:6px 4px 10px">No calls yet today.</p>');
-  if (older.length) {
-    let inner = '', last = '';
-    const days = [];
-    for (const c of older.slice(0, 600)) { const day = dayLabel(c.at); if (!days.length || days[days.length - 1].day !== day) days.push({ day, calls: [] }); days[days.length - 1].calls.push(c); }
-    for (const d of days) inner += `<div class="group-head">${esc(d.day)} · ${d.calls.length} call${d.calls.length === 1 ? '' : 's'}</div>` + groupCalls(d.calls).map((g) => callRow(g.main, false, g)).join('');
-    html += `<details class="history" ${q ? 'open' : ''}><summary><span>Earlier</span><em>${older.length} call${older.length === 1 ? '' : 's'}</em></summary><div class="hist-body">${inner}</div></details>`;
-  }
+  // Every day listed in order, newest first (no folded "Earlier"); long ranges show 150 calls, then "Show more".
+  const days = [];
+  for (const c of list.slice(0, caShow)) { const day = new Date(c.at).toDateString() === new Date().toDateString() ? 'Today' : dayLabel(c.at); if (!days.length || days[days.length - 1].day !== day) days.push({ day, calls: [] }); days[days.length - 1].calls.push(c); }
+  let html = days.map((d) => `<div class="group-head">${esc(d.day)} · ${d.calls.length} call${d.calls.length === 1 ? '' : 's'}</div>` + groupCalls(d.calls).map((g) => callRow(g.main, false, g)).join('')).join('');
+  if (list.length > caShow) html += `<button class="btn ca-more" id="ca-more">Show ${Math.min(150, list.length - caShow)} more of ${list.length - caShow}</button>`;
   $('ca-list').innerHTML = list.length ? html : `<div class="all-clear small-clear">${I.check}<b>${{ unread: 'No new voicemails', sent: 'No outgoing calls in this range', spam: 'No spam calls' }[caFilter] || 'No calls in this range'}</b></div>`;
+  if ($('ca-more')) $('ca-more').onclick = () => { caShow += 150; renderCalls(); };
   bindCallRows();
 }
 function bindCallRows() {

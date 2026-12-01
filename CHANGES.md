@@ -368,6 +368,58 @@
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
 
+## 3.2.1 (Windows + Mac): simpler Settings, Activity Log, Report a Problem, fixes
+**Activity Log** (was History)
+- Renamed, and the old log from Settings is merged in. Time on the left, newest first, no gap under the filters.
+- Things the app does by itself (syncs, read receipts, automatic sign-ins) are hidden unless "Show app activity" is on. Repeats in a row are one line ("× 8"); open it to see each time.
+- Fewer categories (Texts & Calls, Emails, Faxes, Schedule, Patients & Tasks, Settings & Sign-ins). Details in plain words.
+
+**Settings, simple and minimal**
+- Cards at a readable width; buttons look like buttons and sit next to their labels; nothing cut off at the edge; (i) hints no longer clipped.
+- Accounts: name + one status (Working / Needs sign-in / Retrying / Can't reach), the email, "Updated 2 min ago". A button only when something needs doing; the rest under ⋯ (Check Now, Forget Saved Sign-in, Pause Fax Checking, Sign Out). No sentences.
+- Alerts: one table with Pop-up and Text me checkboxes.
+- Data: Diagnostics in one row (Send Now, Set Up, Save to File); rarely used rows under "More".
+- GitHub setup: paste the key only; the repository is already filled in.
+
+**Report a Problem** (sidebar, above Settings): type what happened; it goes with the diagnostics to the private GitHub repository. Known patient names, phone numbers and emails are removed from the text; no screenshots.
+
+**Saved files for email**: name and categorize each file (Forms, Policies, Directions…); Attach shows them by category, with search.
+
+**Fixes and polish**
+- ⋯ / More menus on Faxes and Texts no longer open behind the fax or conversation.
+- Calls → All: every day listed (no folded "Earlier"); Texts and Calls default to the last 7 days.
+- Gmail "quota exceeded": the app waits and retries, keeps thread details so lists cost Gmail far less, and shows "Gmail is busy, trying again in a minute" instead of Google's message.
+- To Do / All / Sent / Done / Spam each have their own colour on Texts, Emails, Calls and Faxes.
+- Faxes: coloured icon per kind of fax; category chips styled like the home screen.
+- Today: the missed-call bar doesn't repeat the call shown in Next up ("1 more missed call"); one wording: Text Back.
+- Today's Visits: "Schedule ›" pill; a moved visit shows the name in full with "Moved to …" under it.
+- Sidebar: Calls above Texts; sync status centered; fits 13" screens (tighter spacing on short windows).
+- Timer: a second click closes the picker.
+- Removed the settings button from the Texts and Emails headers.
+
+**Saved data carries forward**: before a new version first changes saved data, a full backup is made and checked. Upgrades only add; patients, checklist, notes, templates and settings are never dropped. A test now opens an older version's data with this build and checks everything is still there.
+
+## Logged for 3.2.1 (from Almas, Nov 30) — done in 3.2.1 except where noted
+- History: rename to **Activity Log** (don't confuse with medical history), in the sidebar, title and CSV name.
+- Activity Log: strange gap between the TODAY label and the search/filter panel; remove it.
+- Activity Log: the expanded "Waiting 50" detail is meaningless; show details in plain words (or hide internal counts like this).
+- Activity Log: entries sorted by date/time, newest first, with the time shown on the left of each row.
+- Move the activity log out of Settings and merge it into the Activity Log (one place for everything).
+- Activity Log: rows like "Marked read · RingRx" repeat many times; consider grouping repeats.
+- **Bug (Mac, Settings → App → Data):** the buttons on the right of each row (Backup File, Contacts, Keep Sent History, Activity Log, Spam Numbers, Diagnostics, GitHub) don't show; only the labels do. The (i) tooltip is cut off on the left edge. Likely from 3.2's new card/overflow styles; check every Settings card on Mac sizes.
+- **Settings: simple and minimal** (Almas). Today rows put the label far left and the controls far right with a big empty middle; buttons look like faint plain text (Restore, View, Manage, Set Up, Open), and some are cut off at the right edge (Backup File, Contacts, Keep Sent History). Redo Settings as compact cards: label + one-line hint on the left, clear buttons right next to it, fewer rows (group or hide rarely used ones under "More"), nothing off the edge at any window size.
+- **Alerts settings too complicated** (Almas). Now: 8 rows × two coloured pill buttons each, plus cell number, test button, visit-minutes field and a separate Reminders Nudge card. Simplify: one plain table with two checkbox columns (Pop-up, Text to my cell), short row names, no descriptions under each row (hover hint only), cell number and Send Test in one line at the top, and fold Reminders Nudge into the same card. Consider a simple preset at the top ("Pop-ups only" / "Pop-ups + texts for patients" / "Custom").
+- Sidebar footer: "Synced · just now" is left-aligned while Sync Now is centered; center it to match (or merge both into one button: "Synced just now · Sync Now").
+- Today: Next Up and the missed-call bar can show the same call twice ("Text Back" and "Text Them Back"). If Next Up is already that missed call/voicemail, hide the bar (or count only the others: "1 more missed call"). Use one wording everywhere: "Text Back".
+- **Accounts settings (Windows screenshot): simplify.** RxNT says "Connected" and "Can't confirm" and "signed out" at once; pick one plain status per account. One line each: name, status dot, "Last checked just now", one main button (Reconnect only when needed), ⋯ for the rest (Forget sign-in, check frequency). Patient List sub-row folded into RxNT's status. Doximity's unlabeled switch gets a label or moves into ⋯; "First import: whole inbox" moves into ⋯. Status pill sits next to the name, not in a far-left column.
+- Accounts, less text (Almas): show just the email (no "Signed in as"), no "checks every N min", no "Sign-in saved…" sentence. Doximity's switch (turns fax checking on/off) moves into ⋯ as "Pause fax checking"; no unexplained switch on the row.
+- Today's Visits header: the "Schedule" link looks off (plain teal text jammed against "Updated…"). Make it a small button/arrow ("Schedule →") with breathing room, or drop it (sidebar already has Schedule). Same check on other panel headers.
+- Today's Visits row: a long status pill ("Cancelled · moved to Tue, Dec 8") squeezes the patient name to one letter. Name always wins: pill shortens to "Moved → Dec 8" or wraps under the name.
+- Accounts page layout and wording (Almas: "better wording and button placement"). One row per account: [icon] Name · email/number · status dot ("Working" / "Needs sign-in" / "Checking…"), small grey "Updated 2 min ago" under it. Right side, always in the same spot: one button only when action is needed ("Sign In"), then ⋯ (Sign In Again, Forget Sign-in, Pause Checking where relevant). RingRx shows "Texts from (979) …" as its second line. RxNT's Patient List shown as "Patients updated 3 h ago". No sentences.
+- Sidebar order: Calls above Texts (Inbox: Calls, Texts, Emails, Faxes, RxNT). Keyboard shortcuts follow the new order.
+- **Saved attachments, organized** (Almas): save a file once in Settings, give it a name and a category (e.g. Forms, Policies, Directions, Welcome packet), then pick it from an "Attach saved file" list (grouped by category, searchable) when writing an email. Rename, recategorize, replace or remove anytime. The welcome packet becomes one of these saved files.
+- **Saved data must never be lost across builds:** patients, checklist, notes, templates, settings, history. Data lives in the app's own data folder (never inside the app install, kept on uninstall). Every build: migrations only add, never drop; a backup is taken before any migration; a test checks that a copy of the previous version's data opens with everything intact.
+
 ## 3.2.0 (Windows + Mac): work never waits, History, templates, greetings, new look
 **Nothing waits anymore**
 - Fax filing, batch texts, syncing, retry downloads, referral checks and Send Now run in the background. A spinning Ruhwell mark (bottom of the sidebar) shows something is working; click it for the Activity list (like downloads), with each step and the result.

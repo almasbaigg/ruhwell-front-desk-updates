@@ -23,10 +23,13 @@ async function loadEmailSettings() {
   // Saved files library.
   const files = await window.api.filesList().catch(() => []);
   esSavedFiles = files;
-  $('es-files').innerHTML = files.length ? files.map((f) => `<div class="file-row"><span class="fr-ic">${I.mail}</span><span class="fr-main"><b>${esc(f.name)}</b><em>${esc(fmtSize(f.size))} · added ${esc(fmtDateShort(f.at))}</em></span><button class="btn small" data-open="${esc(f.id)}">Open</button><button class="icon-btn" title="Remove" data-rm="${esc(f.id)}">${I.x}</button></div>`).join('') : '<p class="muted small">No saved files yet. Add forms, policies or directions you often attach.</p>';
+  // Grouped by category (Forms, Policies, Directions…); each file has a name you choose. Edit renames or moves it.
+  const cats = [...new Set(files.map((f) => f.category || 'Other'))].sort((a, b) => (a === 'Other') - (b === 'Other') || a.localeCompare(b));
+  $('es-files').innerHTML = files.length ? cats.map((c) => `<div class="fl-cat">${esc(c)}</div>` + files.filter((f) => (f.category || 'Other') === c).map((f) => `<div class="file-row"><span class="fr-ic">${I.mail}</span><span class="fr-main"><b>${esc(f.name)}</b><em>${esc(fmtSize(f.size))} · added ${esc(fmtDateShort(f.at))}</em></span><button class="btn small" data-edit="${esc(f.id)}">Edit</button><button class="btn small" data-open="${esc(f.id)}">Open</button><button class="icon-btn" title="Remove" data-rm="${esc(f.id)}">${I.x}</button></div>`).join('')).join('') : '<p class="muted small">No saved files yet. Add forms, policies or directions you often attach, then pick them from Attach when writing an email.</p>';
   $('es-files').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => window.api.filesOpen(b.dataset.open)));
+  $('es-files').querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => editSavedFile(files.find((f) => f.id === b.dataset.edit), files)));
   $('es-files').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = async () => { if (!confirm('Remove this saved file? Templates that attach it will stop attaching it.')) return; await window.api.filesRemove(b.dataset.rm); loadEmailSettings(); }));
-  $('es-files-add').onclick = async () => { const r = await window.api.filesAdd(); if (r.skipped && r.skipped.length) toast(`Too large (over 20 MB): ${r.skipped.length} file(s)`); loadEmailSettings(); };
+  $('es-files-add').onclick = async () => { const before = new Set(files.map((f) => f.id)); const r = await window.api.filesAdd(); if (r.skipped && r.skipped.length) toast(`Too large (over 20 MB): ${r.skipped.length} file(s)`); const now = await window.api.filesList().catch(() => []); const added = now.filter((f) => !before.has(f.id)); loadEmailSettings(); if (added.length === 1) setTimeout(() => editSavedFile(added[0], now, true), 300); };
   emTemplates = await window.api.emailTemplates();
   $('es-tpls').innerHTML = emTemplates.map((t, i) => `<div class="conn-row"><div class="conn-main"><strong>${esc(t.name)}</strong><span class="muted small">${esc(t.subject)}${t.packet ? ' · welcome packet attached' : ''}</span></div><div class="row-gap"><button class="btn small" data-e="${i}">Edit</button><button class="icon-btn" data-d="${i}" title="Delete">${I.x}</button></div></div>`).join('');
   $('es-tpls').querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => editEmailTemplate(+b.dataset.e)));
@@ -85,3 +88,18 @@ function showSettingsTab(t) {
 }
 document.querySelectorAll('#set-tabs button').forEach((b) => (b.onclick = () => showSettingsTab(b.dataset.t)));
 showSettingsTab(recall('set-tab', 'connections'));
+
+const FILE_CATS = ['Forms', 'Policies', 'Directions', 'Welcome', 'Other'];
+function editSavedFile(f, files, isNew) {
+  if (!f) return;
+  const cats = [...new Set([...FILE_CATS, ...(files || []).map((x) => x.category).filter(Boolean)])];
+  openModal(`<h2>${isNew ? 'Name This File' : 'Edit Saved File'}</h2>
+    <label class="fx-field">Name (what you'll see when attaching)<input id="sf-name" value="${esc(f.name)}" maxlength="120"></label>
+    <label class="fx-field">Category<input id="sf-cat" value="${esc(f.category || '')}" placeholder="e.g. Forms" maxlength="40"></label>
+    <div class="sf-picks">${cats.map((c) => `<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="modal-actions"><button class="btn" id="sf-cancel">Cancel</button><button class="btn primary" id="sf-save">Save</button></div>`);
+  document.querySelectorAll('.sf-picks [data-c]').forEach((b) => (b.onclick = () => { $('sf-cat').value = b.dataset.c; }));
+  $('sf-cancel').onclick = closeModal;
+  $('sf-save').onclick = async () => { await window.api.filesUpdate(f.id, { name: $('sf-name').value.trim() || f.name, category: $('sf-cat').value.trim() }); closeModal(); toast('Saved'); loadEmailSettings(); };
+  setTimeout(() => $('sf-name') && $('sf-name').select(), 50);
+}

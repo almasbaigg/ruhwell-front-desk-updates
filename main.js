@@ -684,7 +684,8 @@ ipcMain.handle('diag:save', async () => {
 // Diagnostics to GitHub: weekly (if on) and on demand, into a PRIVATE repository Almas owns, with an access key he
 // creates and enters himself (stored encrypted). The file is the same scrubbed text as Save Diagnostics (no
 // patient details). The repository is checked to be private before anything is sent.
-const ghCfg = () => store.settings.get().ghDiag || {};
+const GH_REPO = 'almasbaigg/ruhwell-diagnostics';   // the private diagnostics repository (changeable in Settings)
+const ghCfg = () => { const c = store.settings.get().ghDiag || {}; return { ...c, repo: c.repo || GH_REPO }; };
 const ghToken = () => { try { return (store.raw.readSecure('gh-diag.bin', {}) || {}).token || ''; } catch { return ''; } };
 async function gh(pathname, opts = {}) {
   const t = ghToken(); if (!t) throw new Error('no key');
@@ -701,19 +702,27 @@ async function ghCheck() {
   if (!r.body.private) return { error: 'That repository is public. Diagnostics only go to a private repository.' };
   return { ok: true };
 }
-async function ghSend(why = 'manual') {
+// A problem report typed by the user: known patient names, long numbers and email addresses are removed before upload.
+function scrubNote(t) {
+  let s = String(t || '').slice(0, 4000);
+  try { const names = new Set(); for (const p of Object.values(store.patients.all())) for (const n of [p.first, p.last]) { const x = String(n || '').trim(); if (x.length >= 3) names.add(x.toLowerCase()); }
+    s = s.replace(/[A-Za-z][A-Za-z'\-]{2,}/g, (w) => (names.has(w.toLowerCase()) ? '[name]' : w)); } catch {}
+  return s.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/\d[\d\s().-]{5,}\d/g, '[number]');
+}
+async function ghSend(why = 'manual', note = '', screen = '') {
   const c = await ghCheck(); if (!c.ok) { diag('diag', 'github not sent', { why: c.error }); return c; }
   const who = String(store.settings.get().userName || process.platform).replace(/[^\w-]/g, '').slice(0, 20) || 'computer';
   const d = new Date(), stamp = `${ymd(d)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-  const file = `logs/${who}-${process.platform}/${stamp}.txt`;
-  let r; try { r = await gh(`/repos/${ghCfg().repo}/contents/${file}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Diagnostics ${stamp} (${who}, ${app.getVersion()}, ${why})`, content: Buffer.from(diagText(), 'utf8').toString('base64') }) }); }
+  const file = `${note ? 'reports' : 'logs'}/${who}-${process.platform}/${stamp}.txt`;
+  const body = (note ? `PROBLEM REPORT\nScreen: ${String(screen).replace(/[^\w -]/g, '').slice(0, 30)}\nWhat happened:\n${scrubNote(note)}\n\n----- Diagnostics -----\n` : '') + diagText();
+  let r; try { r = await gh(`/repos/${ghCfg().repo}/contents/${file}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `${note ? 'Problem report' : 'Diagnostics'} ${stamp} (${who}, ${app.getVersion()}, ${why})`, content: Buffer.from(body, 'utf8').toString('base64') }) }); }
   catch { return { error: "Couldn't reach GitHub." }; }
   if (r.status !== 201 && r.status !== 200) { diag('diag', 'github not sent', { status: r.status }); return { error: `GitHub answered ${r.status}.` }; }
   store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), lastAt: d.toISOString() } });
   diag('diag', 'github sent', { why }); activity.add('App', 'diagnostics-sent', { to: 'GitHub', why });
   return { ok: true, file };
 }
-ipcMain.handle('diag:gh:status', () => ({ repo: ghCfg().repo || '', weekly: ghCfg().weekly !== false, hasKey: !!ghToken(), lastAt: ghCfg().lastAt || null }));
+ipcMain.handle('diag:gh:status', () => ({ repo: ghCfg().repo || 'almasbaigg/ruhwell-diagnostics', weekly: ghCfg().weekly !== false, hasKey: !!ghToken(), lastAt: ghCfg().lastAt || null }));
 ipcMain.handle('diag:gh:set', async (_e, { repo, token, weekly }) => {
   if (typeof token === 'string' && token.trim()) store.raw.writeSecure('gh-diag.bin', { token: token.trim() });
   store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), ...(repo != null ? { repo: String(repo).trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '') } : {}), ...(weekly != null ? { weekly: !!weekly } : {}) } });
@@ -721,6 +730,7 @@ ipcMain.handle('diag:gh:set', async (_e, { repo, token, weekly }) => {
 });
 ipcMain.handle('diag:gh:forget', () => { try { store.raw.writeSecure('gh-diag.bin', {}); } catch {} store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), weekly: false } }); return true; });
 ipcMain.handle('diag:gh:send', () => ghSend('manual'));
+ipcMain.handle('diag:gh:report', (_e, { note, screen } = {}) => ghSend('report', String(note || '').trim() || '(no description)', screen));
 // Weekly: checked a few times a day; sends when the last upload is 7+ days old (and the key + repo are set).
 setInterval(() => { const c = ghCfg(); if (c.weekly === false || !c.repo || !ghToken()) return; if (c.lastAt && Date.now() - new Date(c.lastAt) < 7 * 864e5) return; ghSend('weekly').catch(() => {}); }, 6 * 3600e3);
 ipcMain.handle('fax:read', (_e, id, read) => { try { const f = faxes.update(String(id), { readAt: read === false ? null : new Date().toISOString() }); send('sync', syncStatus()); return !!f; } catch { return false; } });
@@ -854,13 +864,19 @@ ipcMain.handle('history:all', (_e, { days } = {}) => {
   const since = days ? Date.now() - days * 864e5 : 0, out = [];
   const CAT = (x) => /^fax/.test(x.type) ? 'Faxes' : x.type === 'email-sent' ? 'Emails' : /sign|key-loaded|signed-out/.test(x.type) ? 'Sign-ins' : x.type === 'settings-changed' ? 'Settings' : x.type === 'patient-edited' ? 'Patients' : /task/.test(x.type) ? 'Tasks' : /call-done|voicemail/.test(x.type) ? 'Calls' : x.type === 'text-done' || x.type === 'mark-read' ? 'Texts' : x.type === 'sync' ? 'Sync' : x.type === 'update' || x.type === 'error' ? 'App' : x.source || 'App';
   const LABEL = { 'fax-filed': 'Fax saved to chart', 'fax-received': 'Fax received', 'fax-marked': 'Fax sorted', 'fax-download': 'Fax downloaded', 'fax-saved': 'Fax saved as PDF', 'email-sent': 'Email sent', 'sign-in': 'Signed in', 'auto-sign-in': 'Signed in automatically', 'signed-out': 'Signed out', 'settings-changed': 'Settings changed', 'patient-edited': 'Patient edited', 'task-added': 'Task added', 'call-done': 'Call marked done', 'text-done': 'Text marked done', 'voicemail-play': 'Voicemail played', 'mark-read': 'Marked read', sync: 'Synced', update: 'App updated', error: 'Error', 'key-loaded': 'Gmail key loaded' };
-  try { for (const x of activity.list({})) { if (new Date(x.at) < since) continue; const { at, source, type, ok, who, ...rest } = x; out.push({ at, cat: CAT(x), title: `${LABEL[type] || type} · ${source}`, ok, who: who || '', detail: rest }); } } catch {}
+  // "App" entries are things the app did on its own (syncs, automatic sign-ins, read receipts, downloads); hidden unless asked for.
+  const SYS = new Set(['sync', 'auto-sign-in', 'key-loaded', 'mark-read', 'fax-received', 'fax-download', 'error', 'update', 'diagnostics-sent', 'history-export', 'signed-out', 'scheduled']);
+  const PLAIN = { waiting: (v) => `${v} not marked read in RingRx yet (will retry)`, part: (v) => ({ rx: 'Prescriptions', gmail: 'Email', faxes: 'Faxes', comms: 'Texts and calls', schedule: 'Schedule', portal: 'RxNT messages', patients: 'Patient list' })[v] || v, manual: () => 'Started by hand' };
+  const LABEL2 = { 'mark-read': "Couldn't mark texts read", 'marked-spam': 'Marked as spam', 'not-spam': 'Not spam', 'diagnostics-sent': 'Diagnostics sent', 'history-export': 'Activity Log exported', scheduled: 'Text scheduled' };
+  try { for (const x of activity.list({})) { if (new Date(x.at) < since) continue; const { at, source, type, ok, who, ...rest } = x;
+    const detail = {}; for (const [k, v] of Object.entries(rest)) { if (v === '' || v == null) continue; detail[k] = PLAIN[k] ? PLAIN[k](v) : v; }
+    out.push({ at, cat: CAT(x), type, sys: SYS.has(type), title: `${LABEL2[type] || LABEL[type] || type} · ${source}`, ok, who: who || '', detail }); } } catch {}
   try { for (const h of store.log.all()) { if (new Date(h.at) < since) continue; const email = /email/i.test(h.template || '') || h.email; out.push({ at: h.at, cat: email ? 'Emails' : /review/i.test(h.template || '') ? 'Reviews' : 'Texts', title: `${email ? 'Email' : 'Text'} ${h.ok ? 'sent' : 'not sent'} · ${h.template || 'Message'}`, ok: h.ok !== false, who: h.by || '', detail: { to: h.name || '', number: h.phone || '', message: h.message || '', error: h.error || '' } }); } } catch {}
   try { for (const a of (store.watchState.get().alerts || [])) { if (new Date(a.at || 0) < since || !a.appt) continue; out.push({ at: a.at, cat: 'Schedule', title: ({ new: 'New visit booked', cancelled: 'Visit cancelled', noshow: 'No-show', rescheduled: 'Visit moved', checkin: 'Patient checked in', backon: 'Visit back on', rebooked: 'Visit rebooked', correction: 'Schedule corrected', status: 'Visit status changed' })[a.kind] || `Schedule: ${a.kind}`, ok: true, who: '', detail: { patient: `${a.appt.first || ''} ${a.appt.last || ''}`.trim(), visit: a.appt.start || '' } }); } } catch {}
-  return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5000);
+  return out.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0)).slice(0, 5000);
 });
 ipcMain.handle('history:export', async (_e, rows) => {
-  const r = await dialog.showSaveDialog(win, { title: 'Export History', defaultPath: `Ruhwell History ${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: 'Spreadsheet (CSV)', extensions: ['csv'] }] });
+  const r = await dialog.showSaveDialog(win, { title: 'Export Activity Log', defaultPath: `Ruhwell Activity Log ${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: 'Spreadsheet (CSV)', extensions: ['csv'] }] });
   if (r.canceled || !r.filePath) return { canceled: true };
   const q = (v) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const keys = [...new Set((rows || []).flatMap((x) => Object.keys(x.detail || {})))];
@@ -1522,6 +1538,7 @@ ipcMain.handle('files:add', async () => {
   return { ok: true, skipped };
 });
 ipcMain.handle('files:remove', (_e, id) => { store.raw.writeSecure(FILES_IDX, savedIdx().filter((x) => x.id !== id)); store.raw.writeSecure(`savedfile-${id}.bin`, null); return true; });
+ipcMain.handle('files:update', (_e, id, o = {}) => { store.raw.writeSecure(FILES_IDX, savedIdx().map((x) => (x.id === id ? { ...x, ...(o.name ? { name: String(o.name).trim().slice(0, 120) } : {}), ...(o.category != null ? { category: String(o.category).trim().slice(0, 40) } : {}) } : x))); return true; });
 ipcMain.handle('files:rename', (_e, id, name) => { store.raw.writeSecure(FILES_IDX, savedIdx().map((x) => (x.id === id ? { ...x, name: String(name || x.name).slice(0, 120) } : x))); return true; });
 ipcMain.handle('files:open', (_e, id) => { const f = savedLoad(id); if (!f) return false; const t = path.join(app.getPath('temp'), f.name.replace(/[\\/:*?"<>|]/g, '_')); fs.writeFileSync(t, Buffer.from(f.b64, 'base64')); shell.openPath(t); return true; });
 ipcMain.handle('files:get', (_e, ids) => (ids || []).map(savedLoad).filter(Boolean));
@@ -1690,7 +1707,7 @@ app.whenReady().then(() => {
   store.log.prune(store.settings.get().historyKeep);
   activity.prune();
   try { faxes.cleanTmp(); pruneDiag(); diag('app', `start ${app.getVersion()}`, { os: process.platform }); faxes.repairOnce(); } catch {}
-  migrations.run();
+  migrations.run(() => backups.autoDaily(true), app.getVersion());
   if (process.platform === 'win32') {
     // Windows names notifications after a Start-menu shortcut with the same app ID; without one it shows
     // the raw app ID. Keep a shortcut so they read "Ruhwell Front Desk" with our icon.

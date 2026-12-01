@@ -106,7 +106,14 @@ async function api(path, opts = {}, retried) {
     headers: { Authorization: `Bearer ${await token()}`, ...(opts.body && !opts.raw ? { 'Content-Type': 'application/json' } : {}), ...(opts.headers || {}) } });
   // An expired access token: refresh once and try again (Google refused it, so nothing was done the first time).
   if (res.status === 401) { access = null; if (!retried) return api(path, opts, true); throw new GmailError('Gmail sign-in expired.', 'SIGNED_OUT'); }
+  // Google's per-minute limit: wait (as Google asks, or 1 s, 3 s, 8 s) and try again, only for reads (GET).
+  // Sends are never repeated here (a send that hit the limit was refused, and the outbox retries it later).
+  if (res.status === 429 && (!opts.method || opts.method === 'GET') && (opts.tries || 0) < 3) {
+    const wait = Math.min(15000, (Number(res.headers.get('retry-after')) * 1000) || [1000, 3000, 8000][opts.tries || 0]);
+    await new Promise((r) => setTimeout(r, wait)); return api(path, { ...opts, tries: (opts.tries || 0) + 1 }, retried);
+  }
   const text = await res.text(); let j = null; try { j = JSON.parse(text); } catch {}
+  if (res.status === 429 || (res.status === 403 && /quota|rate/i.test(text))) throw new GmailError('Gmail is busy right now. Trying again in a minute.', 'OFFLINE');
   if (!res.ok) throw new GmailError((j && j.error && j.error.message) || `Gmail ${res.status}`, res.status === 429 || res.status >= 500 ? 'OFFLINE' : 'FAILED');
   return j;
 }
@@ -132,6 +139,7 @@ function addr(v) { const m = String(v || '').match(/^\s*"?([^"<]*?)"?\s*<([^>]+)
 
 async function pool(items, n, fn) { const out = new Array(items.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]).catch(() => null); } })); return out; }
 
+const metaCache = new Map();
 // folder: inbox | sent | all ; q: Gmail search words
 async function list({ folder = 'inbox', q = '', pageToken = '' } = {}) {
   const p = new URLSearchParams({ maxResults: '30' });
@@ -139,8 +147,11 @@ async function list({ folder = 'inbox', q = '', pageToken = '' } = {}) {
   if (q) p.set('q', [p.get('q'), q].filter(Boolean).join(' '));
   if (pageToken) p.set('pageToken', pageToken);
   const r = await api(`/threads?${p}`);
-  const meta = (t) => api(`/threads/${t.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`).catch(() => null);
-  const ids = r.threads || [], threads = await pool(ids, 8, meta);
+  // Thread details are kept until the thread changes (its historyId), so reopening a list costs Gmail almost nothing.
+  const meta = async (t) => { const c = metaCache.get(t.id); if (c && c.h === t.historyId) return c.t;
+    const v = await api(`/threads/${t.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`).catch(() => null);
+    if (v) { metaCache.set(t.id, { h: t.historyId, t: v }); if (metaCache.size > 1500) metaCache.delete(metaCache.keys().next().value); } return v; };
+  const ids = r.threads || [], threads = await pool(ids, 4, meta);
   // Any that didn't load get one more try; if some still fail, say how many (never a silently shorter list).
   for (let k = 0; k < ids.length; k++) if (!threads[k]) threads[k] = await meta(ids[k]);
   const missing = threads.filter((t) => !t).length;

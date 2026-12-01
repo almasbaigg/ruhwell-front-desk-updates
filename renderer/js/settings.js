@@ -5,14 +5,14 @@ const AUD = [['after', 'After Visit (Checked In)'], ['upcoming', 'Upcoming Visit
 async function loadSettings() {
   settings = await window.api.getSettings(); accounts = await window.api.accounts();
   draft = JSON.parse(JSON.stringify(settings));
-  $('s-rxnt-state').textContent = accounts.rxnt.connected ? 'Connected' : 'Not connected';
-  window.api.syncStatus().then((st) => { if (accounts.rxnt.connected && st.rxntUser) $('s-rxnt-state').textContent = `Signed in as ${st.rxntUser}`; });
-  $('s-ringrx-state').textContent = accounts.ringrx.connected ? `Signed in as ${accounts.ringrx.username || 'you'}` : 'Not connected';
+  $('s-rxnt-state').textContent = '';
+  window.api.syncStatus().then((st) => { if (accounts.rxnt.connected && st.rxntUser) $('s-rxnt-state').textContent = st.rxntUser; });
+  $('s-ringrx-state').textContent = accounts.ringrx.connected ? (accounts.ringrx.username || '') : 'Not signed in';
   $('s-ringrx-out').textContent = accounts.ringrx.connected ? 'Sign Out' : 'Sign In';
-  $('s-from').textContent = accounts.ringrx.connected ? 'Finding sending number…' : '';
-  window.api.ringrxFrom().then((n) => { sendFrom = n || ''; $('s-from').textContent = accounts.ringrx.connected ? (n ? `Texts send from ${fmtPhone(n)}` : 'Sending number not available from RingRx') : ''; });
+  $('s-from').textContent = '';
+  window.api.ringrxFrom().then((n) => { sendFrom = n || ''; $('s-from').textContent = accounts.ringrx.connected && n ? `Texts from ${fmtPhone(n)} · ` : ''; });
   const G = accounts.gmail || {};
-  $('s-gmail-state').textContent = G.connected ? `Signed in${G.account ? ' as ' + G.account : ''}${G.unread != null ? ` · ${G.unread} unread` : ''}` : 'Not connected';
+  $('s-gmail-state').textContent = G.connected ? `${G.account || ''}${G.unread != null ? `${G.account ? ' · ' : ''}${G.unread} unread` : ''}` : 'Not signed in';
   $('s-gmail-connect').textContent = G.connected ? 'Reconnect' : 'Sign In';
   $('s-gmail-out').classList.toggle('hidden', !G.connected);
   // Alerts: the cell that gets alert texts
@@ -53,7 +53,7 @@ async function paintHealth() {
     const pill = $(`s-${k}-health`); if (!pill || !h) return;
     pill.className = 'health ' + ({ green: 'good', amber: 'warn', red: 'bad', grey: 'idle', off: 'idle' }[h.level] || 'idle');
     // Same words as everywhere else: the one status the app keeps per account.
-    pill.textContent = { ok: 'Working', retrying: 'Retrying', checking: 'Checking…', needs: 'Needs you', unconfirmed: "Can't confirm", offline: 'Offline', off: 'Off' }[h.state] || HEALTH_TEXT[h.level] || '';
+    pill.textContent = { ok: 'Working', retrying: 'Retrying', checking: 'Checking…', needs: 'Needs sign-in', unconfirmed: "Can't reach", offline: 'Offline', off: 'Paused' }[h.state] || HEALTH_TEXT[h.level] || '';
     pill.title = h.why || '';
     if (btn && $(btn)) { $(btn).classList.toggle('hidden', h.level === 'green' || h.level === 'grey' || h.level === 'off'); $(btn).textContent = h.level === 'red' ? ({ code: 'Enter Code', step: 'Finish Signing In', password: 'Sign In Again' }[h.action] || 'Sign In') : 'Reconnect'; }
   };
@@ -62,32 +62,35 @@ async function paintHealth() {
     el.innerHTML = has === 'ok' ? `Sign-in saved, so the app signs itself back in. <button class="link-btn" id="s-rxnt-forget">Forget It</button>`
       : has === 'bad' ? `<span class="warn-text">The saved sign-in stopped working (password changed?). Reconnect to save the new one.</span> <button class="link-btn" id="s-rxnt-forget">Forget It</button>`
       : 'Sign in once and the app remembers it.';
-    if (has) $('s-rxnt-forget').onclick = async () => { const ok = await window.api.rxntForgetLogin(); toast(ok ? 'Saved RxNT sign-in removed' : "Couldn't remove the saved sign-in. Try again."); paintHealth(); };
+    $('s-rxnt-forget2').classList.toggle('hidden', !has);
+    if (has) $('s-rxnt-forget2').onclick = $('s-rxnt-forget').onclick = async () => { const ok = await window.api.rxntForgetLogin(); toast(ok ? 'Saved RxNT sign-in removed' : "Couldn't remove the saved sign-in. Try again."); paintHealth(); };
   });
   window.api.faxLoginState().then((has) => {
     const el = $('s-dox-saved'); if (!el) return;
     el.innerHTML = has === 'ok' ? `Sign-in saved, so the app signs itself back in. <button class="link-btn" id="s-dox-forget">Forget It</button>`
       : has === 'bad' ? `<span class="warn-text">The saved sign-in stopped working. Sign in again to save the new one.</span> <button class="link-btn" id="s-dox-forget">Forget It</button>`
       : 'Sign in once and the app remembers it.';
-    if (has) $('s-dox-forget').onclick = async () => { const ok = await window.api.faxForgetLogin(); toast(ok ? 'Saved Doximity sign-in removed' : "Couldn't remove it. Try again."); paintHealth(); };
+    $('s-dox-forget2').classList.toggle('hidden', !has);
+    if (has) $('s-dox-forget2').onclick = $('s-dox-forget').onclick = async () => { const ok = await window.api.faxForgetLogin(); toast(ok ? 'Saved Doximity sign-in removed' : "Couldn't remove it. Try again."); paintHealth(); };
   });
   set('rxnt', A.rxnt, 's-rxnt-connect');
-  set('ringrx', A.ringrx);
+  set('ringrx', A.ringrx, 's-ringrx-connect');
   set('gmail', A.gmail, 's-gmail-connect');
   set('doximity', A.doximity, 's-dox-connect');
   const doxSetUp = !(A.doximity && A.doximity.why === 'not set up');
   if (!doxSetUp) { $('s-dox-connect').classList.remove('hidden'); $('s-dox-connect').textContent = 'Sign In'; $('s-doximity-health').textContent = 'Not set up'; }
   $('s-dox-out').classList.toggle('hidden', !doxSetUp);
-  $('s-dox-on').closest('.switch').classList.toggle('hidden', !doxSetUp);
+  $('s-dox-pause').classList.toggle('hidden', !doxSetUp); $('s-dox-pause').textContent = (settings.faxes || {}).enabled === false ? 'Resume Fax Checking' : 'Pause Fax Checking';
+  $('dox-back-row').classList.toggle('hidden', doxSetUp);
   document.querySelector('[data-check="faxes"]').classList.toggle('hidden', !doxSetUp);
   const pat = st.patients || {}, pp = $('s-pat-health');
   if (pp) { pp.className = 'health ' + (pat.error ? 'warn' : pat.at ? 'good' : 'idle'); pp.textContent = pat.running ? 'Syncing…' : pat.error ? 'Needs a look' : pat.at ? 'Working' : 'Not yet'; }
   $('s-dox-on').checked = (settings.faxes || {}).enabled !== false;
   $('s-dox-back').value = String((settings.faxes || {}).backDays || 0);
-  const fx = st.faxes || {}; $('s-dox-state').textContent = fx.account ? `Signed in as ${fx.account}` : '';
+  const fx = st.faxes || {}; $('s-dox-state').textContent = fx.account || (doxSetUp ? 'Faxes' : 'Not signed in');
 }
 document.querySelectorAll('#view-settings [data-check]').forEach((b) => (b.onclick = async () => { b.disabled = true; await syncEverything(b.dataset.check.split(',')); b.disabled = false; paintHealth(); paintSyncTimes(); }));
-$('s-dox-on').onchange = async (e) => { await window.api.setSettings({ faxes: { ...(settings.faxes || {}), enabled: e.target.checked } }); settings = await window.api.getSettings(); paintHealth(); toast(e.target.checked ? 'Fax checks on' : 'Fax checks off'); };
+$('s-dox-pause').onclick = async () => { const on = (settings.faxes || {}).enabled === false; await window.api.setSettings({ faxes: { ...(settings.faxes || {}), enabled: on } }); settings = await window.api.getSettings(); paintHealth(); toast(on ? 'Fax checking resumed' : 'Fax checking paused'); };
 $('s-dox-back').onchange = async (e) => { await window.api.setSettings({ faxes: { ...(settings.faxes || {}), backDays: Number(e.target.value) } }); settings = await window.api.getSettings(); toast('Saved'); };
 $('s-dox-connect').onclick = async () => { if (await window.api.faxSignIn()) { toast('Doximity connected'); syncEverything(['faxes']); } paintHealth(); };
 $('s-dox-out').onclick = async () => { await window.api.faxSignOut(); paintHealth(); };
@@ -174,6 +177,7 @@ $('s-save').onclick = async () => {
 };
 $('s-rxnt-connect').onclick = async () => { if (await window.api.rxntSignIn()) { paintConnections(); loadSettings(); toast('RxNT connected'); syncEverything(['schedule', 'rx', 'portal']); } };
 $('s-rxnt-out').onclick = async () => { await window.api.rxntLogout(); paintConnections(); loadSettings(); };
+$('s-ringrx-connect').onclick = () => showOnboarding();
 $('s-ringrx-out').onclick = async () => { if (accounts.ringrx.connected) await window.api.ringrxLogout(); accounts = await window.api.accounts(); showOnboarding(); };
 $('open-data').onclick = () => window.api.openDataFolder();
 function passwordModal(title, confirmTwice, onOk) {
@@ -229,13 +233,15 @@ $('s-cell-test').onclick = async () => {
 /* Last real read per account, shown on each Connections row. */
 async function paintSyncTimes() {
   const st = await window.api.syncStatus(), A = st.accounts || {};
-  const line = (h, extra) => !h ? '' : h.level === 'off' ? 'Off' : `${h.at ? 'Last read ' + minsAgo(h.at) : 'Not read yet'}${h.why && h.level !== 'green' ? ' · ' + h.why : ''}${extra || ''}`;
+  // One short line: when it last updated. Problems show only in the status pill (and its hover), not twice.
+  const line = (h, extra) => !h || h.level === 'red' || h.why === 'not set up' ? '' : h.level === 'off' ? 'Paused' : `${h.at ? 'Updated ' + minsAgo(h.at) : 'Not updated yet'}${extra || ''}`;
   const fx = st.faxes || {};
   const ev = st.every || {}, mins = (n) => n ? (n >= 60 ? `${Math.round(n / 60)} h` : `${n} min`) : '';
-  $('sx-rxnt').textContent = line(A.rxnt, ev.schedule ? ` · checks every ${mins(ev.schedule)}` : '');
-  $('sx-comms').textContent = line(A.ringrx, ev.comms ? ` · checks every ${mins(ev.comms)}` : '');
-  $('sx-gmail').textContent = line(A.gmail, ev.gmail ? ` · checks every ${mins(ev.gmail)}` : '');
-  $('sx-dox').textContent = line(A.doximity, `${ev.faxes ? ` · checks every ${mins(ev.faxes)}` : ''}${fx.lastNewAt ? ` · last new fax ${minsAgo(fx.lastNewAt)}` : ''}`);
+  const P = st.patients || {};
+  $('sx-rxnt').textContent = line(A.rxnt, P.running ? ' · Patients updating…' : P.at ? ` · Patients ${minsAgo(P.at)}` : '');
+  $('sx-comms').textContent = line(A.ringrx);
+  $('sx-gmail').textContent = line(A.gmail);
+  $('sx-dox').textContent = line(A.doximity, fx.lastNewAt ? ` · last new fax ${minsAgo(fx.lastNewAt)}` : '');
   $('sx-pat').textContent = (st.patients || {}).running ? 'Syncing…' : `${((st.patients || {}).total || 0).toLocaleString()} patients · ${(st.patients || {}).at ? 'updated ' + minsAgo(st.patients.at) : 'not yet'}`;
 }
 $('sy-now').onclick = async () => { $('sy-now').disabled = true; await syncEverything(); $('sy-now').disabled = false; paintSyncTimes(); paintHealth(); };
@@ -243,7 +249,7 @@ $('b-contacts').onclick = async () => { const r = await window.api.backupContact
 
 
 /* Records: activity log (90 days) and the spam list. */
-$('s-activity').onclick = async () => {
+if ($('s-activity')) $('s-activity').onclick = async () => {
   const draw = async () => {
     const src = $('al-src').value, rows = await window.api.activityList({ source: src || undefined });
     const LBL = { sync: 'Checked', 'sign-in': 'Signed in', 'auto-sign-in': 'Signed back in', 'fax-received': 'Fax received', 'fax-filed': 'Fax filed to chart', 'fax-marked': 'Fax marked', 'marked-spam': 'Marked spam', 'not-spam': 'Not Spam' };
@@ -275,26 +281,52 @@ $('s-diag').onclick = async () => { const r = await window.api.diagSave(); if (r
 // Diagnostics → GitHub (weekly + Send Now). The key is typed here by the owner and stored encrypted on this computer.
 async function paintGh() {
   const g = await window.api.ghStatus().catch(() => null); if (!g || !$('gh-line')) return;
-  $('gh-line').textContent = !g.repo || !g.hasKey ? 'Not set up' : `${g.repo} · ${g.weekly ? 'weekly' : 'on demand only'}${g.lastAt ? ' · last sent ' + new Date(g.lastAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}`;
-  $('gh-send').disabled = !(g.repo && g.hasKey);
+  const ready = !!(g.repo && g.hasKey);
+  $('gh-line').textContent = !ready ? 'Not sent anywhere yet. Set Up takes one key.' : `Sent to GitHub ${g.weekly ? 'every week' : 'when you press Send Now'}${g.lastAt ? ' · last ' + new Date(g.lastAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}`;
+  $('gh-send').classList.toggle('hidden', !ready);
+  $('gh-setup').textContent = ready ? 'Change' : 'Set Up';
 }
-$('gh-setup').onclick = async () => {
-  const g = await window.api.ghStatus().catch(() => ({}));
-  openModal(`<h2>Send Diagnostics to GitHub</h2>
-    <p class="muted small">1. On GitHub, create a <b>private</b> repository (for example <em>ruhwell-diagnostics</em>).<br>2. Create a fine-grained access key (Settings → Developer settings → Fine-grained tokens) with access to <b>only that repository</b> and <b>Contents: Read and write</b>.<br>3. Enter both here. The key is stored encrypted on this computer.</p>
-    <label class="fx-field">Repository (owner/name)<input id="gh-repo" value="${esc(g.repo || '')}" placeholder="almasbaigg/ruhwell-diagnostics"></label>
-    <label class="fx-field">Access key<input id="gh-key" type="password" placeholder="${g.hasKey ? 'Saved (leave empty to keep it)' : 'github_pat_…'}" autocomplete="off"></label>
-    <label class="check"><input type="checkbox" id="gh-weekly" ${g.weekly !== false ? 'checked' : ''}><span></span>Send automatically every week</label>
-    <p class="small" id="gh-msg"></p>
-    <div class="modal-actions">${g.hasKey ? '<button class="btn link" id="gh-forget">Remove Key</button>' : ''}<button class="btn" id="gh-cancel">Cancel</button><button class="btn primary" id="gh-save">Save &amp; Check</button></div>`);
-  $('gh-cancel').onclick = closeModal;
-  if ($('gh-forget')) $('gh-forget').onclick = async () => { await window.api.ghForget(); closeModal(); paintGh(); toast('Key removed'); };
-  $('gh-save').onclick = async () => {
-    $('gh-save').disabled = true; $('gh-msg').textContent = 'Checking with GitHub…';
-    const r = await window.api.ghSet({ repo: $('gh-repo').value, token: $('gh-key').value, weekly: $('gh-weekly').checked });
-    $('gh-save').disabled = false;
-    if (r && r.ok) { closeModal(); toast('GitHub is set up'); paintGh(); } else $('gh-msg').textContent = (r && r.error) || "Couldn't check it.";
-  };
-};
+// Set up: paste the GitHub key; the repository is already filled in (changeable under "Different repository").
+function ghSetupModal(after) {
+  return window.api.ghStatus().catch(() => ({})).then((g) => {
+    openModal(`<h2>Send Diagnostics to GitHub</h2>
+      <p class="muted small">Paste the access key for your private diagnostics repository. It's stored encrypted on this computer only.</p>
+      <label class="fx-field">Access key<input id="gh-key" type="password" placeholder="${g.hasKey ? 'Saved (leave empty to keep it)' : 'github_pat_…'}" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" id="gh-weekly" ${g.weekly !== false ? 'checked' : ''}><span></span>Send automatically every week</label>
+      <details class="gh-repo-more"><summary>Different repository</summary><label class="fx-field">Repository (owner/name)<input id="gh-repo" value="${esc(g.repo || '')}"></label></details>
+      <p class="small" id="gh-msg"></p>
+      <div class="modal-actions">${g.hasKey ? '<button class="btn link" id="gh-forget">Remove Key</button>' : ''}<button class="btn" id="gh-cancel">Cancel</button><button class="btn primary" id="gh-save">Save</button></div>`);
+    setTimeout(() => $('gh-key') && $('gh-key').focus(), 50);
+    $('gh-cancel').onclick = closeModal;
+    if ($('gh-forget')) $('gh-forget').onclick = async () => { await window.api.ghForget(); closeModal(); paintGh(); toast('Key removed'); };
+    $('gh-save').onclick = async () => {
+      $('gh-save').disabled = true; $('gh-msg').textContent = 'Checking with GitHub…';
+      const r = await window.api.ghSet({ repo: $('gh-repo').value, token: $('gh-key').value, weekly: $('gh-weekly').checked });
+      $('gh-save').disabled = false;
+      if (r && r.ok) { closeModal(); toast('GitHub is set up'); paintGh(); if (after) after(); } else $('gh-msg').textContent = (r && r.error) || "Couldn't check it.";
+    };
+  });
+}
+$('gh-setup').onclick = () => ghSetupModal();
 $('gh-send').onclick = () => bg('Sending diagnostics to GitHub', () => window.api.ghSend(), 'Sent to GitHub').then(paintGh);
 setTimeout(paintGh, 1500);
+// Report a Problem (sidebar): a short description + diagnostics go to the private GitHub repository, for the next build.
+// No screenshots (they could show patients); known patient names, numbers and emails are removed from the text.
+function reportProblem() {
+  const screen = typeof view === 'string' ? view : '';
+  openModal(`<h2>Report a Problem</h2>
+    <p class="muted small">Say what happened and what you expected. It's sent with the app's diagnostics so it can be fixed in the next update. Please leave out patient names (known names are removed automatically).</p>
+    <textarea id="rp-note" rows="5" maxlength="4000" placeholder="e.g. On Faxes, the ⋯ menu opens behind the fax"></textarea>
+    <div class="modal-actions"><button class="btn" id="rp-cancel">Cancel</button><button class="btn primary" id="rp-send">Send</button></div>`);
+  setTimeout(() => $('rp-note') && $('rp-note').focus(), 50);
+  $('rp-cancel').onclick = closeModal;
+  $('rp-send').onclick = async () => {
+    const note = $('rp-note').value.trim(); if (!note) { $('rp-note').focus(); return; }
+    const go = () => bg('Sending your report', async () => { const r = await window.api.ghReport({ note, screen }); if (r && r.error) throw new Error(r.error); return r; }, 'Report sent. Thank you!').then(paintGh);
+    const g = await window.api.ghStatus().catch(() => ({}));
+    closeModal();
+    if (!g.hasKey) { toast('One-time setup first: paste the GitHub key'); setTimeout(() => ghSetupModal(go), 350); return; }
+    go();
+  };
+}
+if ($('report-btn')) $('report-btn').onclick = reportProblem;

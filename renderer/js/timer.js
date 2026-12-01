@@ -20,8 +20,13 @@ function paintTimer(st) {
   $('tm-pause').title = st.paused ? 'Resume' : 'Pause';
 }
 // Start: quick lengths, or any number of minutes, and an optional label.
+// A second click on Timer closes the picker (checked on press, before the click-outside handler closes it).
+let tmWasOpen = false;
+$('tm-start').addEventListener('pointerdown', () => { const P = $('popover'); tmWasOpen = !P.classList.contains('hidden') && P.dataset.owner === 'timer'; }, true);
 $('tm-start').onclick = (e) => {
   const P = $('popover'), r = e.currentTarget.getBoundingClientRect();
+  if (tmWasOpen || (!P.classList.contains('hidden') && P.dataset.owner === 'timer')) { tmWasOpen = false; hidePopover(); P.style.width = ''; return; }
+  P.dataset.owner = 'timer';
   P.innerHTML = `<div class="menu timer-menu"><input id="tmp-label" placeholder="What for? (optional)" maxlength="40" autocomplete="off">
     <div class="tm-picks">${[5, 10, 15, 30, 45].map((m) => `<button data-m="${m}">${m} min</button>`).join('')}</div>
     <div class="when-pick"><input id="tmp-min" type="number" min="1" max="240" placeholder="Minutes"><button class="btn soft" id="tmp-go">Start</button></div></div>`;

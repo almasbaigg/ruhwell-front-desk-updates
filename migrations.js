@@ -69,9 +69,14 @@ const STEPS = [
   },
 ];
 
-function run() {
+// Before any change to saved data (a new version's first start, or a pending step), a full backup is made and
+// checked. Steps only add or fill in; nothing a person saved (patients, checklist, notes, templates) is dropped.
+function run(backupNow, appVersion) {
   let s = store.settings.get();
   let ver = s.schemaVersion || (s.migratedV2 ? 2 : 1);
+  const pending = STEPS.some((st) => st.v > ver), newVersion = appVersion && s.lastRunVersion !== appVersion;
+  if ((pending || newVersion) && backupNow) { try { backupNow(); } catch (e) { console.error('pre-update backup', e); } }
+  if (newVersion) { s = { ...s, lastRunVersion: appVersion }; store.settings.set(s); }
   for (const step of STEPS) {
     if (step.v <= ver) continue;
     try { s = step.run(s); ver = step.v; } catch (e) { console.error('migration', step.v, e); break; }
@@ -79,4 +84,4 @@ function run() {
   if (ver !== s.schemaVersion) store.settings.set({ ...s, schemaVersion: ver });
 }
 
-module.exports = { run };
+module.exports = { run, STEPS };
