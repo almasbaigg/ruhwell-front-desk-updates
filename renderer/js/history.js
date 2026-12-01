@@ -14,7 +14,7 @@ async function loadHistory() {
 }
 function hiMatches(x, q) {
   const g = hiGroupOf(x);
-  if (g === 'App' && !hiSys) return false;
+  if ((g === 'App') !== hiSys) return false;   // People or App, one at a time
   if (hiCat !== 'All' && g !== hiCat) return false;
   if (!q) return true;
   const hay = `${x.title} ${x.who} ${Object.values(x.detail || {}).join(' ')}`.toLowerCase();
@@ -38,7 +38,7 @@ const hiDet = (x) => Object.entries(x.detail || {}).filter(([, v]) => v !== '' &
 function renderHistory() {
   const q = $('hi-q').value.trim().toLowerCase();
   const counts = {}; for (const x of hiAll) { const g = hiGroupOf(x); counts[g] = (counts[g] || 0) + 1; }
-  $('hi-cats').innerHTML = HI_CATS.filter((c) => c === 'All' || (counts[c] && (c !== 'App' || hiSys))).map((c) => `<button class="cat-chip ${hiCat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}${c !== 'All' ? ` <b>${counts[c]}</b>` : ''}</button>`).join('');
+  $('hi-cats').innerHTML = (hiSys ? ['All'] : HI_CATS.filter((c) => c === 'All' || (counts[c] && c !== 'App'))).map((c) => `<button class="cat-chip ${hiCat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}${c !== 'All' ? ` <b>${counts[c]}</b>` : ''}</button>`).join('');
   $('hi-cats').querySelectorAll('.cat-chip').forEach((b) => (b.onclick = () => { hiCat = b.dataset.c; hiOpen = null; renderHistory(); }));
   const rows = hiAll.filter((x) => hiMatches(x, q));
   hiRows = rows;
@@ -63,6 +63,6 @@ function renderHistory() {
 }
 let hiRows = [];
 $('hi-q').oninput = () => { hiOpen = null; renderHistory(); };
-$('hi-sys').onchange = (e) => { hiSys = e.target.checked; if (!hiSys && hiCat === 'App') hiCat = 'All'; hiOpen = null; renderHistory(); };
+document.querySelectorAll('#hi-who button').forEach((b) => (b.onclick = () => { hiSys = b.dataset.w === 'app'; hiCat = 'All'; hiOpen = null; document.querySelectorAll('#hi-who button').forEach((x) => x.classList.toggle('on', x === b)); renderHistory(); }));
 document.querySelectorAll('#hi-days button').forEach((b) => (b.onclick = () => { hiDays = +b.dataset.d; document.querySelectorAll('#hi-days button').forEach((x) => x.classList.toggle('on', x === b)); hiOpen = null; loadHistory(); }));
 $('hi-export').onclick = async () => { const r = await window.api.historyExport(hiRows); if (r && r.ok) toast('Exported ' + hiRows.length + ' entries'); };

@@ -134,8 +134,8 @@ async function openFax(id, keep) {
   $('fx-pane').innerHTML = `
     <div class="fx-head"><div class="fx-title"><h2>${esc(fxFrom(f))}</h2><p class="muted small">${esc(meta)}</p></div>
       <div class="row-gap">${filedNote}${done ? '' : `<button class="btn primary small" id="fx-add">Save to Chart</button><button class="btn small" id="fx-done" title="For faxes that don't belong in a chart (notices, confirmations)">${I.check}Done · No Chart Needed</button>`}${['pending', 'failed'].includes(f.download) ? '' : `<button class="btn small" id="fx-print" title="Print this fax (all pages)">${I.printer || I.fax || ''}Print</button>`}<div class="more-wrap"><button class="icon-btn row-more" id="fx-more" title="More">⋯</button><div class="more-menu hidden" id="fx-menu">
-        <div class="mm-group">File</div>${!['pending', 'failed'].includes(f.download) ? `<button id="fx-save">${I.down || ''}Download PDF</button>` : ''}<button id="fx-dox2">Open in Doximity</button>
-        ${done ? (f.status !== 'filed' ? '<div class="mm-group">Sort</div><button id="fx-back">Move Back to To Do</button>' : '') : `<div class="mm-group">Sort</div>${f.referral ? '' : '<button id="fx-ref-m">Mark as New Referral</button>'}<button id="fx-unread">Mark as Unread</button><div class="mm-group">Junk</div><button id="fx-spam" title="Ads and junk faxes; hidden from To Do">Move to Spam<em>Ads & junk, hidden from To Do</em></button>`}</div></div></div></div>
+        <div class="mm-group">File</div>${!['pending', 'failed'].includes(f.download) ? `<button id="fx-save">Download PDF</button>` : ''}<button id="fx-dox2">Open in Doximity</button>
+        ${done ? (f.status !== 'filed' ? '<div class="mm-group">Sort</div><button id="fx-back">Move Back to To Do</button>' : '') : `<div class="mm-group">Sort</div>${f.referral ? '' : '<button id="fx-ref-m">Mark as New Referral</button>'}<button id="fx-unread">Mark as Unread</button><div class="mm-group">Junk</div><button id="fx-spam" title="Ads and junk faxes; hidden from To Do">Move to Spam</button>`}</div></div></div></div>
     <div class="fx-body"><div class="fx-prev">${prev}</div>
       <aside class="fx-sheet" id="fx-sheet" inert><button class="icon-btn fx-sheet-x" id="fx-sheet-x" title="Close">${I.x}</button><div class="fx-side" id="fx-side"></div></aside></div>`;
   // Closed sheet is inert (no keyboard focus inside it); closing returns focus to Add to chart.
@@ -246,18 +246,19 @@ async function confirmStep(f, p, pane = fxPane) {
     fxStepWatch.add(stepOff);
     let res = await window.api.faxFile({ id: f.id, internalId: c.internalId, chart: c.chart, category: cat, confirmed: true, title, description }).catch(() => ({ error: 'uncertain' }));   // a lost reply is never treated as "nothing happened"
     fxStepWatch.delete(stepOff); fxBusy.delete(f.id);
-    if (res && res.ok) { jobEnd(job, 'ok', res.already ? 'Already in the chart (not uploaded again)' : "Filed and checked it's in the chart"); toast(`Filed to ${who}'s chart ✓`); loadFaxes(); return; }
+    if (res && res.ok) { jobEnd(job, 'ok', res.already ? 'Already in the chart (not uploaded again)' : "Filed and checked it's in the chart"); toast(`Fax saved to ${who}'s chart · ${fmtTime(new Date())}`, null, 'ok'); loadFaxes(); return; }
     const reopen = () => { go('faxes'); openFax(f.id).then(() => { $('fx-add') && $('fx-add').click(); }); };
     if (res && res.error === 'notfound-after') { jobEnd(job, 'needs', "An earlier try isn't in the chart. Look in RxNT first.", ['Open', reopen]); if (!live()) return; }
     else if (!live()) { jobEnd(job, res && res.error === 'uncertain' ? 'uncertain' : 'failed', FX_WHY[(res || {}).error] || "Didn't upload. Nothing was added.", ['Open', reopen]); return; }
     else jobEnd(job, res && res.error === 'uncertain' ? 'uncertain' : 'failed', FX_WHY[(res || {}).error] || "Didn't upload. Nothing was added.", ['Open', reopen]);
+    if (!(res && res.ok) && !(res && res.error === 'notfound-after')) toast(res && res.error === 'uncertain' ? "Fax: not sure it saved. Check the chart before trying again." : `Fax not saved: ${FX_WHY[(res || {}).error] || 'nothing was added'}`, null, 'bad');
     if (res && res.error === 'notfound-after') {   // an earlier try didn't show up in the chart: ask before uploading again
       const again = await new Promise((done) => { $('fx-side').innerHTML = `<div class="fx-warn">An earlier try didn't show up in this chart${res.waitMin ? ` yet. RxNT can be slow, so uploading again is possible in ${res.waitMin} min` : ''}. Look in RxNT first. Upload it again only if it's really not there.</div><div class="row-gap"><button class="btn" id="fx-look">Open in RxNT</button><button class="btn" id="fx-cancel">Cancel</button><button class="btn primary" id="fx-again2">It's not there. Upload again</button></div>`; $('fx-look').onclick = () => window.api.openRxnt('todo'); $('fx-cancel').onclick = () => done(false); $('fx-again2').onclick = () => done(true); });
       if (!again || !live()) return live() && openFax(f.id);
       const job2 = jobStart('fax', `Filing fax to ${who}'s chart (again)`, () => { go('faxes'); openFax(f.id); });
       $('fx-side').innerHTML = `<div class="fx-loading"><span class="spin"></span>Adding the fax, then checking it's there…</div>`;
       res = await window.api.faxFile({ id: f.id, internalId: c.internalId, chart: c.chart, category: cat, confirmed: true, again: true, title, description }).catch(() => ({ error: 'uncertain' }));
-      if (res && res.ok) { jobEnd(job2, 'ok', "Filed and checked it's in the chart"); toast(`Filed to ${who}'s chart ✓`); loadFaxes(); return; }
+      if (res && res.ok) { jobEnd(job2, 'ok', "Filed and checked it's in the chart"); toast(`Fax saved to ${who}'s chart · ${fmtTime(new Date())}`, null, 'ok'); loadFaxes(); return; }
       jobEnd(job2, res && res.error === 'uncertain' ? 'uncertain' : 'failed', FX_WHY[(res || {}).error] || "Didn't upload. Nothing was added.");
       if (!live()) return;
     }

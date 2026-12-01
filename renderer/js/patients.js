@@ -60,21 +60,25 @@ function renderCompose() {
   p.greet = greetName(p, p);
   const rv = lastReview(p.phone), lastText = history.find((h) => digits(h.phone) === digits(p.phone)), lastC = lastCall(p.phone);
   const last = [lastText && { at: lastText.at, label: lastText.direction === 'in' ? 'Reply' : 'Text' }, lastC && { at: lastC.at, label: lastC.missed ? 'Missed call' : 'Call' }].filter(Boolean).sort((a, b) => new Date(b.at) - new Date(a.at))[0];
+  const phoneTag = p.phoneSource === 'Typed' ? 'edited' : p.phoneSource && p.phoneSource !== 'Cell' && p.phoneSource !== 'Mobile' ? String(p.phoneSource).toLowerCase() : '';
+  const facts = [rv && `Review asked ${fmtDateShort(rv.at)}`, last && `Last contact: ${last.label} ${fmtDateShort(last.at)}`].filter(Boolean);
   $('p-compose').innerHTML = `
-    <div class="compose-top"><div class="avatar">${esc(initials(p))}</div>
-      <div><h2>${esc(fullName(p))}</h2><p class="muted small">${[p.dob ? 'DOB ' + esc(p.dob) : '', p.age != null ? esc(p.age) + ' yrs' : '', p.chart ? 'Chart ' + esc(p.chart) : '', p.lastVisit ? 'Last visit ' + esc(new Date(p.lastVisit).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })) : '', p.nextVisit ? 'Next visit ' + esc(new Date(p.nextVisit).toLocaleDateString([], { month: 'short', day: 'numeric' })) + ' ' + esc(fmtTime(p.nextVisit)) : ''].filter(Boolean).join(' · ') || 'Added in app'}</p></div>
-      <label class="switch"><input type="checkbox" id="c-dnt" ${p.dnt ? 'checked' : ''}><span></span><b class="small">Do Not Text</b></label></div>
-    <div class="meta" style="margin-top:-4px">${phoneBadge(p, p)}${minorBadge(p, p)}${p.pending ? '<span class="pill blue">Not in RxNT yet</span>' : ''}${dupes.has(p.key) ? '<span class="pill amber" title="Another record has the same phone and a similar name">Possible duplicate</span>' : ''}${(p.otherPhones || []).length ? `<span class="pill">Also texts from ${esc(p.otherPhones.map(fmtPhone).join(', '))}</span>` : ''}${p.dnt && p.dntReason ? `<span class="pill red">${esc(p.dntReason)}</span>` : ''}${rv ? `<span class="pill teal">Google review asked ${esc(rv.toLocaleDateString([], { month: 'short', day: 'numeric' }))}</span>` : ''}${last ? `<span class="pill">Last contact: ${esc(last.label)} · ${esc(new Date(last.at).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</span>` : ''}</div>
-    <div class="field-grid">
-      <label class="field"><span>Phone${p.phoneSource ? ' · ' + esc(p.phoneSource === 'Typed' ? 'edited in app' : p.phoneSource) : ''}</span><input id="c-phone" value="${esc(fmtPhone(p.phone))}" placeholder="No phone in RxNT"></label>
-      <label class="field"><span>Texts go to</span><select id="c-to"><option value="patient">Patient</option><option value="parent" ${p.contactType === 'parent' ? 'selected' : ''}>Parent / guardian</option></select></label>
-      <label class="field" style="grid-column:1/-1"><span>Email${p.emailTyped ? ' · edited in app' : p.email ? ' · from RxNT' : ''}</span><div class="row-gap"><input id="c-email" value="${esc(p.emailTyped || p.email || '')}" placeholder="No email in RxNT" style="flex:1"><button class="btn small" id="c-mail" ${p.emailTyped || p.email ? '' : 'disabled'}>${I.mail}Email</button><button class="btn small" id="c-welcome" ${p.emailTyped || p.email ? '' : 'disabled'}>Welcome email</button></div></label>
-      ${p.contactType === 'parent' ? `<label class="field" style="grid-column:1/-1"><span>Parent / guardian name${p.contactSource === 'RxNT' ? ' · from RxNT' : ''}</span><input id="c-cname" value="${esc(p.contactName || '')}" placeholder="Used in the greeting"></label>` : ''}
+    <div class="pt-head ${p.dnt ? 'dnt' : ''}"><div class="avatar">${esc(initials(p))}</div>
+      <div class="pt-id"><h2>${esc(fullName(p))}</h2><p>${[p.dob ? 'DOB ' + esc(p.dob) : '', p.age != null ? esc(p.age) + ' yrs' : '', p.chart ? 'Chart ' + esc(p.chart) : ''].filter(Boolean).join(' · ')}</p></div>
+      <label class="dnt-switch ${p.dnt ? 'on' : ''}"><input type="checkbox" id="c-dnt" ${p.dnt ? 'checked' : ''}><span class="ds-track"><i></i></span><b>Do Not Text</b></label></div>
+    ${p.dnt ? `<div class="dnt-bar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><div><b>Do not text</b><span>${esc(p.dntReason && p.dntReason !== 'Marked in app' ? p.dntReason : 'Turned on in this app')}. No texts or reminders go to this patient.</span></div></div>` : ''}
+    <div class="pt-tags">${phoneBadge(p, p)}${minorBadge(p, p)}${p.pending ? '<span class="pill blue">Not in RxNT yet</span>' : ''}${dupes.has(p.key) ? '<span class="pill amber" title="Another record has the same phone and a similar name">Possible duplicate</span>' : ''}${facts.map((f) => `<span class="pill soft">${esc(f)}</span>`).join('')}</div>
+    <div class="pt-card">
+      <div class="pt-row"><span class="pt-l">Phone${phoneTag ? `<em>${esc(phoneTag)}</em>` : ''}</span><input id="c-phone" value="${esc(fmtPhone(p.phone))}" placeholder="No phone"></div>
+      <div class="pt-row"><span class="pt-l">Texts to</span><div class="seg-toggle small" id="c-to-seg"><button type="button" data-v="patient" class="${p.contactType === 'parent' ? '' : 'on'}">Patient</button><button type="button" data-v="parent" class="${p.contactType === 'parent' ? 'on' : ''}">Parent / guardian</button></div><select id="c-to" class="hidden"><option value="patient">Patient</option><option value="parent" ${p.contactType === 'parent' ? 'selected' : ''}>Parent</option></select></div>
+      ${p.contactType === 'parent' ? `<div class="pt-row"><span class="pt-l">Guardian</span><input id="c-cname" value="${esc(p.contactName || '')}" placeholder="Name used in the greeting"></div>` : ''}
+      <div class="pt-row"><span class="pt-l">Email${p.emailTyped ? '<em>edited</em>' : ''}</span><input id="c-email" value="${esc(p.emailTyped || p.email || '')}" placeholder="No email"><button class="btn small" id="c-mail" ${p.emailTyped || p.email ? '' : 'disabled'}>${I.mail}Email</button><button class="hidden" id="c-welcome"></button></div>
     </div>
     ${p.phoneSource === 'Typed' && p.rxPhone && p.rxPhone !== p.phone ? `<p class="small muted">RxNT has ${esc(fmtPhone(p.rxPhone))} · <button class="link-btn" id="c-revert">Use RxNT number</button></p>` : ''}
-    ${p.dnt ? '<div class="empty-state" style="padding:20px">Marked do not text</div>' : `<div id="c-comp">${composerHTML(p, { rows: 7 })}</div>
-    <div class="row-gap"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><button class="btn primary" id="c-send">${I.send}Send</button></div>`}
+    ${p.dnt ? '' : `<div class="pt-msg"><div class="pt-sec">Text ${esc(p.first || '')}</div><div id="c-comp">${composerHTML(p, { rows: 5 })}</div>
+    <div class="row-gap"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><button class="btn primary" id="c-send">${I.send}Send</button></div></div>`}
     <div id="c-timeline"></div>`;
+  document.querySelectorAll('#c-to-seg button').forEach((b) => (b.onclick = () => { $('c-to').value = b.dataset.v; $('c-to').onchange({ target: $('c-to') }); }));
   paintTimeline(p);
   const save = async (f) => { Object.assign(p, f); await window.api.updatePatient(p.key, f); const i = patients.findIndex((x) => x.key === p.key); if (i >= 0) Object.assign(patients[i], f); };
   // Email: RxNT's address, unless one is typed here (that one wins and survives RxNT refreshes).
@@ -186,6 +190,6 @@ async function paintTimeline(p) {
   const host = $('c-timeline'); if (!host || !p.key) return;
   const list = await window.api.patientTimeline(p.key);
   if (!activePatient || activePatient.key !== p.key) return;
-  host.innerHTML = `<details class="history" ${list.length ? '' : ''}><summary><span>Timeline</span><em>${list.length ? `${list.length} item${list.length > 1 ? 's' : ''} · last ${esc(ago(list[0].at))}` : 'Nothing yet'}</em></summary>
+  host.innerHTML = `<details class="history" ${list.length ? '' : ''}><summary><span>Contact History</span><em>${list.length ? `${list.length} item${list.length > 1 ? 's' : ''} · last ${esc(ago(list[0].at))}` : 'Nothing yet'}</em></summary>
     <div class="tl">${list.map((e) => `<div class="tl-row k-${e.kind}"><span class="tl-ic">${(TL_ICON[e.kind] || TL_ICON.change)()}</span><div><b>${esc(e.title)}</b>${e.detail ? `<p>${esc(e.detail)}</p>` : ''}</div><time>${esc(new Date(e.at).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</time></div>`).join('') || '<p class="muted small" style="padding:8px 2px">Texts, calls, visits and prescriptions for this patient will show here.</p>'}</div></details>`;
 }

@@ -211,7 +211,7 @@ async function emailCompose(o = {}) {
     if (b.dataset.color) return document.execCommand('foreColor', false, b.dataset.color);
     const k = b.dataset.c;
     if (k === 'h') return document.execCommand('formatBlock', false, 'h3');
-    if (k === 'link') { const sel = window.getSelection(); if (!sel || sel.isCollapsed) return toast('Select the words to link first.'); const u = prompt('Link address (https://…, mailto: or tel:)', 'https://'); if (u && /^(https?:|mailto:|tel:)/i.test(u)) document.execCommand('createLink', false, u); return; }
+    if (k === 'link') { const sel = window.getSelection(); if (!sel || sel.isCollapsed) return toast('Select the words to link first.'); const sel0 = window.getSelection(), rng = sel0 && sel0.rangeCount ? sel0.getRangeAt(0).cloneRange() : null; askText('Link address (https://…, mailto: or tel:)', 'https://', { ok: 'Add Link' }).then((u) => { if (!u || !/^(https?:|mailto:|tel:)/i.test(u.trim())) { if (u) toast('Links start with https://, mailto: or tel:'); return; } const s2 = window.getSelection(); if (rng) { s2.removeAllRanges(); s2.addRange(rng); } document.execCommand('createLink', false, u.trim()); }); return; }
     document.execCommand(k);
   }));
   body.addEventListener('paste', (e) => { const h = e.clipboardData.getData('text/html'); if (h) { e.preventDefault(); document.execCommand('insertHTML', false, cleanHtml(h)); } });
@@ -253,16 +253,16 @@ async function emailCompose(o = {}) {
     $('ec-send').disabled = $('ec-later').disabled = true; $('ec-send').innerHTML = when ? 'Scheduling…' : '<span class="spinner"></span>Sending…';
     const r = await window.api.outboxAdd({ id: subId, kind: 'email', label: p.subject, to: p.name ? `${p.name} <${p.to}>` : p.to, payload: p, sendAt: when ? when.toISOString() : undefined, respectQuiet });
     $('ec-send').disabled = $('ec-later').disabled = false; $('ec-send').innerHTML = `${I.send}Send`;
-    if (r.status === 'sent') { closeModal(); toast(`Sent to ${p.name || p.to}`); if (o.after) o.after(); if (view === 'emails') loadEmails(); return; }
+    if (r.status === 'sent') { closeModal(); toast(`Email sent to ${p.name || p.to} · ${fmtTime(new Date())}`, null, 'ok'); if (o.after) o.after(); if (view === 'emails') loadEmails(); return; }
     if (r.status === 'scheduled') { closeModal(); toast(`Scheduled for ${fmtWhen(r.sendAt)}`); if (o.after) o.after(); return; }
     busy = false;
-    if (r.status === 'uncertain') { closeModal(); toast(r.error || 'Not sure it went out. Check Sent in Emails.'); return; }
+    if (r.status === 'uncertain') { closeModal(); toast(r.error || 'Not sure it went out. Check Sent in Emails.', null, 'bad'); return; }
     subId = `em-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;   // it did not go: trying again is a new attempt
     toast(r.error || 'Not sent.');
   };
   $('ec-send').onclick = async () => { if (!collect()) return; const q = await quietCheck(); if (!q) return; go2(q.when, q.respectQuiet); };
   $('ec-later').onclick = async () => { if (!collect()) return; const d = await pickSendTime(); if (d) go2(d, true); };
-  $('ec-x').onclick = () => { if (body.innerText.trim().length > 20 && !confirm('Close without sending? The draft will be lost.')) return; closeModal(); };
+  $('ec-x').onclick = async () => { if (body.innerText.trim().length > 20 && !(await askConfirm('Close without sending? The draft will be lost.', { ok: 'Discard Draft', cancel: 'Keep Writing', danger: true }))) return; closeModal(); };
   setTimeout(() => (c.to ? body : $('ec-to')).focus(), 50);
 }
 // Welcome email for a patient (from Today / the visit card / the text window).
@@ -327,7 +327,7 @@ let emCat = recall('em-cat', 'all');
 function renderEmailList() {
   // Needs you: Inbox threads where the last word is from someone else (archive = Done, like Gmail).
   const rows = emFolder === 'needs' ? emData.items.filter((m) => !ours(m.from.email)) : emData.items;
-  filterCounts('em-filter', { needs: emFolder === 'needs' || emFolder === 'all' ? emData.items.filter((m) => !ours(m.from.email)).length : 0, unread: (lastSync && lastSync.gmail && lastSync.gmail.unread) || 0 });
+  filterCounts('em-filter', { needs: lastSync && lastSync.gmail && lastSync.gmail.inbox != null ? lastSync.gmail.inbox : emFolder === 'needs' || emFolder === 'all' ? emData.items.filter((m) => !ours(m.from.email)).length : 0, unread: (lastSync && lastSync.gmail && lastSync.gmail.unread) || 0 });
   // Newest first, grouped by day like Faxes; initials, the person's name (a patient's name when we know the address).
   // Category chips with counts (all visible, wrapping); "All" first, then Appointments.
   const counts = {}; rows.forEach((m) => { const c = emCatOf(m); counts[c] = (counts[c] || 0) + 1; });
@@ -392,7 +392,10 @@ async function openEmail(id) {
     fr.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;overflow:hidden}body{padding:4px 2px 8px;max-width:680px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#102b2a}a{color:#005758}img{max-width:100%;height:auto}table{max-width:100%}</style><body>${readable(html)}</body>`;
     // The message takes its natural height (no box with its own scrollbar); the pane scrolls as a whole.
     const fit = () => { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch { fr.style.height = '480px'; } };
-    fr.onload = () => { fit(); setTimeout(fit, 300); setTimeout(fit, 1200); };
+    // Shown only once it has its real height, so the message doesn't grow downward after it appears.
+    el.classList.add('fitting');
+    fr.onload = () => { fit(); requestAnimationFrame(() => { fit(); el.classList.remove('fitting'); }); setTimeout(fit, 300); setTimeout(fit, 1200); };
+    setTimeout(() => el.classList.remove('fitting'), 1500);
     el._fit = fit;
     el.querySelectorAll('.file-chip.dl').forEach((b) => (b.onclick = async () => { const r = await window.api.emailSaveAttachment(m.id, m.files[+b.dataset.k]); if (r.ok) toast('Saved to ' + r.path.split(/[\\/]/).pop()); else if (r.error) toast(r.error); }));
     const mh = el.querySelector('.em-mh');

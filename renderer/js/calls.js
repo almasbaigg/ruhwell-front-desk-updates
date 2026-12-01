@@ -67,6 +67,10 @@ function renderCalls() {
   // Needs you = callbacks due (oldest wait first, with how long); the rest are the same filters as Texts and Emails.
   const due = caData.filter((c) => c.due && (!q || (c.who.name || '').toLowerCase().includes(q) || (qd.length >= 3 && c.phone.includes(qd))));
   filterCounts('ca-filter', { needs: due.length, unread: caData.filter((c) => !c.spam && c.voicemail && !c.heardAt).length });
+  // Text Back All: when 2+ missed calls are waiting, one message to each (reviewed before sending).
+  const tb = $('ca-textall'), missed = due.filter((c) => c.phone && !c.spam);
+  tb.classList.toggle('hidden', !(caFilter === 'needs' && missed.length > 1));
+  tb.onclick = () => textBackMissed(missed.map((c) => ({ phone: c.phone, voicemail: !!c.voicemail, title: c.who.name || fmtPhone(c.phone), sub: c.voicemail ? 'Voicemail' : 'Missed call' })));
   $('ca-due').innerHTML = caFilter === 'needs' ? (due.length ? `<div class="list">${due.map((c) => callRow(c, true)).join('')}</div>` : `<div class="all-clear small-clear">${I.check}<b>No calls waiting for a callback</b></div>`) : '';
   if (caFilter === 'needs') { $('ca-list').innerHTML = ''; bindCallRows(); return; }
   const F = { all: (c) => !c.spam, sent: (c) => !c.inbound, spam: (c) => c.spam, unread: (c) => !c.spam && c.voicemail && !c.heardAt };

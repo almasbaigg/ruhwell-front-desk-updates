@@ -368,6 +368,77 @@
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
 
+## 3.3.0 (Windows + Mac): new Today, one look everywhere, clear feedback
+**Today**
+- Next up across the top: the one most urgent thing, with its channel shown by the icon (Text Back with the message icon, Reply with the envelope, Open Fax…), Later and Done.
+- Five lanes in a fixed order: Calls, Texts, Faxes, RxNT, Emails. Up to 5 items each with full names and two-line previews; "See all N →" opens the section; click any item to open it. Lanes never squeeze (they wrap and grow downward; the page scrolls).
+- A cleared lane becomes a small "✓ Faxes clear" chip in its place; everything clear becomes "All caught up" with today's totals and a short encouraging line.
+- Focus meter: done today out of the total, "8 things left · about 15 min", today's visits and the next one.
+- Lane counts are the sidebar badges (one source). Spam, done, answered and outgoing are never counted. Emails badge = what's in the inbox.
+- Later on every item: 1 hour, before closing, tomorrow, next week, or pick a time; "N waiting until later" lists them with Bring Back. Done Here for RxNT items the app can't clear (billing, payments): hidden until they change in RxNT.
+- Your Day: schedule things to handle, then one timeline (visits, texts and emails going out, checklist times, wrap-up), a "Now" line, and tomorrow when today is light. Checklist and Notes as before.
+- Nothing moves under the mouse: new items wait until you move away from the lanes.
+
+**One look, and clear feedback**
+- The app's own confirm and text boxes everywhere (no Windows/Mac pop-ups); the email Link button works again.
+- Toasts say clearly: green tick for done, red for didn't work, with the time ("Email sent to … · 1:42 PM", "Fax saved to …'s chart", "Diagnostics sent").
+- The Ruhwell activity mark sits in the top bar next to Timer, only while something is working (spinning, with what it's doing), then shows the result for a few seconds.
+- Window buttons sit on the page colour (no lighter block).
+
+**Contacts** (was Patients)
+- Clean card: Phone, Texts to (Patient / Parent), Email with one Email button (Welcome is a template in the email window).
+- Do Not Text in red, with a clear red bar when on. Tags sized properly. "Timeline" is now Contact History.
+- Templates: the 3 most likely for the situation (missed call, voicemail, visit today, upcoming, cancelled, then most used) and "More".
+
+**Texts, Calls, Emails, Faxes, RxNT, Activity Log**
+- Texts: click the name to open the contact (no "Open Patient" button); same smart templates.
+- Calls: small search box; Text Back All in the header when 2+ missed calls wait.
+- Emails: opening an email no longer grows downward after it appears.
+- Faxes ⋯ menu: plain "Download PDF" and "Move to Spam".
+- RxNT: Done here for billing, payments and other RxNT counts.
+- Activity Log: People or App (one at a time), not an add-on switch.
+
+**Settings**
+- Data: Backup row with Back Up Now, Export, Restore… (exact last backup time); Diagnostics with Send Now, Export, Set Up and the exact time it was last sent (or why it failed); Contacts Export. No "More" fold.
+- Start at login and keep running when closed are always on (no switches).
+- Templates show a "Default" label (no ★); "Make Default".
+- Emails: one Attachments list (welcome packet first); email templates open, preview, edit, duplicate and delete like text templates.
+- Report a Problem: one box, one line.
+
+## Logged for 3.3 (done in 3.3.0): premium UI overhaul, one theme everywhere (Almas, Dec 1)
+**Philosophy:** one look (Today's gradients, colour coding, soft shadows) on every element; every action gives clear feedback (Sending… → Sent 1:42 PM / Failed, with reason); no repeated or redundant controls; short labels, no explanations unless asked (hover).
+**Feedback everywhere**
+- Buttons that start work show progress and a clear result: Send Now (diagnostics), Back Up Now, Export, Save to Chart (Saved ✓), texts/emails (Sent ✓ / Failed), Do Not Text, etc. Bookkeeping lines show exact date and time ("Sent Dec 1, 1:14 AM").
+- No system dialogs (e.g. "Close without sending?" is a Windows box): use the app's own confirm window everywhere.
+- The Ruhwell activity badge (bottom right) only appears while something is working, animated; hides when idle; never covers content.
+**Today (home)**
+- Rebalance: Needs Attention column too heavy, Visits/Checklist/Notes too empty. New arrangement and smarter top tiles (Visits, Texts, Calls, Emails, Prescriptions).
+- Schedule pill in Today's Visits header is clipped (broken).
+- Next up "Reply" doesn't say it's a text: show channel icon/word ("Reply by Text").
+- Billing items on Today and RxNT need a way to mark Done.
+**Texts / Calls / Emails / Faxes**
+- Texts: show 3–4 likely templates for the situation + "More", not all 8. Contact name/avatar opens the patient (drop "Open Patient").
+- Calls: much smaller search box.
+- Emails: opening an email, the preview jumps/expands downward; fix.
+- Faxes ⋯ menu: no explanation under Move to Spam; no arrow before Download PDF.
+**Patients (rename in sidebar, e.g. "Contacts" / "Patient Directory")**
+- Redo layout and wording: phone line, "Texts go to", "Email · from RxNT" read badly; fix spacing.
+- One Email button (drop separate "Welcome email"; welcome is a template in the email window).
+- Templates only on demand, not always shown.
+- Remove or rename "Timeline" (unclear).
+- Do Not Text: red, serious; "Marked in app" pill is broken (huge circle); Google review / last contact pills sized wrong.
+**Activity Log**
+- "Show app activity" switch is misleading: make it a choice (People / App / Both) not an add-on switch.
+**Settings**
+- No "More" fold: everything visible.
+- Daily Backup row: Back Up Now in front; drop the separate Backup File Save/Restore row (Restore stays).
+- "Save" → "Export" for backup, diagnostics, contacts.
+- Remove Start With Windows / Keep Running When Closed toggles (always on).
+- Templates: explain or drop the ★ (default for its type) — make it a clear "Default" label.
+- Emails card: one "Attachments" list (welcome packet is one of the files); email templates edited the same way as text templates.
+- Report a Problem: much less text.
+**Security note**: a GitHub key was emailed (visible in the Emails list); delete that email.
+
 ## 3.2.1 (Windows + Mac): simpler Settings, Activity Log, Report a Problem, fixes
 **Activity Log** (was History)
 - Renamed, and the old log from Settings is merged in. Time on the left, newest first, no gap under the filters.

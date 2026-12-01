@@ -89,11 +89,16 @@ function hud(kind) {
   el.className = 'hud k-' + kind + (reduce ? ' still' : ''); el.innerHTML = `<svg viewBox="0 0 24 24">${h.svg}</svg><b>${h.label}</b>`;
   void el.offsetWidth; el.classList.add('show'); clearTimeout(hud.t); hud.t = setTimeout(() => el.classList.remove('show'), 950);
 }
-function toast(msg, undo) {
+// Toasts say clearly whether something worked: a green tick for done, a red mark for didn't work (tone is
+// given, or read from the words: "Couldn't…", "Failed…", "didn't…" are problems).
+function toast(msg, undo, tone) {
   try { const k = Object.keys(HUD).find((x) => HUD[x].re.test(String(msg))); if (k) hud(k); } catch {}
-  const t = $('toast'); t.innerHTML = ''; t.append(document.createTextNode(msg));
+  tone = tone || (/^(couldn'?t|could not|failed|not sent|error)|didn'?t work|can'?t /i.test(String(msg)) ? 'bad' : /\b(sent|saved|filed|exported|backed up|done|added|removed|moved|restored|copied|deleted|updated|marked)\b/i.test(String(msg)) ? 'ok' : '');
+  const t = $('toast'); t.innerHTML = ''; t.className = 'toast' + (tone ? ' t-' + tone : '');
+  if (tone) { const i = document.createElement('span'); i.className = 'toast-ic'; i.innerHTML = tone === 'bad' ? '<svg viewBox="0 0 24 24"><path d="M12 7v6M12 16.5v.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'; t.append(i); }
+  t.append(document.createTextNode(msg));
   if (undo) { const b = document.createElement('button'); b.className = 'toast-undo'; b.textContent = 'Undo'; b.onclick = async () => { t.classList.add('hidden'); await undo(); }; t.append(b); }
-  t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), undo ? 6000 : 3200);
+  t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), undo ? 6000 : tone === 'bad' ? 7000 : 3600);
 }
 // Windows open with a spring and close by shrinking and fading (instant with Reduce Motion).
 function openModal(html) { clearTimeout(closeModal.t); $('overlay').classList.remove('closing'); $('modal').innerHTML = html; $('modal').style.animation = 'none'; void $('modal').offsetWidth; $('modal').style.animation = ''; $('overlay').classList.remove('hidden'); }
@@ -190,21 +195,46 @@ async function openSlots(limit = 3) {
 const hm = (m) => fmtTime(new Date(2000, 0, 1, Math.floor(m / 60), m % 60));
 
 // Composer: template chips + editable message box.
+// Templates in the composer: the 3 most likely for this situation, then "More" for the rest (not all at once).
+// Likely = fits what just happened (missed call or voicemail, visit today, upcoming visit, cancellation), then the
+// ones used most on this computer.
+function tplUse() { try { return JSON.parse(localStorage.getItem('tplUse') || '{}'); } catch { return {}; } }
+function tplUsed(id) { try { const u = tplUse(); u[id] = (u[id] || 0) + 1; localStorage.setItem('tplUse', JSON.stringify(u)); } catch {} }
+function rankTemplates(tpls, p) {
+  const want = [];
+  const c = typeof lastCall === 'function' && p.phone ? lastCall(p.phone) : null;
+  if (c && (c.missed || c.voicemail) && Date.now() - new Date(c.at) < 3 * 864e5) want.push(c.voicemail ? 'missed-vm' : 'missed');
+  const ctx = ctxFor(p); if (ctx === 'after' || ctx === 'cancelled' || ctx === 'upcoming') want.push(ctx);
+  if (p.nextVisit && new Date(p.nextVisit) > Date.now()) want.push('upcoming');
+  const u = tplUse(), dflt = settings.defaultByType || {};
+  const score = (t) => { const a = audienceOf(t); let sc = u[t.id] || 0;
+    want.forEach((w, k) => { const hit = w === 'missed-vm' ? (a === 'missed' && t.forVoicemail) : a === w && !(w === 'missed' && t.forVoicemail); if (hit) sc += 1000 - k * 100 + (dflt[a] === t.id ? 50 : 0); });
+    return sc; };
+  return tpls.map((t, n) => [score(t), -n, t]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).map((x) => x[2]);
+}
 function composerHTML(p, { rows = 6, placeholder = 'Write a message…' } = {}) {
-  const tpls = templatesFor(ctxFor(p));
+  const tpls = rankTemplates(templatesFor(ctxFor(p)), p), top = tpls.slice(0, 3), rest = tpls.slice(3);
   return `<div class="composer">
-    ${tpls.length || p.text ? `<div class="tpl-bar"><span>Templates</span>${tpls.map((t) => `<button type="button" class="tpl-chip" data-tpl="${esc(t.id)}">${I.plus}${esc(t.name)}</button>`).join('')}${p.text ? `<button type="button" class="tpl-chip clear" data-clear="1">${I.x}Clear</button>` : ''}</div>` : ''}
+    ${tpls.length || p.text ? `<div class="tpl-bar"><span>Templates</span>${top.map((t) => `<button type="button" class="tpl-chip" data-tpl="${esc(t.id)}">${I.plus}${esc(t.name)}</button>`).join('')}${rest.length ? `<button type="button" class="tpl-chip more" data-more="1">More<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}${p.text ? `<button type="button" class="tpl-chip clear" data-clear="1">${I.x || '×'}Clear</button>` : ''}</div>` : ''}
     <textarea rows="${rows}" placeholder="${esc(placeholder)}">${esc(p.text || '')}</textarea>
     <div class="seg">${segments(finalMessage(p))}</div></div>`;
 }
 function bindComposer(root, p, rerender) {
   const ta = root.querySelector('.composer textarea'), seg = root.querySelector('.composer .seg');
-  root.querySelectorAll('.tpl-chip[data-tpl]').forEach((b) => (b.onclick = async () => {
-    const t = tplById(b.dataset.tpl); if (!t) return;
-    p.templateId = t.id;
-    if (/\{slots\}/i.test(t.text)) { b.disabled = true; p.slots = await loading(() => openSlots()); }
+  const apply = async (id, btn) => {
+    const t = tplById(id); if (!t) return;
+    p.templateId = t.id; tplUsed(t.id);
+    if (/\{slots\}/i.test(t.text)) { if (btn) btn.disabled = true; p.slots = await loading(() => openSlots()); }
     p.text = fill(t.text, p); rerender();
-  }));
+  };
+  root.querySelectorAll('.tpl-chip[data-tpl]').forEach((b) => (b.onclick = () => apply(b.dataset.tpl, b)));
+  const more = root.querySelector('.tpl-chip[data-more]');
+  if (more) more.onclick = (e) => {
+    const all = rankTemplates(templatesFor(ctxFor(p)), p).slice(3), P = $('popover'), r = e.currentTarget.getBoundingClientRect();
+    P.innerHTML = `<div class="menu"><div class="menu-title">More templates</div>${all.map((t) => `<button data-t="${esc(t.id)}">${esc(t.name)}<small>${esc((typeof AUD_LABEL !== 'undefined' && AUD_LABEL[audienceOf(t)]) || '')}</small></button>`).join('')}</div>`;
+    P.style.left = `${Math.max(12, Math.min(r.left, innerWidth - 292))}px`; P.style.top = `${r.bottom + 6}px`; P.style.width = '280px'; P.classList.remove('hidden');
+    P.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; apply(b.dataset.t); }));
+  };
   const c = root.querySelector('.tpl-chip[data-clear]'); if (c) c.onclick = () => { p.text = ''; p.templateId = null; rerender(); };
   ta.oninput = () => { p.text = ta.value; if (!p.text) p.templateId = null; seg.textContent = segments(finalMessage(p)); };
 }
@@ -372,14 +402,21 @@ const JOBS = [];
 function jobStart(kind, label, open) { const j = { id: 'j' + Date.now() + Math.random().toString(36).slice(2, 5), kind, label, step: 'Starting…', state: 'running', at: Date.now(), open }; JOBS.unshift(j); if (JOBS.length > 30) JOBS.length = 30; paintJobs(true); return j; }
 function jobStep(j, step) { if (!j || j.state !== 'running') return; j.step = step; paintJobs(); }
 function jobEnd(j, state, msg, action) { if (!j) return; j.state = state; j.step = msg || (state === 'ok' ? 'Done' : 'Stopped'); j.end = Date.now(); j.action = action || null; paintJobs(true); }
+// The activity mark sits in the top bar next to Timer and appears only while something is working (spinning, with
+// what it's doing), then shows the result for a few seconds (longer if something failed) and goes away.
 function paintJobs(pop) {
   let dot = $('jobs-dot');
-  if (!dot) { dot = document.createElement('button'); dot.id = 'jobs-dot'; dot.title = 'Activity'; dot.innerHTML = '<img src="../assets/mark.png" alt=""><b></b>'; dot.onclick = (e) => { e.stopPropagation(); toggleJobs(); }; document.body.appendChild(dot); }
-  const running = JOBS.filter((j) => j.state === 'running').length, fresh = JOBS.filter((j) => j.state !== 'running' && Date.now() - j.end < 10 * 60000 && !j.seen).length;
-  dot.classList.toggle('show', running > 0 || fresh > 0); dot.classList.toggle('busy', running > 0);
-  dot.classList.toggle('bad', JOBS.some((j) => !j.seen && ['failed', 'uncertain', 'needs'].includes(j.state)));
-  dot.querySelector('b').textContent = running || fresh || '';
-  if (pop && !running) { dot.classList.remove('bump'); void dot.offsetWidth; dot.classList.add('bump'); }
+  if (!dot) { dot = document.createElement('button'); dot.id = 'jobs-dot'; dot.title = 'Activity'; dot.innerHTML = '<img src="../assets/mark.png" alt=""><span class="jd-t"></span><b></b>'; dot.onclick = (e) => { e.stopPropagation(); toggleJobs(); };
+    const host = $('top-timer'); if (host) host.prepend(dot); else document.body.appendChild(dot); }
+  const run = JOBS.filter((j) => j.state === 'running'), last = JOBS.find((j) => j.state !== 'running' && Date.now() - (j.end || 0) < (['failed', 'uncertain', 'needs'].includes(j.state) ? 15000 : 4500));
+  const show = run.length > 0 || !!last;
+  dot.classList.toggle('show', show); dot.classList.toggle('busy', run.length > 0);
+  dot.classList.toggle('bad', !run.length && !!last && ['failed', 'uncertain', 'needs'].includes(last.state));
+  dot.classList.toggle('ok', !run.length && !!last && last.state === 'ok');
+  dot.querySelector('.jd-t').textContent = run.length ? `${run[0].label}${run.length > 1 ? ` +${run.length - 1}` : ''}…` : last ? last.step : '';
+  dot.querySelector('b').textContent = '';
+  if (pop && !run.length) { dot.classList.remove('bump'); void dot.offsetWidth; dot.classList.add('bump'); }
+  clearTimeout(paintJobs.t); if (last && !run.length) paintJobs.t = setTimeout(() => paintJobs(), 4600);
   if ($('jobs-pane')) renderJobsPane();
 }
 function toggleJobs() {
@@ -399,8 +436,10 @@ function renderJobsPane() {
 // Run anything slow in the background with a line in Activity: bg('Saving diagnostics', () => window.api.x()).
 async function bg(label, fn, okMsg, open) {
   const j = jobStart('task', label, open || null);
-  try { const r = await fn((step) => jobStep(j, step)); const bad = r && (r.error || r.ok === false); jobEnd(j, bad ? 'failed' : 'ok', bad ? String(r.error || 'Didn\'t work') : (typeof okMsg === 'function' ? okMsg(r) : okMsg || 'Done')); return r; }
-  catch (e) { jobEnd(j, 'failed', String((e && e.message) || e || 'Error').slice(0, 120)); return { error: true }; }
+  // Every background action ends with a clear word on screen: what happened, and when.
+  try { const r = await fn((step) => jobStep(j, step)); const bad = r && (r.error || r.ok === false); const msg = bad ? String(r.error || 'Didn\'t work') : (typeof okMsg === 'function' ? okMsg(r) : okMsg || 'Done');
+    jobEnd(j, bad ? 'failed' : 'ok', msg); toast(bad ? `${label}: didn't work. ${msg}` : `${msg} · ${fmtTime(new Date())}`, null, bad ? 'bad' : 'ok'); return r; }
+  catch (e) { const m = String((e && e.message) || e || 'Error').slice(0, 120); jobEnd(j, 'failed', m); toast(`${label}: didn't work. ${m}`, null, 'bad'); return { error: true }; }
 }
 
 // Usage counts (for improving the app): screens opened, time on each, and buttons pressed by id or role,
@@ -412,3 +451,30 @@ async function bg(label, fn, okMsg, open) {
   setInterval(() => { if (typeof view === 'undefined') return; if (document.hidden) { since = Date.now(); return; } if (view !== cur) { if (cur) window.api.usage && window.api.usage('screen:' + view); cur = view; } const s = Math.round((Date.now() - since) / 1000); since = Date.now(); if (cur && s > 0 && s < 120) for (let i = 0; i < Math.min(s, 60); i += 30) window.api.usage && window.api.usage('time:' + cur); }, 30000);
   setTimeout(() => { try { const ids = [...document.querySelectorAll('button[id], .nav[data-view], #set-tabs [data-t]')].map(keyOf).filter(Boolean); window.api.usageInventory && window.api.usageInventory([...new Set(ids)]); } catch {} }, 8000);
 })();
+
+// The app's own confirm and text boxes (never the system ones): a small window on top of anything, in the app's look.
+// askConfirm(message, { ok: 'Delete', danger: true }) → Promise<boolean>; askText(label, value) → Promise<string|null>.
+function askBox(inner, onReady) {
+  return new Promise((resolve) => {
+    const o = document.createElement('div'); o.className = 'ask-overlay';
+    o.innerHTML = `<div class="ask-box" role="dialog" aria-modal="true">${inner}</div>`;
+    document.body.appendChild(o);
+    const done = (v) => { o.classList.add('out'); setTimeout(() => o.remove(), 180); removeEventListener('keydown', key, true); resolve(v); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); o.querySelector('.ask-ok').click(); } };
+    addEventListener('keydown', key, true);
+    o.addEventListener('mousedown', (e) => { if (e.target === o) done(null); });
+    onReady(o, done);
+  });
+}
+function askConfirm(message, opts = {}) {
+  return askBox(`<p class="ask-msg">${esc(message)}</p><div class="ask-acts"><button class="btn ask-no">${esc(opts.cancel || 'Cancel')}</button><button class="btn ${opts.danger ? 'danger-solid' : 'primary'} ask-ok">${esc(opts.ok || 'OK')}</button></div>`,
+    (o, done) => { o.querySelector('.ask-no').onclick = () => done(false); o.querySelector('.ask-ok').onclick = () => done(true); setTimeout(() => o.querySelector('.ask-ok').focus(), 30); }).then((v) => !!v);
+}
+function askText(label, value = '', opts = {}) {
+  return askBox(`<label class="ask-msg">${esc(label)}<input class="ask-in" value="${esc(value)}" placeholder="${esc(opts.placeholder || '')}"></label><div class="ask-acts"><button class="btn ask-no">Cancel</button><button class="btn primary ask-ok">${esc(opts.ok || 'OK')}</button></div>`,
+    (o, done) => { const i = o.querySelector('.ask-in'); o.querySelector('.ask-no').onclick = () => done(null); o.querySelector('.ask-ok').onclick = () => done(i.value); setTimeout(() => { i.focus(); i.select(); }, 30); });
+}
+// Exact date and time for bookkeeping lines: "Dec 1, 1:14 AM" (today: "today 1:14 AM").
+function stampOf(t) { const d = new Date(t); if (isNaN(d)) return ''; return (d.toDateString() === new Date().toDateString() ? 'today ' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ') + fmtTime(d); }
+function lsMark(k) { try { localStorage.setItem(k, new Date().toISOString()); } catch {} }
+function lsStamp(k) { try { const v = localStorage.getItem(k); return v ? stampOf(v) : ''; } catch { return ''; } }

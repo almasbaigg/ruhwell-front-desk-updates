@@ -132,7 +132,7 @@ async function doSend(items, after) {
   if (out) paintConnections();
   if (all && items.length === 1) {
     if (inPlace && !matchMedia('(prefers-reduced-motion: reduce)').matches) { $('m-bubble').classList.add('fly'); await new Promise((r) => setTimeout(r, 420)); }
-    $('modal').classList.remove('sending'); closeModal(); toast(`Sent to ${results[0].name}`); if (after) after(results); return;
+    $('modal').classList.remove('sending'); closeModal(); toast(`Text sent to ${results[0].name} · ${fmtTime(new Date())}`, null, 'ok'); if (after) after(results); return;
   }
   $('modal').classList.remove('sending');
   const showResults = () => openModal(`<div class="center-text">${ring(RING_C * (1 - ok / items.length), all ? I.check.replace('<svg', '<svg style="width:34px;height:34px;transform:none"') : ok, '', all ? '' : 'stroke:var(--amber)')}

@@ -1,3 +1,4 @@
+let esTplOpen = null;
 let esSavedFiles = [];
 /* Settings → Email (connection, sender name, signature, welcome packet, email templates) and Sending hours. */
 async function loadEmailSettings() {
@@ -9,7 +10,7 @@ async function loadEmailSettings() {
     : emConnectHTML(st);
   bindConnect();
   if ($('es-reconnect')) $('es-reconnect').onclick = async () => { const r = await window.api.emailConnect(); toast(r.ok ? 'Gmail connected' : 'Sign-in didn’t finish'); loadEmailSettings(); paintConnections(); };
-  if ($('es-out')) $('es-out').onclick = async () => { if (!confirm('Disconnect Gmail on this computer? Scheduled emails will wait until it is connected again.')) return; await window.api.gmailSignOut(); loadEmailSettings(); paintConnections(); };
+  if ($('es-out')) $('es-out').onclick = async () => { if (!(await askConfirm('Disconnect Gmail on this computer? Scheduled emails will wait until it is connected again.', { ok: 'Disconnect', danger: true }))) return; await window.api.gmailSignOut(); loadEmailSettings(); paintConnections(); };
   $('es-name').value = settings.emailFromName || (st.sendAs && st.sendAs.name) || 'Ruhwell Med';
   $('es-name').onchange = async () => { settings.emailFromName = $('es-name').value.trim().slice(0, 60); await window.api.setSettings({ emailFromName: settings.emailFromName }); toast('Saved'); };
   $('es-sig').innerHTML = cleanHtml(settings.emailSignature || '');
@@ -25,15 +26,23 @@ async function loadEmailSettings() {
   esSavedFiles = files;
   // Grouped by category (Forms, Policies, Directions…); each file has a name you choose. Edit renames or moves it.
   const cats = [...new Set(files.map((f) => f.category || 'Other'))].sort((a, b) => (a === 'Other') - (b === 'Other') || a.localeCompare(b));
-  $('es-files').innerHTML = files.length ? cats.map((c) => `<div class="fl-cat">${esc(c)}</div>` + files.filter((f) => (f.category || 'Other') === c).map((f) => `<div class="file-row"><span class="fr-ic">${I.mail}</span><span class="fr-main"><b>${esc(f.name)}</b><em>${esc(fmtSize(f.size))} · added ${esc(fmtDateShort(f.at))}</em></span><button class="btn small" data-edit="${esc(f.id)}">Edit</button><button class="btn small" data-open="${esc(f.id)}">Open</button><button class="icon-btn" title="Remove" data-rm="${esc(f.id)}">${I.x}</button></div>`).join('')).join('') : '<p class="muted small">No saved files yet. Add forms, policies or directions you often attach, then pick them from Attach when writing an email.</p>';
+  $('es-files').innerHTML = files.length ? cats.map((c) => `<div class="fl-cat">${esc(c)}</div>` + files.filter((f) => (f.category || 'Other') === c).map((f) => `<div class="file-row"><span class="fr-ic">${I.mail}</span><span class="fr-main"><b>${esc(f.name)}</b><em>${esc(fmtSize(f.size))} · added ${esc(fmtDateShort(f.at))}</em></span><button class="btn small" data-edit="${esc(f.id)}">Edit</button><button class="btn small" data-open="${esc(f.id)}">Open</button><button class="icon-btn" title="Remove" data-rm="${esc(f.id)}">${I.x}</button></div>`).join('')).join('') : '';
   $('es-files').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => window.api.filesOpen(b.dataset.open)));
   $('es-files').querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => editSavedFile(files.find((f) => f.id === b.dataset.edit), files)));
-  $('es-files').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = async () => { if (!confirm('Remove this saved file? Templates that attach it will stop attaching it.')) return; await window.api.filesRemove(b.dataset.rm); loadEmailSettings(); }));
+  $('es-files').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = async () => { if (!(await askConfirm('Remove this saved file? Templates that attach it will stop attaching it.', { ok: 'Remove', danger: true }))) return; await window.api.filesRemove(b.dataset.rm); loadEmailSettings(); }));
   $('es-files-add').onclick = async () => { const before = new Set(files.map((f) => f.id)); const r = await window.api.filesAdd(); if (r.skipped && r.skipped.length) toast(`Too large (over 20 MB): ${r.skipped.length} file(s)`); const now = await window.api.filesList().catch(() => []); const added = now.filter((f) => !before.has(f.id)); loadEmailSettings(); if (added.length === 1) setTimeout(() => editSavedFile(added[0], now, true), 300); };
   emTemplates = await window.api.emailTemplates();
-  $('es-tpls').innerHTML = emTemplates.map((t, i) => `<div class="conn-row"><div class="conn-main"><strong>${esc(t.name)}</strong><span class="muted small">${esc(t.subject)}${t.packet ? ' · welcome packet attached' : ''}</span></div><div class="row-gap"><button class="btn small" data-e="${i}">Edit</button><button class="icon-btn" data-d="${i}" title="Delete">${I.x}</button></div></div>`).join('');
-  $('es-tpls').querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => editEmailTemplate(+b.dataset.e)));
-  $('es-tpls').querySelectorAll('[data-d]').forEach((b) => (b.onclick = async () => { const t = emTemplates[+b.dataset.d]; if (!confirm(`Delete the "${t.name}" email template?`)) return; emTemplates.splice(+b.dataset.d, 1); await window.api.emailTemplatesSave(emTemplates); loadEmailSettings(); }));
+  // Same pattern as text templates: a row per template; open it to see a preview, then Edit, Duplicate or Delete.
+  $('es-tpls').innerHTML = emTemplates.map((t, i) => { const open = esTplOpen === t.id;
+    return `<div class="tpl ${open ? 'open' : ''}" data-i="${i}"><button class="tpl-row" type="button"><b>${esc(t.name)}</b><span class="tpl-type">Email</span>${t.packet ? '<span class="tpl-type">Welcome packet</span>' : ''}<i class="chev"></i></button>
+      ${open ? `<div class="tpl-view"><div class="em-prev"><div class="em-prev-subj">${esc(t.subject)}</div><div class="em-prev-body">${cleanHtml(t.html)}</div></div>
+        <div class="tpl-acts"><button class="btn primary e-edit" type="button">Edit</button><button class="btn e-dup" type="button">Duplicate</button><span style="flex:1"></span><button class="btn e-del" type="button">Delete</button></div></div>` : ''}</div>`; }).join('') || '<p class="muted small">No email templates yet.</p>';
+  $('es-tpls').querySelectorAll('.tpl').forEach((el) => { const i = +el.dataset.i, t = emTemplates[i];
+    el.querySelector('.tpl-row').onclick = () => { esTplOpen = esTplOpen === t.id ? null : t.id; loadEmailSettings(); };
+    const q = (c) => el.querySelector(c);
+    if (q('.e-edit')) q('.e-edit').onclick = () => editEmailTemplate(i);
+    if (q('.e-dup')) q('.e-dup').onclick = async () => { emTemplates.splice(i + 1, 0, { ...t, id: 'em-' + Date.now().toString(36), name: t.name + ' (copy)' }); await window.api.emailTemplatesSave(emTemplates); toast('Template duplicated'); loadEmailSettings(); };
+    if (q('.e-del')) q('.e-del').onclick = async () => { if (!(await askConfirm(`Delete the "${t.name}" email template?`, { ok: 'Delete', danger: true }))) return; emTemplates.splice(i, 1); await window.api.emailTemplatesSave(emTemplates); toast('Template deleted'); loadEmailSettings(); }; });
   $('es-tpl-add').onclick = () => editEmailTemplate(-1);
   // Sending hours
   const q = await window.api.outboxQuiet();
@@ -69,7 +78,7 @@ function editEmailTemplate(i) {
     if (b.dataset.color) return document.execCommand('foreColor', false, b.dataset.color);
     const k = b.dataset.c;
     if (k === 'h') return document.execCommand('formatBlock', false, 'h3');
-    if (k === 'link') { const u = prompt('Link address (https://…, mailto: or tel:)', 'https://'); if (u && /^(https?:|mailto:|tel:)/i.test(u)) document.execCommand('createLink', false, u); return; }
+    if (k === 'link') { const sel0 = window.getSelection(), rng = sel0 && sel0.rangeCount ? sel0.getRangeAt(0).cloneRange() : null; askText('Link address (https://…, mailto: or tel:)', 'https://', { ok: 'Add Link' }).then((u) => { if (!u || !/^(https?:|mailto:|tel:)/i.test(u.trim())) { if (u) toast('Links start with https://, mailto: or tel:'); return; } const s2 = window.getSelection(); if (rng) { s2.removeAllRanges(); s2.addRange(rng); } document.execCommand('createLink', false, u.trim()); }); return; }
     document.execCommand(k);
   }));
   $('et-x').onclick = $('et-cancel').onclick = closeModal;

@@ -83,7 +83,7 @@ function createWindow() {
     backgroundColor: isMac ? '#00000000' : '#f1eae1', title: 'Ruhwell Front Desk', icon: icon(),
     ...(isMac ? { vibrancy: 'sidebar', visualEffectState: 'active' } : {}),
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
-    titleBarOverlay: isMac ? undefined : { color: '#f6f1eb', symbolColor: '#005758', height: 40 },
+    titleBarOverlay: isMac ? undefined : { color: '#f1eae1', symbolColor: '#00444a', height: 40 },   // same colour as the page, so the window buttons sit on it seamlessly
     trafficLightPosition: { x: 18, y: 16 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, plugins: true },   // plugins: the built-in PDF viewer for fax previews
   });
@@ -95,7 +95,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { openLink(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); openLink(url); } });
   // Tray options: close and/or minimize keep the app running in the tray (alerts keep working).
-  win.on('close', (e) => { if (!quitting && store.settings.get().closeToTray) { e.preventDefault(); win.hide(); } });
+  win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });   // always keeps running (alerts and sends continue)
   win.on('minimize', (e) => { if (store.settings.get().minimizeToTray) { e.preventDefault(); win.hide(); } });
   win.on('focus', () => syncSoon());   // coming back to the app catches up anything stale
   let saveT = null;
@@ -709,7 +709,13 @@ function scrubNote(t) {
     s = s.replace(/[A-Za-z][A-Za-z'\-]{2,}/g, (w) => (names.has(w.toLowerCase()) ? '[name]' : w)); } catch {}
   return s.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/\d[\d\s().-]{5,}\d/g, '[number]');
 }
+// Every try is recorded (when, and why it failed), so Settings can say exactly what happened and when.
 async function ghSend(why = 'manual', note = '', screen = '') {
+  const r = await ghSendOnce(why, note, screen), at = new Date().toISOString();
+  store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), ...(r && r.ok ? { lastAt: at, lastFail: null } : { lastFail: { at, error: String((r && r.error) || 'Not sent').slice(0, 160) } }) } });
+  return { ...r, at };
+}
+async function ghSendOnce(why = 'manual', note = '', screen = '') {
   const c = await ghCheck(); if (!c.ok) { diag('diag', 'github not sent', { why: c.error }); return c; }
   const who = String(store.settings.get().userName || process.platform).replace(/[^\w-]/g, '').slice(0, 20) || 'computer';
   const d = new Date(), stamp = `${ymd(d)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
@@ -722,7 +728,7 @@ async function ghSend(why = 'manual', note = '', screen = '') {
   diag('diag', 'github sent', { why }); activity.add('App', 'diagnostics-sent', { to: 'GitHub', why });
   return { ok: true, file };
 }
-ipcMain.handle('diag:gh:status', () => ({ repo: ghCfg().repo || 'almasbaigg/ruhwell-diagnostics', weekly: ghCfg().weekly !== false, hasKey: !!ghToken(), lastAt: ghCfg().lastAt || null }));
+ipcMain.handle('diag:gh:status', () => ({ repo: ghCfg().repo || 'almasbaigg/ruhwell-diagnostics', weekly: ghCfg().weekly !== false, hasKey: !!ghToken(), lastAt: ghCfg().lastAt || null, lastFail: ghCfg().lastFail || null }));
 ipcMain.handle('diag:gh:set', async (_e, { repo, token, weekly }) => {
   if (typeof token === 'string' && token.trim()) store.raw.writeSecure('gh-diag.bin', { token: token.trim() });
   store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), ...(repo != null ? { repo: String(repo).trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '') } : {}), ...(weekly != null ? { weekly: !!weekly } : {}) } });
@@ -1677,7 +1683,7 @@ function applyLoginItem() {
   if (!app.isPackaged) return;
   try {
     cleanOldLoginItems();
-    const opts = { openAtLogin: !!store.settings.get().openAtLogin, args: ['--hidden'], openAsHidden: true };
+    const opts = { openAtLogin: true, args: ['--hidden'], openAsHidden: true };   // always opens at login
     if (process.platform === 'win32') Object.assign(opts, { name: LOGIN_NAME, path: process.execPath });
     app.setLoginItemSettings(opts);
   } catch {}

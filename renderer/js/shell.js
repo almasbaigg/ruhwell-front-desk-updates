@@ -207,10 +207,15 @@ document.addEventListener('keydown', (e) => {
 const minsAgo = (iso) => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} d ago`; };
 // Badges: a small roll when the number changes (not on first paint).
 function navBadge(id, n) { const el = $(id), was = el.textContent; el.textContent = n || ''; el.classList.toggle('hidden', !n); if (was && String(n || '') !== was) { el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll'); } }
+// Emails waiting = what's in the inbox (the same number as Emails → To Do and Today's Emails lane).
+const emailTodo = (st) => { const G = (st && st.gmail) || {}; return G.connected && G.hasKey ? (G.inbox != null ? G.inbox : G.unread || 0) : 0; };
 function paintSync(st) {
   if (st) lastSync = st; st = lastSync; if (!st) return;
   const N = st.needs || {};
-  navBadge('nb-texts', N.texts); navBadge('nb-calls', N.calls); navBadge('nb-rx', ((st.rx || {}).count || 0) + ((st.rx || {}).work || 0)); navBadge('nb-faxes', (st.faxes || {}).count || 0); navBadge('nb-emails', st.gmail && st.gmail.connected && st.gmail.hasKey ? st.gmail.unread || 0 : 0);
+  // While Today's numbers are fresh, the sidebar shows exactly those (same counts as the lanes); otherwise the sync's.
+  if (!(typeof laneCounts !== 'undefined' && laneCounts && Date.now() - laneCounts.at < 5 * 60000)) {
+    navBadge('nb-texts', N.texts); navBadge('nb-calls', N.calls); navBadge('nb-rx', ((st.rx || {}).count || 0) + ((st.rx || {}).work || 0)); navBadge('nb-faxes', (st.faxes || {}).count || 0); navBadge('nb-emails', emailTodo(st));
+  }
   paintSchedCount({ email: st.outboxEmail, text: st.outboxText });
   window.__lastSync = st;
   const G = st.gmail || {}, P = st.patients || {};

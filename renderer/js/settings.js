@@ -31,12 +31,14 @@ async function loadSettings() {
   $('s-greet').checked = draft.greetings !== false;
   $('s-sum-on').checked = !!draft.summary.on; $('s-sum-time').value = draft.summary.time;
   $('s-nudge-on').checked = !!draft.nudge.on; $('s-nudge-time').value = draft.nudge.time;
-  $('s-login').checked = !!draft.openAtLogin; $('s-close').checked = !!draft.closeToTray; $('s-min').checked = !!draft.minimizeToTray; $('s-sound').checked = draft.sound !== false;
+  $('s-login').checked = true; $('s-close').checked = true;   // always on (no longer a choice) $('s-min').checked = !!draft.minimizeToTray; $('s-sound').checked = draft.sound !== false;
   $('s-keep').value = draft.historyKeep || 'forever';
   $('s-autobackup').checked = draft.autoBackup !== false;
   Promise.all([window.api.backupList(), window.api.syncStatus()]).then(([l, st]) => {
     const b = st.backup || {}, failed = b.ok === false;
-    $('b-auto-line').textContent = failed ? `Last backup failed: ${b.error || 'unknown reason'}` : l.length ? `Every day · last saved ${new Date(l[0].date + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${l.length} kept` : 'Every day, last 14 kept in the data folder';
+    $('b-auto-line').textContent = failed ? `Last backup failed ${b.failedAt ? stampOf(b.failedAt) : ''}: ${b.error || 'unknown reason'}` : b.at ? `Last backup ${stampOf(b.at)} · ${l.length} kept` : l.length ? `Last backup ${new Date(l[0].date + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${l.length} kept` : 'Every day, last 14 kept';
+    const ex = lsStamp('exp-backup'); if (ex) $('b-auto-line').textContent += ` · exported ${ex}`;
+    $('b-contacts-line').textContent = lsStamp('exp-contacts') ? `Exported ${lsStamp('exp-contacts')}` : '';
     $('b-auto-line').classList.toggle('warn-text', failed);
   });
   $('data-path').textContent = info?.dataDir || ''; $('s-saved').textContent = '';
@@ -109,10 +111,10 @@ function renderTemplates() {
   $('t-list').innerHTML = draft.templates.map((t, i) => {
     const open = tplOpen === t.id, editing = open && tplEditing === t.id, isDef = isDefFor(t);
     return `<div class="tpl ${open ? 'open' : ''} ${editing ? 'editing' : ''}" data-i="${i}">
-      <button class="tpl-row" type="button"><b>${esc(t.name || 'Untitled')}</b>${isDef ? `<span class="tpl-star" title="Starts with this for ${esc(AUD_LABEL[audienceOf(t)] || '')}">★</span>` : ''}<span class="tpl-type">${esc(AUD_LABEL[audienceOf(t)] || '')}</span><span class="tpl-aud hidden"></span><span class="tpl-prev hidden"></span><span class="chev"></span></button>
+      <button class="tpl-row" type="button"><b>${esc(t.name || 'Untitled')}</b>${isDef ? `<span class="tpl-default" title="Used first for ${esc(AUD_LABEL[audienceOf(t)] || '')}">Default</span>` : ''}<span class="tpl-type">${esc(AUD_LABEL[audienceOf(t)] || '')}</span><span class="tpl-aud hidden"></span><span class="tpl-prev hidden"></span><span class="chev"></span></button>
       ${open && !editing ? `<div class="tpl-view">
         <div class="msg-preview"><div class="mp-bubble">${esc(withSig(fill(t.text, SAMPLE())))}</div><div class="mp-meta">Example for Jordan · ${esc(AUD_LABEL[audienceOf(t)] || '')}</div></div>
-        <div class="tpl-acts"><button class="btn primary t-edit" type="button">Edit</button>${isDef ? '' : '<button class="btn t-def" type="button">★ Use by Default</button>'}<button class="btn t-dup" type="button">Duplicate</button>
+        <div class="tpl-acts"><button class="btn primary t-edit" type="button">Edit</button>${isDef ? '' : '<button class="btn t-def" type="button">Make Default</button>'}<button class="btn t-dup" type="button">Duplicate</button>
           <button class="icon-btn t-up" type="button" title="Move up" ${i === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="icon-btn t-down" type="button" title="Move down" ${i === draft.templates.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
           <button class="btn t-del" type="button">Delete</button></div></div>` : ''}
       ${editing ? `<div class="tpl-edit">
@@ -195,11 +197,12 @@ function passwordModal(title, confirmTwice, onOk) {
   };
   setTimeout(() => $('bp-1').focus(), 50);
 }
-$('b-export').onclick = () => passwordModal('Back up', true, async (pw) => {
+$('b-export').onclick = () => passwordModal('Export backup', true, async (pw) => {
   const r = await window.api.backupExport(pw); closeModal();
-  if (r.ok) toast(`Backup saved · ${r.patients} patients, ${r.history} messages`); else if (!r.canceled) toast('Backup failed. Try a different folder.');
+  if (r.ok) { lsMark('exp-backup'); toast(`Backup exported · ${r.patients} patients, ${r.history} messages · ${fmtTime(new Date())}`, null, 'ok'); loadSettings(); } else if (!r.canceled) toast("Couldn't export the backup. Try a different folder.", null, 'bad');
 });
-$('b-restore').onclick = () => passwordModal('Restore backup', false, async (pw) => {
+$('b-now').onclick = async () => { const b = $('b-now'); b.disabled = true; b.textContent = 'Backing up…'; await bg('Making a backup', () => window.api.backupNow(), 'Backed up'); b.disabled = false; b.textContent = 'Back Up Now'; loadSettings(); };
+const restoreFromFile = () => passwordModal('Restore backup', false, async (pw) => {
   const r = await window.api.backupImport(pw);
   if (r.canceled) { closeModal(); return; }
   if (r.error) { $('bp-err').textContent = r.error; $('bp-ok').disabled = false; return; }
@@ -211,9 +214,9 @@ $('b-auto-restore').onclick = async () => {
   const list = await window.api.backupList();
   openModal(`<h2>Restore an automatic backup</h2><p class="muted small">Adds back patients, history and settings from that day. Nothing you have now is deleted.</p>
     ${list.length ? `<div class="lines">${list.map((b) => `<div class="line"><strong>${esc(new Date(b.date + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</strong><button class="btn" data-f="${esc(b.file)}">Restore</button></div>`).join('')}</div>` : '<div class="empty-state" style="padding:20px">No automatic backups yet. The first one is made a minute after the app opens.</div>'}
-    <div class="actions"><button class="btn" id="ab-now">Back Up Now</button><span style="flex:1"></span><button class="btn" id="ab-close">Close</button></div>`);
+    <div class="actions"><button class="btn" id="ab-file">From an Exported File…</button><span style="flex:1"></span><button class="btn" id="ab-close">Close</button></div>`);
   $('ab-close').onclick = closeModal;
-  $('ab-now').onclick = async () => { closeModal(); const r = await bg('Making a backup', () => window.api.backupNow(), 'Backup saved'); toast(r.ok ? 'Backup saved' : 'Backup failed'); closeModal(); loadSettings(); };
+  $('ab-file').onclick = () => { closeModal(); setTimeout(restoreFromFile, 250); };
   $('modal').querySelectorAll('button[data-f]').forEach((b) => (b.onclick = async () => {
     b.disabled = true; const r = await window.api.backupRestoreAuto(b.dataset.f);
     closeModal(); toast(r.ok ? `Restored ${r.patients} patients and ${r.history} messages` : r.error);
@@ -245,7 +248,7 @@ async function paintSyncTimes() {
   $('sx-pat').textContent = (st.patients || {}).running ? 'Syncing…' : `${((st.patients || {}).total || 0).toLocaleString()} patients · ${(st.patients || {}).at ? 'updated ' + minsAgo(st.patients.at) : 'not yet'}`;
 }
 $('sy-now').onclick = async () => { $('sy-now').disabled = true; await syncEverything(); $('sy-now').disabled = false; paintSyncTimes(); paintHealth(); };
-$('b-contacts').onclick = async () => { const r = await window.api.backupContacts(); if (r.ok) toast(`Saved ${r.count} contacts`); else if (!r.canceled) toast('Couldn\'t save. Try a different folder.'); };
+$('b-contacts').onclick = async () => { const r = await window.api.backupContacts(); if (r.ok) { lsMark('exp-contacts'); toast(`Exported ${r.count} contacts · ${fmtTime(new Date())}`, null, 'ok'); loadSettings(); } else if (!r.canceled) toast("Couldn't export. Try a different folder.", null, 'bad'); };
 
 
 /* Records: activity log (90 days) and the spam list. */
@@ -276,13 +279,16 @@ $('s-spam').onclick = async () => {
 // Account rows: Check now and Sign out live in a small ⋯ menu.
 document.querySelectorAll('#view-settings .row-more').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const m = b.nextElementSibling; const open = m.classList.contains('hidden'); document.querySelectorAll('.more-menu').forEach((x) => x.classList.add('hidden')); if (open) m.classList.remove('hidden'); }));
 
-$('s-diag').onclick = async () => { const r = await window.api.diagSave(); if (r && r.ok) toast('Saved to ' + r.path.split(/[\\/]/).pop()); };
+$('s-diag').onclick = async () => { const r = await window.api.diagSave(); if (r && r.ok) { lsMark('exp-diag'); toast(`Exported ${r.path.split(/[\\/]/).pop()} · ${fmtTime(new Date())}`, null, 'ok'); paintGh(); } else if (r && r.error) toast("Couldn't export diagnostics.", null, 'bad'); };
 
 // Diagnostics → GitHub (weekly + Send Now). The key is typed here by the owner and stored encrypted on this computer.
 async function paintGh() {
   const g = await window.api.ghStatus().catch(() => null); if (!g || !$('gh-line')) return;
   const ready = !!(g.repo && g.hasKey);
-  $('gh-line').textContent = !ready ? 'Not sent anywhere yet. Set Up takes one key.' : `Sent to GitHub ${g.weekly ? 'every week' : 'when you press Send Now'}${g.lastAt ? ' · last ' + new Date(g.lastAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}`;
+  const f = g.lastFail && (!g.lastAt || new Date(g.lastFail.at) > new Date(g.lastAt)) ? g.lastFail : null;
+  $('gh-line').textContent = !ready ? 'Not set up yet' : f ? `Not sent ${stampOf(f.at)}: ${f.error}` : g.lastAt ? `Sent ${stampOf(g.lastAt)} · ${g.weekly ? 'every week' : 'only when you send'}` : `Not sent yet · ${g.weekly ? 'every week' : 'only when you send'}`;
+  $('gh-line').classList.toggle('warn-text', !!f);
+  if (lsStamp('exp-diag')) $('gh-line').textContent += ` · exported ${lsStamp('exp-diag')}`;
   $('gh-send').classList.toggle('hidden', !ready);
   $('gh-setup').textContent = ready ? 'Change' : 'Set Up';
 }
@@ -308,21 +314,21 @@ function ghSetupModal(after) {
   });
 }
 $('gh-setup').onclick = () => ghSetupModal();
-$('gh-send').onclick = () => bg('Sending diagnostics to GitHub', () => window.api.ghSend(), 'Sent to GitHub').then(paintGh);
+$('gh-send').onclick = async () => { const b = $('gh-send'); b.disabled = true; b.textContent = 'Sending…'; await bg('Sending diagnostics to GitHub', () => window.api.ghSend(), 'Diagnostics sent to GitHub'); b.disabled = false; b.textContent = 'Send Now'; paintGh(); };
 setTimeout(paintGh, 1500);
 // Report a Problem (sidebar): a short description + diagnostics go to the private GitHub repository, for the next build.
 // No screenshots (they could show patients); known patient names, numbers and emails are removed from the text.
 function reportProblem() {
   const screen = typeof view === 'string' ? view : '';
   openModal(`<h2>Report a Problem</h2>
-    <p class="muted small">Say what happened and what you expected. It's sent with the app's diagnostics so it can be fixed in the next update. Please leave out patient names (known names are removed automatically).</p>
-    <textarea id="rp-note" rows="5" maxlength="4000" placeholder="e.g. On Faxes, the ⋯ menu opens behind the fax"></textarea>
+    <textarea id="rp-note" rows="5" maxlength="4000" placeholder="What went wrong?"></textarea>
+    <p class="muted small">Sent with diagnostics. No patient names.</p>
     <div class="modal-actions"><button class="btn" id="rp-cancel">Cancel</button><button class="btn primary" id="rp-send">Send</button></div>`);
   setTimeout(() => $('rp-note') && $('rp-note').focus(), 50);
   $('rp-cancel').onclick = closeModal;
   $('rp-send').onclick = async () => {
     const note = $('rp-note').value.trim(); if (!note) { $('rp-note').focus(); return; }
-    const go = () => bg('Sending your report', async () => { const r = await window.api.ghReport({ note, screen }); if (r && r.error) throw new Error(r.error); return r; }, 'Report sent. Thank you!').then(paintGh);
+    const go = () => bg('Sending your report', async () => { const r = await window.api.ghReport({ note, screen }); if (r && r.error) throw new Error(r.error); return r; }, 'Report sent').then(paintGh);
     const g = await window.api.ghStatus().catch(() => ({}));
     closeModal();
     if (!g.hasKey) { toast('One-time setup first: paste the GitHub key'); setTimeout(() => ghSetupModal(go), 350); return; }

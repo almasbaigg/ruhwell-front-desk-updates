@@ -5,9 +5,13 @@ let rxData = { items: [] };
 const RX_KIND = { pending: 'Pending', refill: 'Refill request', failed: 'Failed to send', sent: 'Sent', voided: 'Voided' };
 const RANK = { red: 0, amber: 1, green: 2 };
 
+let rxSnoozed = {};
+// "Done here": for RxNT items this app can't clear, hide them here and on Today until they change in RxNT
+// (the key includes what they say, e.g. the count), the same as Done here on Today.
+const rxDoneHere = (key) => () => window.api.snooze(key, Date.now() + 10 * 365 * 864e5);
 async function loadRx(force) {
-  const [rx, portal] = await Promise.all([loading(() => (force ? window.api.rxRefresh() : window.api.rxList())), window.api.portalList()]);
-  rxData = rx;
+  const [rx, portal, sn] = await Promise.all([loading(() => (force ? window.api.rxRefresh() : window.api.rxList())), window.api.portalList(), window.api.snoozes()]);
+  rxData = rx; rxSnoozed = sn || {};
   renderWork(rx, portal);
 }
 
@@ -27,16 +31,16 @@ function visitToday(name) {
 
 function groups(rx, portal) {
   const c = rx.counts || {};
-  const count = (n, one, many, sub, urg, open) => (n > 0 ? [{ urg, icon: I.check, title: `${n} ${n > 1 ? many : one}`, sub, open }] : []);
+  const count = (n, one, many, sub, urg, open, k) => (n > 0 ? [{ urg, icon: I.check, title: `${n} ${n > 1 ? many : one}`, sub, open, key: k ? `todo:${k}:${n}` : '', doneHere: !!k }] : []);
   const clinical = [
     ...((rx.unsigned || []).length && c.unsigned ? rx.unsigned.map((n) => ({ urg: 'red', icon: I.edit, title: `${n.first} ${n.last}`.trim() || 'Patient', tag: 'Note to sign', wait: n.at, sub: [n.at && `Visit ${fmtDateShort(n.at)}`, n.complaint].filter(Boolean).join(' · ') || 'Waiting for your signature', open: 'unsigned' }))
       : count(c.unsigned, 'encounter to sign', 'encounters to sign', 'Notes waiting for your signature', 'red', 'unsigned')),
-    ...count(c.labs, 'lab result to review', 'lab results to review', 'New results waiting', 'red', 'todo'),
-    ...count(c.documents, 'document to review', 'documents to review', 'Outside records, forms and faxes waiting in RxNT', 'amber', 'todo'),
-    ...count(c.referrals, 'referral', 'referrals', 'Referrals waiting in RxNT', 'amber', 'todo'),
+    ...count(c.labs, 'lab result to review', 'lab results to review', 'New results waiting', 'red', 'todo', 'labs'),
+    ...count(c.documents, 'document to review', 'documents to review', 'Outside records, forms and faxes waiting in RxNT', 'amber', 'todo', 'documents'),
+    ...count(c.referrals, 'referral', 'referrals', 'Referrals waiting in RxNT', 'amber', 'todo', 'referrals'),
     ...(portal.conversations || []).filter((x) => x.needsReply && !x.done).map((m) => ({ urg: hoursSince(m.at) >= 4 ? 'red' : 'amber', icon: I.msg, title: m.title, tag: 'Portal message', wait: m.at,
       sub: `“${String(m.excerpt || '').slice(0, 110)}”`, open: 'messages', done: () => window.api.portalDone(m.id) })),
-    ...count(c.tasks, 'patient task', 'patient tasks', 'Tasks and requests from patients', 'amber', 'todo'),
+    ...count(c.tasks, 'patient task', 'patient tasks', 'Tasks and requests from patients', 'amber', 'todo', 'tasks'),
   ];
   const prescriptions = (rx.items || []).map((i) => {
     const v = visitToday(i.patient);
@@ -45,12 +49,13 @@ function groups(rx, portal) {
   });
   const flags = rx.flags || [];
   const billing = [
-    ...count(c.awaiting, 'visit awaiting billing', 'visits awaiting billing', 'Finish the encounter so the biller can bill it', 'amber', 'todo'),
+    ...count(c.awaiting, 'visit awaiting billing', 'visits awaiting billing', 'Finish the encounter so the biller can bill it', 'amber', 'todo', 'awaiting'),
     ...(c.unposted > 0 ? [{ urg: (rx.payments || []).some((p) => p.at && hoursSince(p.at) >= 7 * 24) ? 'red' : 'amber', icon: I.check, title: `${c.unposted} payment${c.unposted > 1 ? 's' : ''} to post`,
-      sub: `Card charged, not applied to a visit yet${(rx.payments || []).length ? ` · oldest ${waitLabel(rx.payments.reduce((a, p) => (p.at && p.at < a ? p.at : a), new Date().toISOString()))} ago` : ''}`, open: 'billing' }] : []),
-    ...flags.map((f) => ({ urg: 'amber', icon: I.check, title: f.patient, tag: 'Review payment', sub: `Charged twice in 2 days: ${f.payments.map((p) => '$' + p.amount).join(' + ')} (${f.payments.map((p) => p.date).join(', ')})`, open: 'billing' })),
+      sub: `Card charged, not applied to a visit yet${(rx.payments || []).length ? ` · oldest ${waitLabel(rx.payments.reduce((a, p) => (p.at && p.at < a ? p.at : a), new Date().toISOString()))} ago` : ''}`, open: 'billing', key: `todo:unposted:${c.unposted}`, doneHere: true }] : []),
+    ...flags.map((f) => ({ urg: 'amber', icon: I.check, title: f.patient, tag: 'Review payment', sub: `Charged twice in 2 days: ${f.payments.map((p) => '$' + p.amount).join(' + ')} (${f.payments.map((p) => p.date).join(', ')})`, open: 'billing', key: `flag:${f.patient}:${f.payments.map((p) => p.amount + '@' + p.date).join(',')}`, doneHere: true })),
   ];
-  const sort = (l) => l.sort((a, b) => RANK[a.urg] - RANK[b.urg] || (b.wait ? hoursSince(b.wait) : 0) - (a.wait ? hoursSince(a.wait) : 0));
+  const live = (l) => l.filter((r) => !(r.key && rxSnoozed[r.key]));
+  const sort = (l) => live(l).sort((a, b) => RANK[a.urg] - RANK[b.urg] || (b.wait ? hoursSince(b.wait) : 0) - (a.wait ? hoursSince(a.wait) : 0));
   return [
     { key: 'clinical', label: 'Clinical', rows: sort(clinical), info: '' },
     { key: 'rx', label: 'Prescriptions', rows: sort(prescriptions), info: '' },
@@ -62,7 +67,7 @@ function rxRowHTML(r, id) {
   return `<div class="rx-row u-${r.urg}"><span class="ic">${r.icon}</span>
     <div class="body"><p class="t">${esc(r.title)}${r.tag ? `<span class="pill ${r.urg === 'red' ? 'red' : r.urg === 'amber' ? 'amber' : ''}">${esc(r.tag)}</span>` : ''}${r.c2 ? '<span class="pill c2">Schedule II · needs Dr. Baig, see patient first</span>' : ''}</p><p class="d">${esc(r.sub)}</p></div>
     ${r.wait ? `<span class="wait u-${r.urg}">waiting ${esc(waitLabel(r.wait))}</span>` : '<span></span>'}
-    <div class="row-gap"><button class="btn soft" data-open="${r.open}">Open in RxNT</button>${r.done ? `<button class="icon-btn" title="Mark as done" data-done="${id}">${I.check}</button>` : ''}</div></div>`;
+    <div class="row-gap"><button class="btn soft" data-open="${r.open}">Open in RxNT</button>${r.done || r.doneHere ? `<button class="icon-btn" title="${r.done ? 'Mark as done' : 'Done here (stays in RxNT)'}" data-done="${id}">${I.check}</button>` : ''}</div></div>`;
 }
 
 function renderWork(rx, portal) {
@@ -81,10 +86,10 @@ function renderWork(rx, portal) {
   $('rx-groups').innerHTML = gs.map((g) => {
     const red = g.rows.filter((r) => r.urg === 'red').length;
     const head = `<div class="group-title"><h2>${g.label}</h2>${g.rows.length ? `<span class="gcount ${red ? 'red' : 'amber'}">${g.rows.length}</span>` : `<span class="gclear">${I.check}All clear</span>`}${g.info ? `<em>${esc(g.info)}</em>` : ''}</div>`;
-    return `<section class="rx-group">${head}${g.rows.length ? `<div class="list">${g.rows.map((r) => { if (r.done) done.push(r.done); return rxRowHTML(r, done.length - 1); }).join('')}</div>` : ''}${g.key === 'rx' ? histHTML : ''}</section>`;
+    return `<section class="rx-group">${head}${g.rows.length ? `<div class="list">${g.rows.map((r) => { if (r.done || r.doneHere) done.push(r.done || rxDoneHere(r.key)); return rxRowHTML(r, done.length - 1); }).join('')}</div>` : ''}${g.key === 'rx' ? histHTML : ''}</section>`;
   }).join('');
   $('rx-groups').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => window.api.openRxnt(b.dataset.open)));
-  $('rx-groups').querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => { await done[+b.dataset.done](); loadRx(); }));
+  $('rx-groups').querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => { b.disabled = true; b.closest('.rx-row').classList.add('leaving'); const r = await done[+b.dataset.done]().catch(() => ({ error: true })); toast(r && r.error ? "Couldn't mark that done." : b.title.startsWith('Done here') ? 'Done here. It stays in RxNT.' : 'Marked done', null, r && r.error ? 'bad' : 'ok'); setTimeout(loadRx, 280); }));
   $('rx-history').classList.add('hidden');   // now inside the Prescriptions group
 }
 $('rx-open').onclick = () => window.api.openRxnt();

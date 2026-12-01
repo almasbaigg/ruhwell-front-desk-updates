@@ -36,7 +36,7 @@ assert.ok(/Date\.parse\(b\.at\)/.test(main), 'newest first by real time');
 assert.ok(html.indexOf('data-view="calls"') < html.indexOf('data-view="texts"'), 'Calls above Texts');
 assert.ok(/id="report-btn"/.test(html) && /diag:gh:report/.test(main) && /function scrubNote/.test(main), 'Report a Problem, names scrubbed');
 assert.ok(/status === 429/.test(gm) && /metaCache/.test(gm), 'Gmail limit handled');
-assert.ok(/i === top/.test(today), 'missed-call bar does not repeat Next up');
+assert.ok(/function paintNext/.test(today) && /function paintLanes/.test(today), 'Today has Next up and lanes (3.3)');
 assert.ok(!/class="icon-btn tpl-open"/.test(html), 'no settings button on Texts/Emails');
 assert.ok(/id="tx-range"><option value="7" selected/.test(html) && /id="ca-range"><option value="7" selected/.test(html), '7 days by default');
 console.log('v321 ok');

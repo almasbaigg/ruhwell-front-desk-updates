@@ -125,7 +125,10 @@ async function check() {
   try {
     const [prof, inbox, sa] = await Promise.all([api('/profile'), api('/labels/INBOX'), api('/settings/sendAs')]);
     const hello = (sa.sendAs || []).find((x) => x.sendAsEmail.toLowerCase() === SENDER);
-    last = { connected: true, account: prof.emailAddress, unread: inbox.threadsUnread, at: new Date().toISOString(), error: null,
+    // The newest few inbox emails for Today's Emails lane (in memory only; same cache as the Emails list).
+    const top = await list({ folder: 'inbox', max: 5 }).catch(() => null);
+    last = { connected: true, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, at: new Date().toISOString(), error: null,
+      top: top ? top.items.filter((m) => m.from.email !== SENDER && m.from.email !== String(prof.emailAddress || '').toLowerCase()).slice(0, 4).map((m) => ({ id: m.id, from: m.from.name || m.from.email, subject: m.subject, snippet: m.snippet, at: m.at, unread: m.unread })) : (last.top || []),
       sendAs: hello ? { email: hello.sendAsEmail, name: hello.displayName || '', ok: hello.isPrimary || hello.verificationStatus === 'accepted' || !hello.verificationStatus } : null };
   } catch (e) { last = { ...last, connected: e.code !== 'SIGNED_OUT', error: e.code === 'SIGNED_OUT' ? 'signin' : 'failed', at: new Date().toISOString() }; }
   return last;
@@ -141,8 +144,8 @@ async function pool(items, n, fn) { const out = new Array(items.length); let i =
 
 const metaCache = new Map();
 // folder: inbox | sent | all ; q: Gmail search words
-async function list({ folder = 'inbox', q = '', pageToken = '' } = {}) {
-  const p = new URLSearchParams({ maxResults: '30' });
+async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {}) {
+  const p = new URLSearchParams({ maxResults: String(max) });
   if (folder === 'inbox') p.set('labelIds', 'INBOX'); else if (folder === 'sent') p.set('labelIds', 'SENT'); else if (folder === 'spam') { p.set('labelIds', 'SPAM'); p.set('includeSpamTrash', 'true'); } else if (folder === 'unread') { p.set('labelIds', 'INBOX'); p.set('q', 'is:unread'); }
   if (q) p.set('q', [p.get('q'), q].filter(Boolean).join(' '));
   if (pageToken) p.set('pageToken', pageToken);

@@ -63,7 +63,7 @@
       <button class="nav" data-view="rx"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-45 12 12.5)"/><path d="M9.5 10l5 5"/></svg><span class="nl">RxNT</span><span class="badge hidden" id="nb-rx"></span></button>
       <p class="nav-label">Look up</p>
       <button class="nav" data-view="schedule"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="nl">Schedule</span></button>
-      <button class="nav" data-view="patients"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg><span class="nl">Patients</span></button>
+      <button class="nav" data-view="patients"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.5 5.2"/></svg><span class="nl">Contacts</span></button>
       <button class="nav" data-view="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span class="nl">Activity Log</span></button>
     </nav>
     <div class="side-foot">
@@ -123,12 +123,12 @@
       <header class="hero"><div><p class="eyebrow">Everything done in the app</p><h1>Activity Log</h1></div>
         <div class="row-gap"><div class="seg-toggle" id="hi-days"><button data-d="1">Today</button><button data-d="7" class="on">7 Days</button><button data-d="30">30 Days</button><button data-d="0">All</button></div><button class="btn" id="hi-export">Export</button></div></header>
       <label class="search-box hi-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hi-q" placeholder="Search name, number, text or action" autocomplete="off"></label>
-      <div class="hi-filters"><div class="cat-chips" id="hi-cats"></div><label class="hi-sys-sw" title="Syncs, automatic sign-ins and other things the app does by itself"><span>Show app activity</span><span class="switch"><input type="checkbox" id="hi-sys"><span></span></span></label></div>
+      <div class="hi-filters"><div class="cat-chips" id="hi-cats"></div><div class="seg-toggle small" id="hi-who"><button data-w="people" class="on" title="What you and Maria did">People</button><button data-w="app" title="What the app did by itself: syncs, sign-ins, read receipts">App</button></div></div>
       <div class="hi-list vscroll" id="hi-list"></div>
     </section>
     <section class="view hidden" id="view-patients">
       <header class="head">
-        <div><p class="eyebrow" id="p-sub"></p><h1>Patients</h1></div>
+        <div><p class="eyebrow" id="p-sub"></p><h1>Patient Contacts</h1></div>
         <div class="head-actions">
           <div class="seg-toggle" id="p-tabs"><button data-tab="contacts" class="on">All</button><button data-tab="dnt">Do Not Text</button></div>
           <button class="btn" id="add-patient"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New Patient</button>
@@ -146,22 +146,19 @@
 
     <!-- Today: fits the window; each panel scrolls on its own -->
     <section class="view hidden" id="view-today">
-      <header class="hero">
+      <header class="hero today-hero">
         <div><p class="eyebrow" id="today-date"></p><h1 id="today-hello">Good morning</h1></div>
-        <span class="done-chip hidden" id="today-done"></span>
+        <button class="focus-meter hidden" id="today-focus" title="Your progress today"><span class="fm-ring" id="fm-ring"><svg viewBox="0 0 44 44"><circle class="fm-bg" cx="22" cy="22" r="18"/><circle class="fm-fg" id="fm-fg" cx="22" cy="22" r="18"/></svg><b id="fm-n"></b></span><span class="fm-t"><b id="fm-left"></b><small id="fm-sub"></small></span></button>
         <button class="icon-btn hidden" id="today-refresh" title="Check everything now"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
       </header>
       <div class="needs-banner hidden" id="today-needs"></div>
       <div class="stale-banner hidden" id="today-stale"></div>
-      <div class="closing hidden" id="today-closing"></div>
-      <div class="tiles" id="today-tiles"></div>
-      <div class="board">
-        <section class="panel attn">
-          <div class="panel-head"><h2 class="ph"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>Needs Attention</h2><span class="fresh" id="fresh-attn"></span><span class="count" id="todo-count"></span></div>
-          <div id="today-list" class="todo-list scroll"></div>
-        </section>
-        <section class="panel visits">
-          <div class="panel-head"><h2 class="ph"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Today's Visits</h2><span class="fresh" id="fresh-visits"></span><button class="ph-link" id="tv-open" title="Open the Schedule">Schedule <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
+      <div id="today-next"></div>
+      <div class="lanes" id="today-lanes"></div>
+      <div class="later-line hidden" id="today-later"></div>
+      <div class="board board3">
+        <section class="panel pad yourday">
+          <div class="panel-head"><h2 class="ph"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Your Day</h2><span class="fresh" id="fresh-visits"></span><button class="ph-link" id="tv-open" title="Open the Schedule">Schedule <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
           <div id="today-visits" class="scroll"></div>
           <details class="changes-today" id="today-changes"></details>
         </section>
@@ -233,7 +230,7 @@
           <select id="ca-range"><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
         </div>
       </header>
-      <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ca-search" placeholder="Search name or number"></label>
+      <div class="ca-tools"><label class="search-box ca-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ca-search" placeholder="Search name or number"></label><span style="flex:1"></span><button class="btn hidden" id="ca-textall"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Text Back All</button></div>
       <div class="vscroll" data-scroll="view-calls">
       <div id="ca-due"></div>
       <div id="ca-list" class="list"></div>
@@ -317,8 +314,8 @@
       <div class="card" data-tab="messages" id="es-card">
         <div class="card-head"><h3>Emails <i class="info" tabindex="0" data-tip="Patients always get email from hello@ruhwellmed.com.">i</i></h3><button class="btn small" id="es-tpl-add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Template</button></div>
         <div class="row-line first"><div><strong>Sender name <i class="info" tabindex="0" data-tip="What patients see next to hello@ruhwellmed.com.">i</i></strong></div><input id="es-name" placeholder="Ruhwell Med" style="width:240px" maxlength="60"></div>
-        <div class="row-line"><div><strong>Welcome packet <i class="info" tabindex="0" data-tip="Attached to the Welcome email.">i</i></strong><span class="muted small" id="es-packet-sub"></span><span class="hidden" id="es-packet-name"></span></div><div class="row-gap"><button class="btn small" id="es-packet-open">Open</button><button class="btn small" id="es-packet-replace">Replace</button><button class="btn ghost small hidden" id="es-packet-reset">Use original</button></div></div>
-        <div class="row-line files-head"><div><strong>Saved Files <i class="info" tabindex="0" data-tip="Files kept on this computer that you can attach to any email or template (forms, policies, directions).">i</i></strong></div><button class="btn small" id="es-files-add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add Files</button></div>
+        <div class="row-line files-head"><div><strong>Attachments <i class="info" tabindex="0" data-tip="Files you attach to emails: the welcome packet, forms, policies, directions. Pick them from Attach when writing an email.">i</i></strong></div><button class="btn small" id="es-files-add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add Files</button></div>
+        <div class="fl-cat">Welcome</div><div class="file-row packet-row"><span class="fr-ic"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/></svg></span><span class="fr-main"><b>Welcome packet</b><em id="es-packet-sub"></em><span class="hidden" id="es-packet-name"></span></span><button class="btn small" id="es-packet-open">Open</button><button class="btn small" id="es-packet-replace">Replace</button><button class="btn ghost small hidden" id="es-packet-reset">Use Original</button></div>
         <div class="file-list" id="es-files"></div>
         <h4 class="sub-h">Signature</h4>
         <div class="ec-body small-body" id="es-sig" contenteditable="true" data-placeholder="Your sign-off for emails, e.g. Warm regards, Ruhwell Med · (979) 000-0000"></div>
@@ -338,23 +335,19 @@
       <div class="card" data-tab="app">
         <h3>This Computer</h3>
         <div class="toggles">
-          <label class="switch"><input type="checkbox" id="s-login"><span></span><b id="s-login-label">Start With Windows</b></label>
-          <label class="switch"><input type="checkbox" id="s-close"><span></span><b>Keep Running When Closed</b></label>
+          <span class="hidden"><input type="checkbox" id="s-login" checked><input type="checkbox" id="s-close" checked><b id="s-login-label"></b></span>
           <label class="switch"><input type="checkbox" id="s-min"><span></span><b>Minimize to Tray</b></label>
           <label class="switch"><input type="checkbox" id="s-sound"><span></span><b>Alert Sound</b></label>
         </div>
       </div>
       <div class="card" data-tab="app">
         <h3>Data <i class="info" tabindex="0" data-tip="Everything is saved encrypted on this computer.">i</i></h3>
-        <div class="row-line first"><div><strong>Daily Backup <i class="info" tabindex="0" data-tip="Last 14 days are kept in the data folder.">i</i></strong><span class="muted small" id="b-auto-line"></span></div><div class="row-gap"><button class="btn small" id="b-auto-restore">Restore…</button><label class="switch"><input type="checkbox" id="s-autobackup"><span></span></label></div></div>
-        <div class="row-line"><div><strong>Backup File <i class="info" tabindex="0" data-tip="One password-protected file with everything: patients, history, calls, checklists, notes and settings.">i</i></strong></div><div class="row-gap"><button class="btn small" id="b-restore">Restore</button><button class="btn small" id="b-export">Save</button></div></div>
-        <div class="row-line"><div><strong>Diagnostics <i class="info" tabindex="0" data-tip="A technical log of syncs, sign-ins and errors, with no patient details. It goes to your private GitHub repository every week, or when you press Send Now or Report a Problem.">i</i></strong><span class="muted small" id="gh-line">Not set up</span></div><div class="row-gap"><button class="btn small" id="gh-send">Send Now</button><button class="btn small" id="gh-setup">Set Up</button><button class="btn small" id="s-diag">Save to File</button></div></div>
-        <details class="set-more"><summary>More</summary>
-        <div class="row-line first"><div><strong>Contacts <i class="info" tabindex="0" data-tip="A spreadsheet of patients and RingRx contacts. Not password-protected.">i</i></strong></div><button class="btn small" id="b-contacts">Save</button></div>
+        <div class="row-line first"><div><strong>Backup <i class="info" tabindex="0" data-tip="Made automatically every day (last 14 kept, encrypted, in the data folder). Export makes one password-protected file you can move to another computer.">i</i></strong><span class="muted small" id="b-auto-line"></span></div><div class="row-gap"><button class="btn small" id="b-now">Back Up Now</button><button class="btn small" id="b-export">Export</button><button class="btn small" id="b-auto-restore">Restore…</button><label class="switch" title="Daily backup"><input type="checkbox" id="s-autobackup"><span></span></label></div></div>
+        <div class="row-line"><div><strong>Diagnostics <i class="info" tabindex="0" data-tip="A technical log with no patient details. Goes to your private GitHub repository every week, with Send Now, or with Report a Problem.">i</i></strong><span class="muted small" id="gh-line">Not set up</span></div><div class="row-gap"><button class="btn small" id="gh-send">Send Now</button><button class="btn small" id="s-diag">Export</button><button class="btn small" id="gh-setup">Set Up</button></div></div>
+        <div class="row-line"><div><strong>Contacts <i class="info" tabindex="0" data-tip="A spreadsheet of patients and RingRx contacts. Not password-protected.">i</i></strong><span class="muted small" id="b-contacts-line"></span></div><button class="btn small" id="b-contacts">Export</button></div>
         <div class="row-line"><div><strong>Keep Sent History</strong></div><select id="s-keep"><option value="forever">Forever</option><option value="2y">2 years</option><option value="1y">1 year</option></select></div>
         <div class="row-line"><div><strong>Spam Numbers</strong><span class="muted small" id="s-spam-line"></span></div><button class="btn small" id="s-spam">Manage</button></div>
         <div class="row-line"><div><strong>Data Folder</strong><span class="muted small mono" id="data-path"></span></div><button class="btn small" id="open-data">Open</button></div>
-        </details>
       </div>
     </div>
     </section>
