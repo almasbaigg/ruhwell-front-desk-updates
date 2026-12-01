@@ -28,6 +28,7 @@ async function loadSettings() {
   paintSyncTimes();
   $('s-name').value = draft.userName || '';
   $('s-review').value = draft.reviewLink || ''; $('s-sig').value = draft.signature || ''; $('s-sig-on').checked = !!draft.signatureOn;
+  $('s-greet').checked = draft.greetings !== false;
   $('s-sum-on').checked = !!draft.summary.on; $('s-sum-time').value = draft.summary.time;
   $('s-nudge-on').checked = !!draft.nudge.on; $('s-nudge-time').value = draft.nudge.time;
   $('s-login').checked = !!draft.openAtLogin; $('s-close').checked = !!draft.closeToTray; $('s-min').checked = !!draft.minimizeToTray; $('s-sound').checked = draft.sound !== false;
@@ -96,50 +97,61 @@ let tplOpen = null;
 const AUD_LABEL = Object.fromEntries(AUD);
 const CHIPS = [['{first}', 'First name'], ['{last}', 'Last name'], ['{date}', 'Visit date'], ['{time}', 'Visit time'], ['{slots}', 'Open times'], ['{review_link}', 'Review link']];
 const SAMPLE = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 30, 0, 0); return { first: 'Jordan', greet: 'Jordan', last: 'Sample', start: d.toISOString(), slots: 'Mon 9:00 AM, Tue 2:30 PM' }; };
+// Templates: each opens to a preview with Edit. Editing shows the name, type, placeholders and text, with a live
+// preview; Done goes back to the preview. ★ = the one each type starts with. Saved with "Save changes".
+let tplEditing = null;
+const isDefFor = (t) => audienceOf(t) === 'after' ? draft.defaultTemplate === t.id : ((draft.defaultByType || {})[audienceOf(t)] === t.id);
+function setDefault(t) { const a = audienceOf(t); if (a === 'after') draft.defaultTemplate = t.id; draft.defaultByType = { ...(draft.defaultByType || {}), [a]: t.id }; }
 function renderTemplates() {
   $('t-list').innerHTML = draft.templates.map((t, i) => {
-    const open = tplOpen === t.id, isDef = draft.defaultTemplate === t.id;
-    return `<div class="tpl ${open ? 'open' : ''}" data-i="${i}">
-      <button class="tpl-row" type="button"><b>${esc(t.name || 'Untitled')}</b>${isDef ? '<span class="tpl-star" title="Default for checked-in patients">★</span>' : ''}<i class="info" tabindex="0" data-tip="${esc(`${AUD_LABEL[audienceOf(t)] || ''} · ${String(t.text || '').split('\n')[0].slice(0, 120)}`)}">i</i><span class="tpl-aud hidden"></span><span class="tpl-prev hidden"></span><span class="chev"></span></button>
-      ${open ? `<div class="tpl-edit">
-        <div class="tpl-top"><input type="text" class="t-name" value="${esc(t.name)}" placeholder="Template name">
-          <select class="t-aud" title="Where this template is offered">${AUD.map(([k, l]) => `<option value="${k}" ${audienceOf(t) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-          <label class="radio" title="Pre-filled for checked-in patients"><input type="radio" name="deftpl" ${isDef ? 'checked' : ''}>Default</label>
-          <button class="icon-btn t-more" type="button" title="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>
-        <div class="chips">${CHIPS.map(([k, l]) => `<button type="button" class="chip" data-k="${k}">+ ${l}</button>`).join('')}</div>
-        <textarea class="t-text" rows="4">${esc(t.text)}</textarea>
-        <div class="tpl-preview"><span class="muted small">Preview</span><p>${esc(withSig(fill(t.text, SAMPLE())))}</p></div>
+    const open = tplOpen === t.id, editing = open && tplEditing === t.id, isDef = isDefFor(t);
+    return `<div class="tpl ${open ? 'open' : ''} ${editing ? 'editing' : ''}" data-i="${i}">
+      <button class="tpl-row" type="button"><b>${esc(t.name || 'Untitled')}</b>${isDef ? `<span class="tpl-star" title="Starts with this for ${esc(AUD_LABEL[audienceOf(t)] || '')}">★</span>` : ''}<span class="tpl-type">${esc(AUD_LABEL[audienceOf(t)] || '')}</span><span class="tpl-aud hidden"></span><span class="tpl-prev hidden"></span><span class="chev"></span></button>
+      ${open && !editing ? `<div class="tpl-view">
+        <div class="msg-preview"><div class="mp-bubble">${esc(withSig(fill(t.text, SAMPLE())))}</div><div class="mp-meta">Example for Jordan · ${esc(AUD_LABEL[audienceOf(t)] || '')}</div></div>
+        <div class="tpl-acts"><button class="btn primary t-edit" type="button">Edit</button>${isDef ? '' : '<button class="btn t-def" type="button">★ Use by Default</button>'}<button class="btn t-dup" type="button">Duplicate</button>
+          <button class="icon-btn t-up" type="button" title="Move up" ${i === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="icon-btn t-down" type="button" title="Move down" ${i === draft.templates.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="btn t-del" type="button">Delete</button></div></div>` : ''}
+      ${editing ? `<div class="tpl-edit">
+        <div class="tpl-top"><label class="tf">Name<input type="text" class="t-name" value="${esc(t.name)}" placeholder="Template name"></label>
+          <label class="tf">Type<select class="t-aud" title="Where this template is offered">${AUD.map(([k, l]) => `<option value="${k}" ${audienceOf(t) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+        <div class="chips"><span class="muted small">Insert:</span>${CHIPS.map(([k, l]) => `<button type="button" class="chip" data-k="${k}">+ ${l}</button>`).join('')}</div>
+        <textarea class="t-text" rows="7">${esc(t.text)}</textarea>
+        <div class="msg-preview"><div class="mp-bubble t-live">${esc(withSig(fill(t.text, SAMPLE())))}</div><div class="mp-meta">Preview · ${String(t.text || '').length} characters</div></div>
+        <div class="tpl-acts"><button class="btn primary t-done" type="button">Done</button><span class="muted small">Press Save (top right) to keep your changes.</span></div>
       </div>` : ''}
     </div>`; }).join('') || '<p class="muted small" style="margin-top:8px">No templates yet.</p>';
   $('t-list').querySelectorAll('.tpl').forEach((el) => {
-    const t = draft.templates[+el.dataset.i];
-    el.querySelector('.tpl-row').onclick = () => { tplOpen = tplOpen === t.id ? null : t.id; renderTemplates(); };
+    const i = +el.dataset.i, t = draft.templates[i];
+    el.querySelector('.tpl-row').onclick = () => { tplOpen = tplOpen === t.id ? null : t.id; tplEditing = null; renderTemplates(); };
     if (tplOpen !== t.id) return;
-    const ta = el.querySelector('.t-text'), prev = el.querySelector('.tpl-preview p');
-    const repaint = () => { prev.textContent = withSig(fill(t.text, SAMPLE())); el.querySelector('.tpl-prev').textContent = String(t.text || '').split('\n')[0].slice(0, 90); };
-    el.querySelector('.t-name').oninput = (e) => { t.name = e.target.value; el.querySelector('.tpl-row b').textContent = t.name || 'Untitled'; };
+    const q = (c) => el.querySelector(c);
+    if (tplEditing !== t.id) {
+      q('.t-edit').onclick = () => { tplEditing = t.id; renderTemplates(); setTimeout(() => { const ta = $('t-list').querySelector('.tpl.editing .t-text'); if (ta) ta.focus(); }, 30); };
+      if (q('.t-def')) q('.t-def').onclick = () => { setDefault(t); renderTemplates(); };
+      q('.t-dup').onclick = () => { const c = { ...t, id: 't' + Date.now(), name: t.name + ' (copy)' }; draft.templates.splice(i + 1, 0, c); tplOpen = c.id; tplEditing = c.id; renderTemplates(); };
+      q('.t-up').onclick = () => { if (i > 0) { draft.templates.splice(i - 1, 0, draft.templates.splice(i, 1)[0]); renderTemplates(); } };
+      q('.t-down').onclick = () => { if (i < draft.templates.length - 1) { draft.templates.splice(i + 1, 0, draft.templates.splice(i, 1)[0]); renderTemplates(); } };
+      q('.t-del').onclick = () => {
+        openModal(`<h2>Delete “${esc(t.name)}”?</h2><p class="muted">This takes effect when you press Save.</p><div class="actions"><button class="btn" id="td-no">Keep It</button><button class="btn danger" id="td-yes">Delete</button></div>`);
+        $('td-no').onclick = closeModal;
+        $('td-yes').onclick = () => { closeModal(); draft.templates.splice(i, 1); if (draft.defaultTemplate === t.id) draft.defaultTemplate = draft.templates.find((x) => audienceOf(x) === 'after')?.id || null; for (const [k, v] of Object.entries(draft.defaultByType || {})) if (v === t.id) delete draft.defaultByType[k]; tplOpen = null; renderTemplates(); };
+      };
+      return;
+    }
+    const ta = q('.t-text'), live = q('.t-live'), meta = q('.mp-meta');
+    const repaint = () => { live.textContent = withSig(fill(t.text, SAMPLE())); meta.textContent = `Preview · ${String(t.text || '').length} characters`; };
+    q('.t-name').oninput = (e) => { t.name = e.target.value; q('.tpl-row b').textContent = t.name || 'Untitled'; };
     ta.oninput = (e) => { t.text = e.target.value; repaint(); };
-    el.querySelector('.t-aud').onchange = (e) => { t.audience = e.target.value; delete t.seenOnly; el.querySelector('.tpl-aud').textContent = AUD_LABEL[t.audience]; };
-    el.querySelector('input[type=radio]').onchange = () => { draft.defaultTemplate = t.id; renderTemplates(); };
+    q('.t-aud').onchange = (e) => { t.audience = e.target.value; delete t.seenOnly; q('.tpl-type').textContent = AUD_LABEL[t.audience]; };
     el.querySelectorAll('.chip').forEach((c) => (c.onclick = () => {
       const pos = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, pos) + c.dataset.k + ta.value.slice(ta.selectionEnd ?? pos);
       ta.focus(); ta.selectionStart = ta.selectionEnd = pos + c.dataset.k.length; t.text = ta.value; repaint();
     }));
-    el.querySelector('.t-more').onclick = (e) => {
-      const P = $('popover'), r = e.currentTarget.getBoundingClientRect();
-      P.innerHTML = '<div class="menu"><button data-a="dup"><i></i>Duplicate</button><hr><button data-a="del" class="danger"><i></i>Delete template</button></div>';
-      P.style.top = `${r.bottom + 6}px`; P.style.left = `${r.right - 190}px`; P.style.width = '190px'; P.classList.remove('hidden');
-      P.querySelector('[data-a="dup"]').onclick = () => { hidePopover(); const c = { ...t, id: 't' + Date.now(), name: t.name + ' (copy)' }; draft.templates.splice(+el.dataset.i + 1, 0, c); tplOpen = c.id; renderTemplates(); };
-      P.querySelector('[data-a="del"]').onclick = () => {
-        hidePopover();
-        openModal(`<h2>Delete “${esc(t.name)}”?</h2><p class="muted">This takes effect when you press Save changes.</p><div class="actions"><button class="btn" id="td-no">Keep it</button><button class="btn danger" id="td-yes">Delete</button></div>`);
-        $('td-no').onclick = closeModal;
-        $('td-yes').onclick = () => { closeModal(); draft.templates.splice(+el.dataset.i, 1); if (draft.defaultTemplate === t.id) draft.defaultTemplate = draft.templates[0]?.id || null; tplOpen = null; renderTemplates(); };
-      };
-    };
+    q('.t-done').onclick = () => { if (!String(t.name || '').trim() || !String(t.text || '').trim()) return toast('A template needs a name and text.'); tplEditing = null; renderTemplates(); };
   });
 }
-$('t-add').onclick = () => { const t = { id: 't' + Date.now(), name: 'New template', text: 'Hi {first}, ', audience: 'any' }; draft.templates.push(t); tplOpen = t.id; renderTemplates(); };
+$('t-add').onclick = () => { const t = { id: 't' + Date.now(), name: 'New Template', text: 'Hi {first}, ', audience: 'any' }; draft.templates.push(t); tplOpen = t.id; tplEditing = t.id; renderTemplates(); };
 $('s-save').onclick = async () => {
   if (draft.templates.some((t) => !t.name.trim() || !t.text.trim())) return toast('Every template needs a name and text.');
   const cellIn = $('s-cell').value.trim(), cellD = digits(cellIn);
@@ -152,10 +164,11 @@ $('s-save').onclick = async () => {
     watch: { ...draft.watch, enabled: true, daysAhead: +$('w-days').value },
     sync: { busyStart: $('sy-start').value || '08:00', busyEnd: $('sy-end').value || '17:00' },
     userName: $('s-name').value.trim(), reviewLink: $('s-review').value.trim(), signature: $('s-sig').value.trim(), signatureOn: $('s-sig-on').checked,
+    greetings: $('s-greet').checked,
     summary: { on: $('s-sum-on').checked, time: $('s-sum-time').value || '07:30', sms: false },
     nudge: { on: $('s-nudge-on').checked, time: $('s-nudge-time').value || '17:00' },
     openAtLogin: $('s-login').checked, closeToTray: $('s-close').checked, minimizeToTray: $('s-min').checked, sound: $('s-sound').checked,
-    historyKeep: $('s-keep').value, autoBackup: $('s-autobackup').checked, templates: draft.templates, defaultTemplate: draft.defaultTemplate,
+    historyKeep: $('s-keep').value, autoBackup: $('s-autobackup').checked, templates: draft.templates, defaultTemplate: draft.defaultTemplate, defaultByType: draft.defaultByType || {},
   });
   settings = await window.api.getSettings(); $('s-saved').textContent = 'Saved'; toast('Settings saved');
 };
@@ -196,7 +209,7 @@ $('b-auto-restore').onclick = async () => {
     ${list.length ? `<div class="lines">${list.map((b) => `<div class="line"><strong>${esc(new Date(b.date + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</strong><button class="btn" data-f="${esc(b.file)}">Restore</button></div>`).join('')}</div>` : '<div class="empty-state" style="padding:20px">No automatic backups yet. The first one is made a minute after the app opens.</div>'}
     <div class="actions"><button class="btn" id="ab-now">Back Up Now</button><span style="flex:1"></span><button class="btn" id="ab-close">Close</button></div>`);
   $('ab-close').onclick = closeModal;
-  $('ab-now').onclick = async () => { const r = await window.api.backupNow(); toast(r.ok ? 'Backup saved' : 'Backup failed'); closeModal(); loadSettings(); };
+  $('ab-now').onclick = async () => { closeModal(); const r = await bg('Making a backup', () => window.api.backupNow(), 'Backup saved'); toast(r.ok ? 'Backup saved' : 'Backup failed'); closeModal(); loadSettings(); };
   $('modal').querySelectorAll('button[data-f]').forEach((b) => (b.onclick = async () => {
     b.disabled = true; const r = await window.api.backupRestoreAuto(b.dataset.f);
     closeModal(); toast(r.ok ? `Restored ${r.patients} patients and ${r.history} messages` : r.error);
@@ -258,3 +271,30 @@ $('s-spam').onclick = async () => {
 document.querySelectorAll('#view-settings .row-more').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const m = b.nextElementSibling; const open = m.classList.contains('hidden'); document.querySelectorAll('.more-menu').forEach((x) => x.classList.add('hidden')); if (open) m.classList.remove('hidden'); }));
 
 $('s-diag').onclick = async () => { const r = await window.api.diagSave(); if (r && r.ok) toast('Saved to ' + r.path.split(/[\\/]/).pop()); };
+
+// Diagnostics → GitHub (weekly + Send Now). The key is typed here by the owner and stored encrypted on this computer.
+async function paintGh() {
+  const g = await window.api.ghStatus().catch(() => null); if (!g || !$('gh-line')) return;
+  $('gh-line').textContent = !g.repo || !g.hasKey ? 'Not set up' : `${g.repo} · ${g.weekly ? 'weekly' : 'on demand only'}${g.lastAt ? ' · last sent ' + new Date(g.lastAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}`;
+  $('gh-send').disabled = !(g.repo && g.hasKey);
+}
+$('gh-setup').onclick = async () => {
+  const g = await window.api.ghStatus().catch(() => ({}));
+  openModal(`<h2>Send Diagnostics to GitHub</h2>
+    <p class="muted small">1. On GitHub, create a <b>private</b> repository (for example <em>ruhwell-diagnostics</em>).<br>2. Create a fine-grained access key (Settings → Developer settings → Fine-grained tokens) with access to <b>only that repository</b> and <b>Contents: Read and write</b>.<br>3. Enter both here. The key is stored encrypted on this computer.</p>
+    <label class="fx-field">Repository (owner/name)<input id="gh-repo" value="${esc(g.repo || '')}" placeholder="almasbaigg/ruhwell-diagnostics"></label>
+    <label class="fx-field">Access key<input id="gh-key" type="password" placeholder="${g.hasKey ? 'Saved (leave empty to keep it)' : 'github_pat_…'}" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="gh-weekly" ${g.weekly !== false ? 'checked' : ''}><span></span>Send automatically every week</label>
+    <p class="small" id="gh-msg"></p>
+    <div class="modal-actions">${g.hasKey ? '<button class="btn link" id="gh-forget">Remove Key</button>' : ''}<button class="btn" id="gh-cancel">Cancel</button><button class="btn primary" id="gh-save">Save &amp; Check</button></div>`);
+  $('gh-cancel').onclick = closeModal;
+  if ($('gh-forget')) $('gh-forget').onclick = async () => { await window.api.ghForget(); closeModal(); paintGh(); toast('Key removed'); };
+  $('gh-save').onclick = async () => {
+    $('gh-save').disabled = true; $('gh-msg').textContent = 'Checking with GitHub…';
+    const r = await window.api.ghSet({ repo: $('gh-repo').value, token: $('gh-key').value, weekly: $('gh-weekly').checked });
+    $('gh-save').disabled = false;
+    if (r && r.ok) { closeModal(); toast('GitHub is set up'); paintGh(); } else $('gh-msg').textContent = (r && r.error) || "Couldn't check it.";
+  };
+};
+$('gh-send').onclick = () => bg('Sending diagnostics to GitHub', () => window.api.ghSend(), 'Sent to GitHub').then(paintGh);
+setTimeout(paintGh, 1500);

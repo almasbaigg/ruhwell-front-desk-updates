@@ -841,7 +841,7 @@ async function findChart(pid, who) {
   } finally { if (!win.isDestroyed()) win.destroy(); }
 }
 // Runs in the patient chart (PatientDashboard iframe). Steps: open the Add form, fill it, save.
-function uploadStep(step, b64, fileName, title, category, docDate, expectId, mime) {
+function uploadStep(step, b64, fileName, title, category, docDate, expectId, mime, desc) {
   const f = [...document.querySelectorAll('iframe')].find((x) => /PatientDashboard/.test(x.src));
   const d = f && f.contentDocument, w = f && f.contentWindow; if (!d || !w) return { state: 'wait' };
   let us = null; d.querySelectorAll('.ng-scope').forEach((el) => { try { const s = w.angular.element(el).scope(); if (s && s.UserSession && s.UserSession.Patient) us = s.UserSession; } catch (e) {} });
@@ -865,7 +865,7 @@ function uploadStep(step, b64, fileName, title, category, docDate, expectId, mim
     // input + change + blur: some RxNT fields (the date picker) only update their model when the field is left.
     const setv = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); el.dispatchEvent(new w.Event('blur', { bubbles: true })); };
     const t = form.querySelector('[ng-model="vm.PatientDocumentsInfo.Title"]'); if (t) setv(t, title);
-    const ds = form.querySelector('[ng-model="vm.PatientDocumentsInfo.Description"]'); if (ds) setv(ds, 'Fax received by Doximity, filed by Ruhwell Front Desk');
+    const ds = form.querySelector('[ng-model="vm.PatientDocumentsInfo.Description"]'); if (ds) setv(ds, desc || 'Fax received by Doximity, filed by Ruhwell Front Desk');
     const dd = form.querySelector('[ng-model="vm.PatientDocumentsInfo.DocumentDate"]'); if (dd) setv(dd, docDate);
     const sel = form.querySelector('select[name="CategoryId"]');
     if (sel) { const o = [...sel.options].find((x) => x.text.trim().toLowerCase() === String(category).toLowerCase()) || [...sel.options].find((x) => x.text.trim() === 'Other'); if (o) { sel.value = o.value; sel.dispatchEvent(new w.Event('change', { bubbles: true })); } }
@@ -917,33 +917,38 @@ async function verifyInChart(pid, internalId, title) {
     return { found: false };   // read the intended chart's documents twice and the title isn't there
   } finally { if (!win.isDestroyed()) win.destroy(); }
 }
-async function uploadToChart(pid, internalId, pdfBase64, { fileName, title, category, docDate, mime, onSaving }) {
+async function uploadToChart(pid, internalId, pdfBase64, { fileName, title, description, category, docDate, mime, onSaving, onStep }) {
+  const step = (x) => { try { onStep && onStep(x); } catch {} };
   const win = openReader(pid);
   try {
+    step('Opening the chart');
     const o = await openEhr(win); if (o === 'login') return { needsLogin: true };
     await win.loadURL(patientDashUrl(internalId, 'PatientDocuments')).catch(() => {});
     const h = await chartHeader(win); if (h.needsLogin) return h; if (!h.patient || String(h.patient.internalId) !== String(internalId)) return { error: 'chart' };
-    const run = async (step, n = 25) => { for (let i = 0; i < n && !win.isDestroyed(); i++) { const r = await call(win, uploadStep, step, ['fill', 'ready'].includes(step) ? pdfBase64 : '', fileName, title, category, docDate, internalId, mime); if (r.state === 'wrongpatient') return r; if (!['wait', 'loading'].includes(r.state)) return r; await sleep(700); } return { state: 'timeout' }; };
+    const run = async (step, n = 25) => { for (let i = 0; i < n && !win.isDestroyed(); i++) { const r = await call(win, uploadStep, step, ['fill', 'ready'].includes(step) ? pdfBase64 : '', fileName, title, category, docDate, internalId, mime, description); if (r.state === 'wrongpatient') return r; if (!['wait', 'loading'].includes(r.state)) return r; await sleep(700); } return { state: 'timeout' }; };
     let r = await run('open'); if (r.state !== 'open') return { error: r.state === 'wrongpatient' ? 'chart' : 'form', step: 'open' };
     await sleep(500);
+    step('Attaching the fax');
     r = await run('fill'); if (r.state !== 'filled') return { error: r.state === 'wrongpatient' ? 'chart' : 'form', step: 'fill' };
     r = await run('ready', 20);
     if (r.state !== 'ready' && r.state !== 'wrongpatient') {   // one more fill (a slow form can drop the first one), then decide
       await run('fill'); r = await run('ready', 15);
     }
     if (r.state !== 'ready') return { error: r.state === 'wrongpatient' ? 'chart' : 'notready', step: 'ready', why: r.why };   // nothing saved
+    step('Saving in RxNT');
     if (onSaving) onSaving();   // from here on the result is uncertain until the chart shows it
     // Save: only a definite answer from the page counts. "notready"/"wait" mean the page itself said nothing was
     // clicked, so it's safe to look again (up to 6 times). A lost reply (page reloaded, navigation, timeout) might
     // have followed a click, so it's uncertain and is never retried here.
     r = { state: 'notready' };
     for (let i = 0; i < 6 && !win.isDestroyed(); i++) {
-      r = await win.webContents.executeJavaScript(`(${uploadStep.toString()})(${argCode(['save', '', fileName, title, category, docDate, internalId, mime])})`, true).catch(() => ({ state: 'lost' }));
+      r = await win.webContents.executeJavaScript(`(${uploadStep.toString()})(${argCode(['save', '', fileName, title, category, docDate, internalId, mime, description])})`, true).catch(() => ({ state: 'lost' }));
       if (!['notready', 'wait'].includes(r.state)) break;
       await sleep(700);
     }
     if (['notready', 'wait'].includes(r.state)) return { error: 'notready' };   // the page confirmed: nothing clicked
     if (r.state !== 'saved') return { error: 'uncertain', step: 'save', why: { reply: r.state } };
+    step("Checking it's in the chart");
     await sleep(2500);
     r = await run('check', 15); if (r.state === 'ok') return { ok: true };
     return { error: 'uncertain', step: 'check' };   // never press Save again on our own: check the chart instead

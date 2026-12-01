@@ -176,6 +176,53 @@
 - Splitting main.js into smaller files (no behavior change): saved for a quiet release, so it can't mix with these fixes.
 
 ## Logged for later (not built)
+- **Templates (Almas):**
+  - Include ready-made templates from Maria's texts: Missed Call, Voicemail, Referral Outreach, Google Review Request (already there), Waiting Room Message, Appointment Reminder, Welcome.
+  - All fully changeable: name/title, text, type; rename, duplicate, delete, reorder; choose the default per type.
+  - The defaults get settled over time.
+- "Wants a call back" for CALL replies: not now (Almas). Just the missed-call template wording for now; revisit later.
+- **Usage in diagnostics (Almas):** for improving the app.
+  - Daily counts of each feature used: buttons, screens, templates, filters, sort options, shortcuts.
+  - Features never used.
+  - Time spent per screen.
+  - A snapshot of settings choices (on/off and option values only; no names, numbers, message text or keys).
+  - Included in Save Diagnostics (and the automatic upload when that's built).
+- **History section (Almas): like Photoshop's History, for bookkeeping.**
+  - Its own screen in the sidebar.
+  - Every action logged with time and who (Maria / Almas), grouped by category:
+    - texts sent
+    - emails sent
+    - faxes filed / marked done / spam
+    - calls returned
+    - review requests
+    - reminders
+    - schedule changes seen
+    - patients edited
+    - templates and settings changed
+    - sign-ins
+    - backups
+  - A search bar (name, number, text), category chips, date range.
+  - Open an entry to see details; export to CSV/PDF for bookkeeping.
+  - Builds on the existing Activity log.
+  - Stays on the computer, encrypted.
+- **Save to Chart worked (Nov 30, Mac, 3.1.0)** but took a long time with the side sheet showing a spinner.
+  - **Run filing in the background:** after confirming, the sheet closes and Maria keeps working.
+  - A small working indicator (the Ruhwell mark rotating) sits in a corner while anything long runs.
+  - Clicking it opens an **Activity list** like a downloads list: each job (fax filing, sending a batch, a sync) with its step ("Opening chart…", "Uploading…", "Checking it's there…"), done ✓ or failed with the reason, and a retry where safe.
+  - A pop-up (no names) when a fax is filed or fails.
+- **Fax title and description fully editable before filing** (Almas: give it any name and description). Prefilled as now. The fax's own reference moves into the uploaded file's name (not shown in the app), so the app can still recognise it in the chart and avoid filing it twice. If RxNT doesn't show file names to the app, it checks by the exact title used instead.
+- **Missed-call template from Maria's voicemail text:**
+  - Missed calls: "Hello! This is Ruhwell Med. We saw we missed your call and wanted to follow up. How can we help you today? If you'd like to schedule an appointment or have any questions, you're welcome to reply directly to this text. We're happy to assist you here! If you'd prefer a phone call, simply reply CALL, and we'll give you a call back. We look forward to helping you! — Ruhwell Med, ruhwellmed.com"
+  - Voicemails: her voicemail text as is.
+  - The text-back picks the right one per caller.
+  - Her other texts (Referral Outreach, Waiting Room Message) could become templates too.
+- **Settings → Templates (Almas, Nov 30):**
+  - **No Missed Calls template in the list.** It only exists as a type when adding a new one. Add a ready-made "Missed Call" template to the list (the built-in text), editable like the others, and pick it by default for the text-back.
+  - **Show the preview only, with an Edit button.** No editor and preview side by side. Edit opens the editor (name, text, placeholders); Save / Cancel returns to the preview.
+  - **Placeholder buttons (+ First name, + Visit date…) only while editing**, not in the preview view.
+- **Fixed (not released): Needs Attention no longer collapses.** 3.1.0 misread Maria's request and folded everything except Next Up behind "See N More"; that's removed, and all sections show again as before.
+- **Next Up: no expand/collapse (Almas, Nov 30).** Maria's question was just whether she could postpone the notification and see the next one: she can (the clock button). Idea dropped; the 3.0 layout stays.
+- "Next Up" keeps its name (Almas).
 - **Second outside review (sending, data, alerts, two computers), checked against the code. Plan: a patient-safety release (3.1) before any new features.**
   - Already fixed on `sync-review`, from its notes on my two fax changes:
     - A lost reply after pressing Save now counts as "uncertain" and is never retried. Before, a failed call looked like "still loading", so a reloaded page could be clicked again.
@@ -320,6 +367,38 @@
 - Optionally: a one-time "copy sign-ins from my other computer" step.
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
+
+## 3.2.0 (Windows + Mac): work never waits, History, templates, greetings, new look
+**Nothing waits anymore**
+- Fax filing, batch texts, syncing, retry downloads, referral checks and Send Now run in the background. A spinning Ruhwell mark (bottom of the sidebar) shows something is working; click it for the Activity list (like downloads), with each step and the result.
+- Filing a fax asks for a **title and description** (filled in for you, change them if you like). The duplicate check looks for both the custom and the standard title.
+- Fax **Print** button.
+
+**Templates**
+- Shown as previews; **Edit** opens the editor (name, type, insert chips, live preview). Placeholders only show while editing.
+- New ready-made templates: Missed Call (from Maria's voicemail wording), Voicemail, Referral Outreach, Waiting Room. All can be renamed, retyped, duplicated, reordered, deleted, and set as the **default for their type** (★).
+- Text Them Back on a missed call uses the Missed Calls default; voicemail callers get the Voicemail template.
+
+**History** (new, in the sidebar)
+- Every action in one place, by category (texts, emails, faxes, calls, schedule, patients, tasks, settings, sign-ins), with who did it, full details, search, and CSV export. Kept 400 days.
+
+**Greetings**
+- Morning brief the first time the app is seen each day: greeting plus the day in one line (visits, next one, texts, missed calls, faxes) and Let's Go.
+- Welcome back after 3+ hours away: a small banner with what came in.
+- Wrap-up near closing time: texts, emails and faxes handled today, and what's left.
+- Never within 10 minutes of a visit, no patient names. Settings → You & Alerts → Greetings.
+
+**Diagnostics**
+- Usage counts (which features are used, which aren't) and a settings snapshot (no patient details).
+- Send Diagnostics to GitHub: weekly automatically, or Send Now. Private repo only; the key is stored encrypted on the computer.
+
+**Look and feel**
+- Today's look carried everywhere: soft white cards, teal selection edges, terracotta section labels, rounded fields with teal focus, airy dropdown menus that pop from where they open, windows with a Ruhwell colour line.
+- Smoother animations: views ease in, buttons press, ticks pop, windows open and close softly. Reduce Motion keeps everything still.
+
+**Also**
+- Needs Attention back to normal (no collapse). Next Up unchanged.
+- Asked once per computer who uses it (Maria or Almas); the name is used in greetings and History.
 
 ## 3.1.0 (Windows + Mac): patient safety, sync reliability, Maria's requests
 **Syncing and sign-in** (from the outside review, checked and adjusted)

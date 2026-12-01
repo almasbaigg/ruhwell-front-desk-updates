@@ -59,6 +59,14 @@ const STEPS = [
       return { ...s, templates };
     },
   },
+  {
+    v: 9, // 3.2.0: Maria's ready-made templates (Missed Call, Voicemail, Referral Outreach, Waiting Room), added once if missing.
+    run(s) {
+      const mine = [...(s.templates || [])];
+      for (const id of ['missed-call', 'voicemail-text', 'referral-outreach', 'waiting-room']) { const d = store.DEFAULT_TEMPLATES.find((t) => t.id === id); if (d && !mine.find((t) => t.id === id)) mine.push(d); }
+      return { ...s, templates: mine, defaultByType: { missed: 'missed-call', ...(s.defaultByType || {}) } };
+    },
+  },
 ];
 
 function run() {

@@ -132,7 +132,7 @@ function fill(text, p) {
     .replace(/\{review_link\}|\[Review Link\]/gi, settings.reviewLink || '')
     .trim();
 }
-const withSig = (m) => { const sig = (settings.signature || '').trim(); return !m || !settings.signatureOn || !sig || /ruhwell med\s*$/i.test(m) ? m : `${m}\n\n${sig}`; };
+const withSig = (m) => { const sig = (settings.signature || '').trim(); return !m || !settings.signatureOn || !sig || /ruhwell\s?med(\.com)?\s*$/i.test(m) || /[—-]\s*Ruhwell Med/i.test(m) ? m : `${m}\n\n${sig}`; };
 const finalMessage = (p) => withSig(String(p.text || '').trim());
 function segments(msg) {
   const gsm = /^[\n\r @£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/.test(msg);
@@ -365,3 +365,50 @@ function layoutCheck(screenName) {
 }
 let layoutT = null;
 window.addEventListener('resize', () => { clearTimeout(layoutT); layoutT = setTimeout(() => layoutCheck((typeof view !== 'undefined' && view) || '?'), 1200); });
+
+// ---- Background work: a small spinning Ruhwell mark in the corner while anything long runs, and an Activity list
+// (like a downloads list) with each job's step, result and what to do next. Kept for this session. ----
+const JOBS = [];
+function jobStart(kind, label, open) { const j = { id: 'j' + Date.now() + Math.random().toString(36).slice(2, 5), kind, label, step: 'Starting…', state: 'running', at: Date.now(), open }; JOBS.unshift(j); if (JOBS.length > 30) JOBS.length = 30; paintJobs(true); return j; }
+function jobStep(j, step) { if (!j || j.state !== 'running') return; j.step = step; paintJobs(); }
+function jobEnd(j, state, msg, action) { if (!j) return; j.state = state; j.step = msg || (state === 'ok' ? 'Done' : 'Stopped'); j.end = Date.now(); j.action = action || null; paintJobs(true); }
+function paintJobs(pop) {
+  let dot = $('jobs-dot');
+  if (!dot) { dot = document.createElement('button'); dot.id = 'jobs-dot'; dot.title = 'Activity'; dot.innerHTML = '<img src="../assets/mark.png" alt=""><b></b>'; dot.onclick = (e) => { e.stopPropagation(); toggleJobs(); }; document.body.appendChild(dot); }
+  const running = JOBS.filter((j) => j.state === 'running').length, fresh = JOBS.filter((j) => j.state !== 'running' && Date.now() - j.end < 10 * 60000 && !j.seen).length;
+  dot.classList.toggle('show', running > 0 || fresh > 0); dot.classList.toggle('busy', running > 0);
+  dot.classList.toggle('bad', JOBS.some((j) => !j.seen && ['failed', 'uncertain', 'needs'].includes(j.state)));
+  dot.querySelector('b').textContent = running || fresh || '';
+  if (pop && !running) { dot.classList.remove('bump'); void dot.offsetWidth; dot.classList.add('bump'); }
+  if ($('jobs-pane')) renderJobsPane();
+}
+function toggleJobs() {
+  let p = $('jobs-pane'); if (p) { p.remove(); return; }
+  p = document.createElement('div'); p.id = 'jobs-pane'; document.body.appendChild(p); renderJobsPane();
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!p.contains(e.target)) { p.remove(); document.removeEventListener('click', off); } }), 0);
+}
+function renderJobsPane() {
+  const p = $('jobs-pane'); if (!p) return;
+  const ic = { running: '<span class="spin"></span>', ok: I.check, failed: I.x || '×', uncertain: I.bell, needs: I.bell };
+  p.innerHTML = `<div class="jp-head"><b>Activity</b><span class="muted small">${JOBS.filter((j) => j.state === 'running').length} running</span></div>
+    <div class="jp-list">${JOBS.length ? JOBS.map((j) => `<div class="jp-item s-${j.state}" data-id="${j.id}"><span class="jp-ic">${ic[j.state] || ''}</span><div class="jp-t"><b>${esc(j.label)}</b><span>${esc(j.step)}</span></div><span class="jp-time">${esc(fmtTime(new Date(j.end || j.at)))}</span>${j.action ? `<button class="btn small jp-act">${esc(j.action[0])}</button>` : j.open ? '<button class="btn small link jp-open">Open</button>' : ''}</div>`).join('') : '<p class="muted small jp-empty">Nothing running. Faxes being filed and texts being sent show up here.</p>'}</div>`;
+  p.querySelectorAll('.jp-item').forEach((el) => { const j = JOBS.find((x) => x.id === el.dataset.id); const a = el.querySelector('.jp-act'), o = el.querySelector('.jp-open'); if (a) a.onclick = () => { p.remove(); j.action[1](); }; if (o) o.onclick = () => { p.remove(); j.open(); }; });
+  JOBS.forEach((j) => { if (j.state !== 'running') j.seen = true; });
+}
+
+// Run anything slow in the background with a line in Activity: bg('Saving diagnostics', () => window.api.x()).
+async function bg(label, fn, okMsg, open) {
+  const j = jobStart('task', label, open || null);
+  try { const r = await fn((step) => jobStep(j, step)); const bad = r && (r.error || r.ok === false); jobEnd(j, bad ? 'failed' : 'ok', bad ? String(r.error || 'Didn\'t work') : (typeof okMsg === 'function' ? okMsg(r) : okMsg || 'Done')); return r; }
+  catch (e) { jobEnd(j, 'failed', String((e && e.message) || e || 'Error').slice(0, 120)); return { error: true }; }
+}
+
+// Usage counts (for improving the app): screens opened, time on each, and buttons pressed by id or role,
+// never their text (it can contain names).
+(() => {
+  const keyOf = (b) => b.id || (b.dataset && (b.dataset.view ? 'nav:' + b.dataset.view : b.dataset.t ? 'tab:' + b.dataset.t : b.dataset.f ? 'filter:' + b.dataset.f : b.dataset.s ? 'sort:' + b.dataset.s : b.dataset.c ? 'cat:' + b.dataset.c.replace(/[^\w -]/g, '') : b.dataset.go ? 'chip:' + b.dataset.go : b.dataset.a ? 'menu:' + b.dataset.a : '')) || (typeof b.className === 'string' && b.className.split(' ').find((c) => /^(act|later|done|t-|mb-|nb-|jp-|hi-|ec-|fx-|tx-|ws-|attn|missed)/.test(c))) || '';
+  document.addEventListener('click', (e) => { const b = e.target.closest('button, .tile, .nav, label.al-tg'); if (!b) return; const k = keyOf(b); if (k && /^[\w:.\- ]{1,60}$/.test(k)) window.api.usage && window.api.usage(k); }, true);
+  let cur = null, since = Date.now();
+  setInterval(() => { if (typeof view === 'undefined') return; if (document.hidden) { since = Date.now(); return; } if (view !== cur) { if (cur) window.api.usage && window.api.usage('screen:' + view); cur = view; } const s = Math.round((Date.now() - since) / 1000); since = Date.now(); if (cur && s > 0 && s < 120) for (let i = 0; i < Math.min(s, 60); i += 30) window.api.usage && window.api.usage('time:' + cur); }, 30000);
+  setTimeout(() => { try { const ids = [...document.querySelectorAll('button[id], .nav[data-view], #set-tabs [data-t]')].map(keyOf).filter(Boolean); window.api.usageInventory && window.api.usageInventory([...new Set(ids)]); } catch {} }, 8000);
+})();

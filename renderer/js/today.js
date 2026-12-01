@@ -65,7 +65,7 @@ async function gatherToday() {
   }
   for (const c of calls.filter((x) => x.due)) {
     const unk = c.who.kind === 'unknown'; if (unk && Date.now() - new Date(c.at) > WEEK) continue;
-    items.push({ key: 'c:' + c.phone, phone: c.phone, unk, sec: unk ? 'callers' : 'patients', at: c.at, kind: 'call', icon: I.phone, title: c.who.name || fmtPhone(c.phone), sub: `${c.voicemail ? 'Voicemail' + (c.transcription ? `: “${c.transcription.slice(0, 70)}”` : '') : 'Missed call'} · ${ago(c.at)}`, action: ['Text Back', () => openThread(c.phone)], done: () => window.api.markDone('c', c.phone) });
+    items.push({ key: 'c:' + c.phone, phone: c.phone, voicemail: !!c.voicemail, unk, sec: unk ? 'callers' : 'patients', at: c.at, kind: 'call', icon: I.phone, title: c.who.name || fmtPhone(c.phone), sub: `${c.voicemail ? 'Voicemail' + (c.transcription ? `: “${c.transcription.slice(0, 70)}”` : '') : 'Missed call'} · ${ago(c.at)}`, action: ['Text Back', () => openThread(c.phone)], done: () => window.api.markDone('c', c.phone) });
   }
   // RxNT portal messages from patients (the RxNT sidebar chat); replies happen in RxNT
   for (const c of (portal.conversations || []).filter((x) => x.needsReply && !x.done)) {
@@ -219,7 +219,6 @@ function paintTiles(d) {
 // Needs attention, in groups (most important first). Each group shows 3, with the rest one click away.
 const SECTIONS = [['rx', 'Prescriptions & RxNT'], ['faxes', 'Faxes'], ['patients', 'Patients Waiting'], ['schedule', 'Schedule Changes'], ['send', 'Ready to Send'], ['callers', 'New Callers'], ['fix', 'Patients Missing Info']];
 const openSecs = new Set();
-let attnOpen = (() => { try { return !!localStorage.getItem('attnOpen'); } catch { return false; } })();
 let todayLater = [];
 function paintTodo(items) {
   navBadge('nb-today', items.length);   // the same number as Needs attention
@@ -248,15 +247,6 @@ function paintTodo(items) {
     mb.innerHTML = `<span class="mb-ic">${I.phone}</span><span class="mb-t"><b>${missed.length} missed call${missed.length > 1 ? 's' : ''}</b> not answered yet</span><span class="mb-go">Text Them Back${I.send || ''}</span>`;
     mb.onclick = () => textBackMissed(missed);
     L.appendChild(mb);
-  }
-  // Maria: Next Up on its own, with the rest one click away (remembered).
-  const restN = items.length - (nextShown ? 1 : 0);
-  if (nextShown && restN > 0) {
-    const t = document.createElement('button'); t.className = 'attn-toggle' + (attnOpen ? ' open' : '');
-    t.innerHTML = `<span>${attnOpen ? 'Show Only Next Up' : `See ${restN} More`}</span><i class="chev"></i>`;
-    t.onclick = () => { attnOpen = !attnOpen; try { localStorage.setItem('attnOpen', attnOpen ? '1' : ''); } catch {} paintTodo(items); if (attnOpen) L.querySelectorAll('.todo, .todo-sec').forEach((x, i) => { x.style.animationDelay = `${Math.min(i, 12) * 25}ms`; x.classList.add('drop-in'); }); };
-    L.appendChild(t);
-    if (!attnOpen) return;
   }
   for (const [key, label] of SECTIONS) {
     const list = items.filter((i) => i.sec === key && !(nextShown && i === top)); if (!list.length) continue;   // Next up isn't repeated below
@@ -406,7 +396,7 @@ function paintClosing(d) {
   el.querySelectorAll('.bg-chip').forEach((b) => (b.onclick = () => {
     const g = b.dataset.go; if (!g.startsWith('sec:')) return go(g);
     // A Today section: open it fully in Needs Attention, scroll to it and flash it.
-    const key = g.slice(4); openSecs.add(key); attnOpen = true; paintTodo(todayItems);
+    const key = g.slice(4); openSecs.add(key); paintTodo(todayItems);
     const h = $('today-list').querySelector(`.todo-sec[data-sec="${key}"]`); if (!h) return;
     h.scrollIntoView({ behavior: 'smooth', block: 'start' }); h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash');
   }));
@@ -485,24 +475,28 @@ function fillMissed(text, phone) {
   return withSig(fill(text, p).replace(/\s+,/g, ',').replace(/\bHi\s*,/i, 'Hi,'));
 }
 function textBackMissed(list) {
-  const tpls = missedTemplates(); let tid = tpls.length ? (tpls.find((t) => t.id === settings.defaultMissedTpl) || tpls[0]).id : '';
+  // Voicemails get the Voicemail template, missed calls the Missed Call one (★ default in Settings), each per caller.
+  const tpls = missedTemplates(), dflt = tpls.find((t) => t.id === (settings.defaultByType || {}).missed) || tpls.find((t) => !t.forVoicemail) || tpls[0];
+  const vmT = tpls.find((t) => t.forVoicemail) || dflt;
+  let tid = dflt ? dflt.id : '';
   const textOf = () => (tid ? (tplById(tid) || {}).text : MISSED_DEFAULT) || MISSED_DEFAULT;
   openModal(`<h2>Text Back Missed Calls</h2>
     <p class="muted small">Everyone ticked gets this text. You'll see the full list once more before anything is sent.</p>
-    ${tpls.length > 1 ? `<label class="mb-tpl">Template <select id="mb-tpl">${tpls.map((t) => `<option value="${esc(t.id)}" ${t.id === tid ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}
+    ${tpls.length > 1 ? `<p class="muted small">Voicemails get the Voicemail text, missed calls the Missed Call text, unless you pick one for everyone:</p><label class="mb-tpl">Template <select id="mb-tpl">${tpls.map((t) => `<option value="${esc(t.id)}" ${t.id === tid ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}
     <div class="mb-list">${list.map((c, i) => `<label class="mb-row"><input type="checkbox" data-i="${i}" checked><span class="mb-who"><b>${esc(c.title)}</b><em>${esc(c.sub)}</em></span></label>`).join('')}</div>
     <div class="msg-preview"><div class="mp-bubble" id="mb-prev"></div><div class="mp-meta" id="mb-meta"></div></div>
     ${tpls.length ? '' : '<p class="muted small">Using the built-in message. Add your own in Settings → Templates (choose "Missed Calls").</p>'}
     <div class="modal-actions"><button class="btn" id="mb-cancel">Cancel</button><button class="btn primary" id="mb-next">${I.send || ''}Review &amp; Send</button></div>`);
   const first = () => list[[...document.querySelectorAll('.mb-list input')].findIndex((x) => x.checked)] || list[0];
-  const paint = () => { const f = first(); $('mb-prev').textContent = fillMissed(textOf(), f.phone); const n = document.querySelectorAll('.mb-list input:checked').length; $('mb-meta').textContent = `Example for ${f.title} · ${n} selected`; $('mb-next').disabled = !n; };
+  const paint = () => { const f = first(); $('mb-prev').textContent = fillMissed(!chosen && f.voicemail && vmT ? vmT.text : textOf(), f.phone); const n = document.querySelectorAll('.mb-list input:checked').length; $('mb-meta').textContent = `Example for ${f.title} · ${n} selected`; $('mb-next').disabled = !n; };
   document.querySelectorAll('.mb-list input').forEach((x) => (x.onchange = paint));
-  if ($('mb-tpl')) $('mb-tpl').onchange = () => { tid = $('mb-tpl').value; paint(); };
+  let chosen = false;
+  if ($('mb-tpl')) $('mb-tpl').onchange = () => { tid = $('mb-tpl').value; chosen = true; paint(); };
   $('mb-cancel').onclick = closeModal;
   $('mb-next').onclick = () => {
     const picked = [...document.querySelectorAll('.mb-list input:checked')].map((x) => list[+x.dataset.i]);
     const t = tid ? tplById(tid) : null;
-    const items = picked.map((c) => { const rec = recordFor({ phone: c.phone }); return { name: rec ? `${rec.first || ''} ${rec.last || ''}`.trim() : fmtPhone(c.phone), phone: c.phone, message: fillMissed(textOf(), c.phone), templateName: t ? t.name : 'Missed Call Text-Back', templateId: t ? t.id : 'missed-default', warn: [] }; });
+    const items = picked.map((c) => { const rec = recordFor({ phone: c.phone }); const tt = !chosen && c.voicemail && vmT ? vmT : t; return { name: rec ? `${rec.first || ''} ${rec.last || ''}`.trim() : fmtPhone(c.phone), phone: c.phone, message: fillMissed(tt ? tt.text : textOf(), c.phone), templateName: tt ? tt.name : 'Missed Call Text-Back', templateId: tt ? tt.id : 'missed-default', warn: [] }; });
     closeModal();
     confirmAndSend(items, (results) => { for (const r of results || []) if (r.ok) window.api.markDone('c', r.phone); loadToday(); });
   };

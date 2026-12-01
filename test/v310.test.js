@@ -30,7 +30,7 @@ assert.ok(/Opening conversation…/.test(texts) && /seq !== txSeq/.test(texts));
 assert.ok(/checkFilledFor\(\)\) \{ toast\('This email was filled in for someone else/.test(emails));
 // Maria: add-task box below the list; Next Up alone with a toggle; missed-call text-back; fax Print.
 assert.ok(html.indexOf('id="cl-list"') < html.indexOf('id="cl-form"'), 'add-task box below the checklist');
-assert.ok(/attn-toggle/.test(today) && /function textBackMissed/.test(today) && /audienceOf\(t\) === 'missed'/.test(today));
+assert.ok(!/attn-toggle/.test(today) && /function textBackMissed/.test(today) && /audienceOf\(t\) === 'missed'/.test(today));
 assert.ok(/id="fx-print"/.test(faxesR) && /function printFax/.test(faxesR));
 // The needs-a-person banner and the one-time "who uses this computer".
 assert.ok(/function paintNeeds/.test(today) && /function askWhoUses/.test(read('renderer/js/shell.js')));

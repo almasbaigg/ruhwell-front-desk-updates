@@ -114,8 +114,9 @@ async function doSend(items, after) {
   // One text from the preview window: stay on it, show "Sending…" on the button, then the message flies off.
   const inPlace = items.length === 1 && $('m-bubble');
   if (inPlace) { $('modal').classList.add('sending'); const b = $('m-now'); if (b) b.innerHTML = '<span class="spinner"></span>Sending…'; }
-  else openModal(`<h2>Sending…</h2><div class="progress"><div id="m-bar"></div></div>
-    <div class="send-list live">${items.map((i, k) => `<div class="send-item" id="si-${k}"><strong>${esc(i.name)}</strong><span class="muted small">${esc(fmtPhone(i.phone))}</span><span class="st">${k === 0 ? '<span class="spinner"></span>Sending' : 'Waiting'}</span></div>`).join('')}</div>`);
+  // A batch sends in the background: the window closes, progress shows in the corner (Activity), the result comes back there.
+  let job = null;
+  if (!inPlace) { closeModal(); job = jobStart('send', `Sending ${items.length} text${items.length > 1 ? 's' : ''}`, null); jobStep(job, `0 of ${items.length} sent`); sendJob = { job, total: items.length, ok: 0 }; }
   const results = await window.api.sendBatch(items, opId, { respectQuiet: !doSend.anyway, opId });
   doSend.anyway = false;
   // "Remind me if no reply": a checklist task with a reminder, which checks itself off when they reply.
@@ -134,15 +135,19 @@ async function doSend(items, after) {
     $('modal').classList.remove('sending'); closeModal(); toast(`Sent to ${results[0].name}`); if (after) after(results); return;
   }
   $('modal').classList.remove('sending');
-  openModal(`<div class="center-text">${ring(RING_C * (1 - ok / items.length), all ? I.check.replace('<svg', '<svg style="width:34px;height:34px;transform:none"') : ok, '', all ? '' : 'stroke:var(--amber)')}
+  const showResults = () => openModal(`<div class="center-text">${ring(RING_C * (1 - ok / items.length), all ? I.check.replace('<svg', '<svg style="width:34px;height:34px;transform:none"') : ok, '', all ? '' : 'stroke:var(--amber)')}
     <h2>${all ? `${ok} sent` : `${ok} of ${items.length} sent`}</h2></div>
     <div class="send-list">${results.map((r) => `<div class="send-item"><strong>${esc(r.name)}</strong><span class="st ${r.ok ? 'ok' : 'bad'}">${r.ok ? I.check + 'Sent' : esc(r.error)}</span></div>`).join('')}</div>
     ${out ? '<p class="bad small">RingRx signed you out. Sign in again in Settings, then retry.</p>' : ''}
-    <div class="actions"><button class="btn primary" id="m-done">Done</button></div>`);
-  $('m-done').onclick = closeModal;
+    <div class="actions"><button class="btn primary" id="m-done">Done</button></div>`) || ($('m-done').onclick = closeModal);
+  sendJob = null;
+  if (job) { jobEnd(job, all ? 'ok' : 'failed', all ? `${ok} sent` : `${ok} of ${items.length} sent${out ? ' · RingRx needs sign-in' : ''}`, ['See Results', showResults]); toast(all ? `${ok} text${ok > 1 ? 's' : ''} sent` : `${ok} of ${items.length} sent. Details in Activity (bottom right).`); }
+  else showResults();
   if (after) after(results);
 }
+let sendJob = null;
 window.api.onSendProgress((d) => {
+  if (sendJob) { if (d.last && d.last.ok) sendJob.ok++; jobStep(sendJob.job, `${sendJob.ok} of ${sendJob.total} sent${d.done < d.total ? ' · sending…' : ''}`); }
   if ($('m-bar')) $('m-bar').style.width = `${(d.done / d.total) * 100}%`;
   const done = $('si-' + (d.done - 1)); if (done) done.querySelector('.st').outerHTML = d.last.ok ? `<span class="st ok">${I.check}Sent</span>` : `<span class="st bad">${esc(d.last.error || 'Failed')}</span>`;
   const next = $('si-' + d.done); if (next) next.querySelector('.st').innerHTML = '<span class="spinner"></span>Sending';

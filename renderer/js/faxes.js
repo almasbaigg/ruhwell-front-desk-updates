@@ -147,7 +147,7 @@ async function openFax(id, keep) {
   drawPages(seq);
   if ($('fx-zo')) { const cur = () => (fxView.zoom === 'fit' ? (parseInt($('fx-zv').textContent, 10) || 100) / 100 : fxView.zoom);
     $('fx-zo').onclick = () => { fxView.zoom = Math.max(0.4, cur() - 0.15); drawPages(++fxSeq); }; $('fx-zi').onclick = () => { fxView.zoom = Math.min(3, cur() + 0.15); drawPages(++fxSeq); }; $('fx-fit').onclick = () => { fxView.zoom = 'fit'; drawPages(++fxSeq); }; $('fx-rot').onclick = () => { fxView.rot = (fxView.rot + 90) % 360; drawPages(++fxSeq); }; }
-  if ($('fx-retry-dl')) $('fx-retry-dl').onclick = async () => { $('fx-retry-dl').disabled = true; const ok = await window.api.faxRetry(f.id); toast(ok ? 'Downloaded' : "Still couldn't download it. Open it in Doximity."); loadFaxes(); };
+  if ($('fx-retry-dl')) $('fx-retry-dl').onclick = async () => { $('fx-retry-dl').disabled = true; const ok = await bg('Downloading a fax from Doximity', () => window.api.faxRetry(f.id).then((x) => (x ? { ok: true } : { error: "Couldn't download it" })), 'Downloaded').then((x) => !!(x && x.ok)); toast(ok ? 'Downloaded' : "Still couldn't download it. Open it in Doximity."); loadFaxes(); };
   if ($('fx-print')) $('fx-print').onclick = () => printFax();
   if ($('fx-save')) $('fx-save').onclick = async () => { const r = await window.api.faxSave(f.id); if (r && r.ok) toast('Saved to ' + r.path.split(/[\\/]/).pop()); else if (r && r.error) toast("This fax isn't downloaded yet."); };
   const dox = () => window.api.faxOpen(f.id);
@@ -195,7 +195,7 @@ function pickPatientStep(f, pane = fxPane) {
     <div class="fx-results" id="fx-results"></div>`;
   if ($('fx-ref')) $('fx-ref').onclick = async () => { await window.api.faxReferral(f.id, true); toast('Marked as a new referral. Add the patient in RxNT; the app will check.'); fxData = await window.api.faxList(); openFax(f.id, true); };
   if ($('fx-ref-undo')) $('fx-ref-undo').onclick = async () => { await window.api.faxReferral(f.id, false); fxData = await window.api.faxList(); openFax(f.id, true); };
-  if ($('fx-ref-check')) $('fx-ref-check').onclick = async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Checking…'; const r = await window.api.faxReferralCheck(f.id); patients = await window.api.patients(); fxData = await window.api.faxList(); toast(r && r.ready ? 'Found in RxNT' : 'Not in RxNT yet'); openFax(f.id, true); };
+  if ($('fx-ref-check')) $('fx-ref-check').onclick = async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Checking…'; const r = await bg('Looking for a new patient in RxNT', () => window.api.faxReferralCheck(f.id), (x) => (x && x.found ? 'Found in RxNT' : 'Not in RxNT yet')); patients = await window.api.patients(); fxData = await window.api.faxList(); toast(r && r.ready ? 'Found in RxNT' : 'Not in RxNT yet'); openFax(f.id, true); };
   const draw = () => {
     const q = $('fx-q').value.trim().toLowerCase(), qd = q.replace(/[^\d]/g, '');
     let hits = patients.filter((p) => p.first || p.last);
@@ -226,32 +226,51 @@ async function confirmStep(f, p, pane = fxPane) {
   $('fx-side').innerHTML = `<h3 class="fx-q">Is this the right patient?</h3>
     <div class="fx-chart"><p class="muted small">From RxNT, just now</p><b>${esc(`${c.last}, ${c.first}`)}</b><span>DOB <strong>${esc(c.dobText || dobText(c.dob))}</strong></span><span>Chart # <strong>${esc(c.chart || '—')}</strong></span></div>
     <label class="fx-cat">Save as <select id="fx-cat">${FX_CATS.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
+    <label class="fx-field">Title<input id="fx-title" maxlength="120" placeholder="Title in RxNT"></label>
+    <label class="fx-field">Description<textarea id="fx-desc" rows="2" maxlength="250" placeholder="Description in RxNT"></textarea></label>
     <label class="check fx-ack"><input type="checkbox" id="fx-ack"><span></span>I checked the name and date of birth on the fax</label>
     <div class="row-gap"><button class="btn" id="fx-no">No, pick again</button><button class="btn primary" id="fx-yes" disabled>${I.check}Yes, add to this chart</button></div>`;
   if (!c.chart) { $('fx-ack').closest('label').insertAdjacentHTML('beforebegin', '<div class="fx-warn">RxNT didn\'t return a chart number. Open the chart in RxNT to check it; this fax can\'t be filed from here until it does.</div>'); $('fx-ack').disabled = true; }
+  window.api.faxTitleFor(f.id).then((t) => { if (!t || !live()) return; if (!$('fx-title').value) $('fx-title').value = t.title; if (!$('fx-desc').value) $('fx-desc').value = t.description; }).catch(() => {});
   $('fx-ack').onchange = (e) => { $('fx-yes').disabled = !e.target.checked || !c.chart; };
   $('fx-no').onclick = () => pickPatientStep(f, pane);
   $('fx-yes').onclick = async () => {
-    const cat = $('fx-cat').value;
-    $('fx-side').innerHTML = `<div class="fx-loading"><span class="spin"></span>Adding the fax to ${esc(`${c.first} ${c.last}`)}'s chart, then checking it's there…</div>`;
-    let res = await window.api.faxFile({ id: f.id, internalId: c.internalId, chart: c.chart, category: cat, confirmed: true }).catch(() => ({ error: 'uncertain' }));   // a lost reply is never treated as "nothing happened"
-    if (res && res.ok) { toast(`Filed to ${c.first} ${c.last}'s chart ✓`); loadFaxes(); return; }   // a background filing just updates the list
-    if (!live()) { if (res && res.error) toast("A fax you started filing wasn't filed. Open it to try again."); return; }
+    const cat = $('fx-cat').value, title = $('fx-title').value.trim(), description = $('fx-desc').value.trim(), who = `${c.first} ${c.last}`;
+    // Filing runs in the background: the sheet closes and Maria keeps working. Progress shows in the corner
+    // (Activity); the result comes back as a pop-up and in the list.
+    const job = jobStart('fax', `Filing fax to ${who}'s chart`, () => { go('faxes'); openFax(f.id); });
+    fxBusy.add(f.id);
+    $('fx-side').innerHTML = `<div class="fx-bg">${I.check}<b>Filing in the background</b><span>You can keep working. Progress is in the corner (bottom right); you'll get a pop-up when it's done.</span><button class="btn" id="fx-bg-ok">OK</button></div>`;
+    $('fx-bg-ok').onclick = () => { if (live()) openFax(f.id); };
+    const stepOff = (d) => { if (d && d.id === f.id) jobStep(job, d.step); };
+    fxStepWatch.add(stepOff);
+    let res = await window.api.faxFile({ id: f.id, internalId: c.internalId, chart: c.chart, category: cat, confirmed: true, title, description }).catch(() => ({ error: 'uncertain' }));   // a lost reply is never treated as "nothing happened"
+    fxStepWatch.delete(stepOff); fxBusy.delete(f.id);
+    if (res && res.ok) { jobEnd(job, 'ok', res.already ? 'Already in the chart (not uploaded again)' : "Filed and checked it's in the chart"); toast(`Filed to ${who}'s chart ✓`); loadFaxes(); return; }
+    const reopen = () => { go('faxes'); openFax(f.id).then(() => { $('fx-add') && $('fx-add').click(); }); };
+    if (res && res.error === 'notfound-after') { jobEnd(job, 'needs', "An earlier try isn't in the chart. Look in RxNT first.", ['Open', reopen]); if (!live()) return; }
+    else if (!live()) { jobEnd(job, res && res.error === 'uncertain' ? 'uncertain' : 'failed', FX_WHY[(res || {}).error] || "Didn't upload. Nothing was added.", ['Open', reopen]); return; }
+    else jobEnd(job, res && res.error === 'uncertain' ? 'uncertain' : 'failed', FX_WHY[(res || {}).error] || "Didn't upload. Nothing was added.", ['Open', reopen]);
     if (res && res.error === 'notfound-after') {   // an earlier try didn't show up in the chart: ask before uploading again
       const again = await new Promise((done) => { $('fx-side').innerHTML = `<div class="fx-warn">An earlier try didn't show up in this chart${res.waitMin ? ` yet. RxNT can be slow, so uploading again is possible in ${res.waitMin} min` : ''}. Look in RxNT first. Upload it again only if it's really not there.</div><div class="row-gap"><button class="btn" id="fx-look">Open in RxNT</button><button class="btn" id="fx-cancel">Cancel</button><button class="btn primary" id="fx-again2">It's not there. Upload again</button></div>`; $('fx-look').onclick = () => window.api.openRxnt('todo'); $('fx-cancel').onclick = () => done(false); $('fx-again2').onclick = () => done(true); });
       if (!again || !live()) return live() && openFax(f.id);
+      const job2 = jobStart('fax', `Filing fax to ${who}'s chart (again)`, () => { go('faxes'); openFax(f.id); });
       $('fx-side').innerHTML = `<div class="fx-loading"><span class="spin"></span>Adding the fax, then checking it's there…</div>`;
-      res = await window.api.faxFile({ id: f.id, internalId: c.internalId, chart: c.chart, category: cat, confirmed: true, again: true }).catch(() => ({ error: 'uncertain' }));
-      if (res && res.ok) { toast(`Filed to ${c.first} ${c.last}'s chart ✓`); loadFaxes(); return; }
-      if (!live()) { toast("A fax you started filing wasn't filed. Open it to try again."); return; }
+      res = await window.api.faxFile({ id: f.id, internalId: c.internalId, chart: c.chart, category: cat, confirmed: true, again: true, title, description }).catch(() => ({ error: 'uncertain' }));
+      if (res && res.ok) { jobEnd(job2, 'ok', "Filed and checked it's in the chart"); toast(`Filed to ${who}'s chart ✓`); loadFaxes(); return; }
+      jobEnd(job2, res && res.error === 'uncertain' ? 'uncertain' : 'failed', FX_WHY[(res || {}).error] || "Didn't upload. Nothing was added.");
+      if (!live()) return;
     }
-    const why = { signin: 'RxNT needs you to sign in.', uncertain: "RxNT didn't confirm it yet. Pressing the button again will only check the chart, not upload a second copy.", chart: 'RxNT opened a different chart, so nothing was uploaded.', already: 'This fax is already filed.', 'previous-chart': "An earlier try for this fax went to a different chart and isn't confirmed yet. Check that chart in RxNT first.", busy: 'Another fax is being filed. Try again in a moment.', confirm: 'Please pick the patient and confirm again.', nochart: "RxNT didn't return a chart number, so nothing was filed.", notready: "RxNT's form didn't take the file, so nothing was saved." }[(res || {}).error] || "Didn't upload. Nothing was added.";
+    const why = FX_WHY[(res || {}).error] || "Didn't upload. Nothing was added.";
     $('fx-side').innerHTML = `<div class="fx-warn">${esc(why)}</div><div class="row-gap"><button class="btn" id="fx-retry">Try Again</button><button class="btn" id="fx-rx">Open in RxNT</button></div>`;
     $('fx-retry').textContent = (res || {}).error === 'uncertain' ? 'Check the chart' : 'Try Again';
     $('fx-retry').onclick = () => confirmStep(f, p, pane);   // after an uncertain result the next confirm only checks the chart (main.js)
     $('fx-rx').onclick = () => window.api.openRxnt('todo');
   };
 }
+const FX_WHY = { signin: 'RxNT needs you to sign in.', uncertain: "RxNT didn't confirm it yet. Pressing the button again will only check the chart, not upload a second copy.", chart: 'RxNT opened a different chart, so nothing was uploaded.', already: 'This fax is already filed.', 'previous-chart': "An earlier try for this fax went to a different chart and isn't confirmed yet. Check that chart in RxNT first.", busy: 'Another fax is being filed. Try again in a moment.', confirm: 'Please pick the patient and confirm again.', nochart: "RxNT didn't return a chart number, so nothing was filed.", notready: "RxNT's form didn't take the file, so nothing was saved." };
+const fxBusy = new Set(), fxStepWatch = new Set();
+window.api.onFaxStep((d) => fxStepWatch.forEach((fn) => fn(d)));
 document.querySelectorAll('#fx-filter button').forEach((x) => x.classList.toggle('on', x.dataset.f === fxFilter));
 document.querySelectorAll('#fx-filter button').forEach((b) => (b.onclick = () => { fxFilter = b.dataset.f; remember('fx-filter', fxFilter); document.querySelectorAll('#fx-filter button').forEach((x) => x.classList.toggle('on', x === b)); fxOpen = null; renderFaxList(); fxEmpty(); }));
 $('fx-refresh').onclick = async () => { await syncEverything(['faxes']); loadFaxes(); };

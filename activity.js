@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 
-const DIR = 'Activity', KEEP_DAYS = 90;
+const DIR = 'Activity', KEEP_DAYS = 400;   // over a year, for bookkeeping
 const month = (d) => d.toISOString().slice(0, 7);
 const fileFor = (m) => path.join(DIR, `${m}.bin`);
 const SECRET = /pass(word)?|token|cookie|secret/i;
@@ -27,7 +27,8 @@ function add(source, type, info = {}, ok = true) {
     fs.mkdirSync(store.raw.file(DIR), { recursive: true });
     const f = fileFor(month(now));
     const list = store.raw.readSecure(f, []);
-    list.push({ at: now.toISOString(), source, type, ok: ok !== false, ...clean(info) });
+    let who = ''; try { who = String(store.settings.get().userName || '').slice(0, 30); } catch {}
+    list.push({ at: now.toISOString(), source, type, ok: ok !== false, ...(who ? { who } : {}), ...clean(info) });
     store.raw.writeSecure(f, list);
   } catch {}
 }

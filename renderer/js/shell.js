@@ -66,18 +66,97 @@ $('ob-continue').onclick = showShell;
 /* ---------- Shell & navigation ---------- */
 let view = 'today', schedMode = 'visits';
 // Opening greeting: logo, "Good morning, Maria" and the day in one line, for about 1.2 s. Click or any key skips it.
-function greet() {
-  if (greet.done) return; greet.done = true;
+// Greeting moments (each can be turned off in Settings → You & Alerts → Greetings):
+//  · Morning brief: the first time the window is seen each day: greeting + a one-line look at the day; "Let's Go".
+//  · Welcome back: after 3+ hours away, a small banner on Today with what came in meanwhile.
+//  · Wrap-up: near closing time, a small card with what got done and what's left.
+// Never right before a visit (10 minutes), never patient names; Reduce Motion keeps them still.
+const dayKey = () => new Date().toDateString();
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const greetingsOn = () => settings.greetings !== false;
+function visitSoon() { try { const it = ((dayStore[ymd()] || {}).items || []); return it.some((v) => { const t = new Date(v.start) - Date.now(); return t > -5 * 60000 && t < 10 * 60000 && category(v) !== 'cancelled'; }); } catch { return false; } }
+function dayLine() {
+  const parts = [];
+  try {
+    const it = ((dayStore[ymd()] || {}).items || []).filter((v) => category(v) !== 'cancelled');
+    const next = it.filter((v) => new Date(v.start) > Date.now()).sort((a, b) => new Date(a.start) - new Date(b.start))[0];
+    if (it.length) parts.push(`${it.length} visit${it.length > 1 ? 's' : ''} today${next ? `, next at ${fmtTime(new Date(next.start))}` : ''}`); else if (dayStore[ymd()]) parts.push('No visits today');
+  } catch {}
+  try {
+    const items = todayItems || [];
+    const tx = items.filter((i) => i.kind === 'text').length, cl = items.filter((i) => i.kind === 'call').length, fx = items.filter((i) => i.sec === 'faxes').length;
+    if (tx) parts.push(`${tx} text${tx > 1 ? 's' : ''}`); if (cl) parts.push(`${cl} missed call${cl > 1 ? 's' : ''}`); if (fx) parts.push(`${fx} fax${fx > 1 ? 'es' : ''} waiting`);
+  } catch {}
+  return parts.join(' · ');
+}
+function greet(force) {
+  if (!settings.userName) setTimeout(() => { if (!$('greet')) askWhoUses(); }, 1500);
+  if (!greetingsOn() && !force) return;
+  if (document.hidden) return;   // started in the background: greeted the first time the window is seen
+  if (!force && lsGet('briefDay') === dayKey()) return;
+  if (visitSoon()) return;
+  if ($('greet')) return;
+  lsSet('briefDay', dayKey());
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const full = typeof smartHello === 'function' ? smartHello() : 'Welcome';
   const ci = full.indexOf(', '), word = ci > 0 ? full.slice(0, ci) : full, n = ci > 0 ? full.slice(ci + 2).replace(/\?$/, '') : '', q = /\?$/.test(full) ? '?' : '';
   const el = document.createElement('div'); el.id = 'greet'; el.className = reduce ? 'still' : '';
-  el.innerHTML = `<div class="g-card"><img src="../assets/logo.svg" alt="" class="g-logo"><h1>${esc(word)}${n ? `,<br><em>${esc(n)}</em>${q}` : q}</h1><p>${esc(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</p><i class="g-line"></i></div>`;
+  el.innerHTML = `<div class="g-card"><img src="../assets/logo.svg" alt="" class="g-logo"><h1>${esc(word)}${n ? `,<br><em>${esc(n)}</em>${q}` : q}</h1><p>${esc(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</p><i class="g-line"></i><div class="g-brief" id="g-brief"></div><button class="g-go" id="g-go">Let's Go</button></div>`;
   document.body.appendChild(el);
   const end = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => { el.remove(); if (!settings.userName) askWhoUses(); }, 650); removeEventListener('keydown', end, true); };
-  el.onclick = end; addEventListener('keydown', end, true); setTimeout(end, reduce ? 1400 : 2800);
-  uiLog && uiLog('greet', { shown: true });
+  el.onclick = end; addEventListener('keydown', end, true);
+  // The day's line appears once Today has loaded (usually within a second).
+  let tries = 0; const fillBrief = () => { const t = dayLine(); if (t) { $('g-brief').textContent = t; $('g-brief').classList.add('in'); } else if (tries++ < 12) setTimeout(fillBrief, 250); };
+  setTimeout(fillBrief, 300);
+  setTimeout(end, reduce ? 2500 : 4200);
+  uiLog && uiLog('greet', { kind: 'morning' });
 }
+// Welcome back after 3+ hours away (window hidden or the computer unused): a banner on Today, not a takeover.
+let awaySince = null;
+document.addEventListener('visibilitychange', () => { if (document.hidden) awaySince = Date.now(); else onBack(); });
+window.addEventListener('blur', () => { awaySince = awaySince || Date.now(); });
+window.addEventListener('focus', () => onBack());
+function onBack() {
+  const since = awaySince; awaySince = null;
+  if (lsGet('briefDay') !== dayKey()) { greet(); return; }
+  if (!greetingsOn() || !since || Date.now() - since < 3 * 3600e3) return;
+  setTimeout(() => welcomeBack(since), 1200);
+}
+function welcomeBack(since) {
+  if (view !== 'today' || $('wb-banner')) return;
+  const newer = (todayItems || []).filter((i) => i.at && new Date(i.at) > since);
+  const tx = newer.filter((i) => i.kind === 'text').length, cl = newer.filter((i) => i.kind === 'call').length, other = newer.length - tx - cl;
+  const bits = [tx && `${tx} new text${tx > 1 ? 's' : ''}`, cl && `${cl} missed call${cl > 1 ? 's' : ''}`, other && `${other} other thing${other > 1 ? 's' : ''}`].filter(Boolean);
+  const nm = (settings.userName || '').trim();
+  const b = document.createElement('div'); b.id = 'wb-banner'; b.className = 'wb-banner';
+  b.innerHTML = `<span class="wb-wave">👋</span><span><b>Welcome back${nm ? ', ' + esc(nm) : ''}</b> · ${bits.length ? esc(bits.join(', ')) + ' since ' + esc(fmtTime(new Date(since))) : 'nothing new came in while you were away'}</span><button class="icon-btn" title="Close">${I.x || '×'}</button>`;
+  b.querySelector('button').onclick = () => { b.classList.add('out'); setTimeout(() => b.remove(), 300); };
+  const hero = document.querySelector('#view-today .hero'); if (hero) hero.after(b);
+  setTimeout(() => { if (b.isConnected) { b.classList.add('out'); setTimeout(() => b.remove(), 300); } }, 20000);
+}
+// Wrap-up near closing time: once a day, a small card (bottom left) with what got done and what's left.
+setInterval(async () => {
+  try {
+    if (!greetingsOn() || document.hidden || lsGet('wrapDay') === dayKey() || visitSoon()) return;
+    const end = ((settings.sync || {}).busyEnd || '17:00').split(':').map(Number), now = new Date(), endAt = new Date(); endAt.setHours(end[0], end[1] || 0, 0, 0);
+    if (now < endAt - 20 * 60000 || now > +endAt + 3 * 3600e3) return;
+    lsSet('wrapDay', dayKey());
+    const h = await window.api.historyAll({ days: 1 }).catch(() => []), today = new Date().toDateString();
+    const done = h.filter((x) => new Date(x.at).toDateString() === today && x.ok);
+    const txt = done.filter((x) => x.cat === 'Texts' || x.cat === 'Reviews').length, em = done.filter((x) => x.cat === 'Emails').length, fx = done.filter((x) => /saved to chart|sorted/i.test(x.title)).length;
+    const left = (todayItems || []).filter((i) => i.urg !== 'green').length;
+    const card = document.createElement('div'); card.className = 'wrap-card';
+    card.innerHTML = `<button class="icon-btn wc-x" title="Close">${I.x || '×'}</button><b>Nice work today${settings.userName ? ', ' + esc(settings.userName) : ''}</b>
+      <div class="wc-stats"><span><em>${txt}</em>texts sent</span><span><em>${em}</em>emails</span><span><em>${fx}</em>faxes handled</span></div>
+      <p>${left ? `${left} thing${left > 1 ? 's' : ''} left before you go.` : 'Nothing left. Have a good evening!'}</p>${left ? '<button class="btn primary small wc-go">Show Me</button>' : ''}`;
+    document.body.appendChild(card);
+    const close = () => { card.classList.add('out'); setTimeout(() => card.remove(), 350); };
+    card.querySelector('.wc-x').onclick = close;
+    if (card.querySelector('.wc-go')) card.querySelector('.wc-go').onclick = () => { close(); go('today'); };
+    setTimeout(() => card.isConnected && close(), 60000);
+  } catch {}
+}, 60000);
 // Asked once per computer (after the update): who uses it. Sets the name in greetings and in the activity log.
 // Changeable later in Settings → You & Alerts → Your Name.
 function askWhoUses() {
@@ -111,7 +190,7 @@ function go(v) {
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('hidden', x.id !== 'view-' + v));
   $('actionbar').style.display = v === 'visits' ? '' : 'none';
   $('content').scrollTop = 0; document.querySelectorAll('.view:not(.hidden) .vscroll').forEach((x) => { x.scrollTop = 0; });
-  ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), texts: loadTexts, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: loadSettings }[v] || (() => {}))();
+  ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), texts: loadTexts, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: loadSettings }[v] || (() => {}))();
 }
 window.api.onNav((v) => go(v));
 window.api.onNavDate((d) => { go('visits'); loadDay(d); });
@@ -183,7 +262,8 @@ async function syncEverything(only, opts = {}) {
   card.querySelector('.sc-keep').onclick = (e) => { e.stopPropagation(); syncSmall(); };
   const fill = card.querySelector('.sc-fill');
   let done = 0; const total = parts.length, bad = [];
-  const level = () => { fill.style.transform = `translateY(${131 - (131 + 8) * (done / total)}px)`; };
+  const sjob = jobStart('sync', only && only.length === 1 ? `Checking ${(SYNC_PARTS.find(([k]) => k === only[0]) || [, 'one source'])[1]}` : 'Syncing everything', null); jobStep(sjob, `0 of ${total} checked`);
+  const level = () => { fill.style.transform = `translateY(${131 - (131 + 8) * (done / total)}px)`; jobStep(sjob, `${done} of ${total} checked`); };
   requestAnimationFrame(() => card.querySelectorAll('li').forEach((li, i) => setTimeout(() => li.classList.add('in', 'run'), i * 70)));
   window.api.syncPatients();
   syncCardBusy = Promise.all(parts.map(async ([k, label]) => {
@@ -198,6 +278,7 @@ async function syncEverything(only, opts = {}) {
     const t = card.querySelector('.sc-title');
     const soft = card.querySelectorAll('li.off em').length && [...card.querySelectorAll('li.off em')].some((e) => e.textContent && e.textContent !== 'not set up');
     t.textContent = bad.length ? `${bad.length} need${bad.length === 1 ? 's' : ''} attention` : soft ? 'Still checking' : 'All up to date';
+    jobEnd(sjob, bad.length ? 'failed' : 'ok', bad.length ? `${bad.join(', ')} couldn't load` : soft ? 'Some still checking' : 'All up to date');
     card.classList.add(bad.length ? 'warn' : 'done');
     paintConnections(); if (view === 'today') loadToday();
     syncTimers.push(setTimeout(syncSmall, bad.length ? 2500 : 1400), setTimeout(() => card.classList.remove('show'), bad.length ? 9000 : 3200));

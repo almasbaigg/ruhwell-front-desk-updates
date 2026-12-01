@@ -238,7 +238,7 @@ ipcMain.handle('gmail:signin', async () => { const ok = await mail.signIn(); sen
 ipcMain.handle('gmail:signout', async () => { await mail.signOut(); send('sync', syncStatus()); return true; });
 ipcMain.handle('gmail:open', (_e, id) => shell.openExternal(gmail.url(id)));
 ipcMain.handle('checklist:list', () => checklist.list(pid()));
-ipcMain.handle('checklist:add', (_e, t, opts) => checklist.add(pid(), t, opts || {}));
+ipcMain.handle('checklist:add', (_e, t, opts) => { const r = checklist.add(pid(), t, opts || {}); try { activity.add('App', 'task-added', { task: String(t || '').slice(0, 120) }); } catch {} return r; });
 ipcMain.handle('checklist:restore', (_e, item) => checklist.restore(pid(), item));
 ipcMain.handle('checklist:star', (_e, id) => checklist.star(pid(), id));
 ipcMain.handle('checklist:due', (_e, id, due) => checklist.setDue(pid(), id, due));
@@ -457,11 +457,22 @@ ipcMain.handle('settings:set', (_e, s) => {
   store.settings.set({ ...cur, ...s, watch: { ...cur.watch, ...(s.watch || {}) }, sync: { ...(cur.sync || {}), ...(s.sync || {}) } });
   if (s.watch) watcher.reschedule();
   if ('openAtLogin' in s) applyLoginItem();
+  // History: which settings changed (names only, never values like numbers or keys); template changes by name.
+  try {
+    const changed = Object.keys(s || {}).filter((k) => JSON.stringify(s[k]) !== JSON.stringify(cur[k]) && !/token|key|password|secret/i.test(k));
+    if (changed.length) {
+      const tpl = changed.includes('templates') ? (() => { const a = new Map((cur.templates || []).map((t) => [t.id, t])), b = new Map((s.templates || []).map((t) => [t.id, t])); const out = []; for (const [id, t] of b) { const o = a.get(id); if (!o) out.push(`added ${t.name}`); else if (o.text !== t.text || o.name !== t.name || o.audience !== t.audience) out.push(`edited ${t.name}`); } for (const [id, t] of a) if (!b.has(id)) out.push(`deleted ${t.name}`); return out.join('; '); })() : '';
+      activity.add('App', 'settings-changed', { settings: changed.filter((k) => k !== 'templates').join(', '), templates: tpl });
+    }
+  } catch {}
   return true;
 });
 ipcMain.handle('patients:list', () => Object.values(store.patients.all()));
 ipcMain.handle('patients:update', (_e, key, fields) => {
-  return store.patients.update(key, fields);
+  const before = store.patients.all()[key] || {};
+  const r = store.patients.update(key, fields);
+  try { activity.add('App', 'patient-edited', { patient: `${before.first || ''} ${before.last || ''}`.trim(), fields: Object.keys(fields || {}).join(', ') }); } catch {}
+  return r;
 });
 ipcMain.handle('sync:status', () => syncStatus());
 ipcMain.handle('sync:patients', () => { syncPatientsNow(); return true; });
@@ -546,7 +557,7 @@ setInterval(() => { try {
   send('comms-updated');
 } catch {} }, 60000);
 ipcMain.handle('comms:ignore', (_e, phone, on) => { comms.ignore(String(phone || '').replace(/\D/g, '').slice(-10), on !== false); send('sync', syncStatus()); return true; });
-ipcMain.handle('comms:done', (_e, kind, phone) => { comms.markDone(kind, phone); send('sync', syncStatus()); return true; });
+ipcMain.handle('comms:done', (_e, kind, phone) => { comms.markDone(kind, phone); try { const p = Object.values(store.patients.all()).find((x) => x.phone === String(phone).replace(/\D/g, '').slice(-10)); activity.add(kind === 'c' ? 'RingRx' : 'RingRx', kind === 'c' ? 'call-done' : 'text-done', { who_contact: p ? `${p.first || ''} ${p.last || ''}`.trim() : phone }); } catch {} send('sync', syncStatus()); return true; });
 const ph10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 ipcMain.handle('comms:spam', (_e, phone, on, force) => { const p = ph10(phone); comms.markSpam(p, on !== false, !!force); activity.add('RingRx', on !== false ? 'marked-spam' : 'not-spam', { number: p }); send('sync', syncStatus()); send('comms-updated', true); return true; });
 ipcMain.handle('comms:spamList', () => comms.spamList());
@@ -635,14 +646,83 @@ ipcMain.on('diag:ui', (_e, what, info) => {
   }
   diag('ui', String(what).replace(/[^\w .:-]/g, '').slice(0, 40), safe);
 });
-ipcMain.handle('diag:save', async () => {
-  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), `Ruhwell Front Desk diagnostics ${ymd(new Date())}.txt`), filters: [{ name: 'Text', extensions: ['txt'] }] });
-  if (r.canceled || !r.filePath) return { canceled: true };
+// Usage counts for improving the app: which screens and buttons are used (ids only, never names or text),
+// per day, kept 60 days; plus a snapshot of settings choices (on/off and option values, no numbers or keys).
+const USAGE_FILE = 'usage.json';
+let usage = null, usageT = null;
+const usageLoad = () => usage || (usage = (() => { try { return store.raw.readPlain(USAGE_FILE, {}) || {}; } catch { return {}; } })());
+ipcMain.on('usage', (_e, k) => {
+  if (typeof k !== 'string' || !/^[\w:.\- ]{1,60}$/.test(k)) return;
+  const u = usageLoad(), d = ymd(new Date()); (u.days = u.days || {})[d] = u.days[d] || {}; u.days[d][k] = (u.days[d][k] || 0) + 1;
+  clearTimeout(usageT); usageT = setTimeout(() => { try { const cut = ymd(new Date(Date.now() - 60 * 864e5)); for (const x of Object.keys(u.days)) if (x < cut) delete u.days[x]; store.raw.writePlain(USAGE_FILE, u); } catch {} }, 5000);
+});
+ipcMain.on('usage-inventory', (_e, ids) => { if (!Array.isArray(ids)) return; const u = usageLoad(); u.inventory = ids.filter((x) => typeof x === 'string' && /^[\w:.\- ]{1,60}$/.test(x)).slice(0, 600); });
+function usageSummary() {
+  const u = usageLoad(), cut = ymd(new Date(Date.now() - 7 * 864e5)), tot = {};
+  for (const [d, m] of Object.entries(u.days || {})) if (d >= cut) for (const [k, n] of Object.entries(m)) tot[k] = (tot[k] || 0) + n;
+  const top = Object.entries(tot).sort((a, b) => b[1] - a[1]);
+  const screens = top.filter(([k]) => k.startsWith('screen:')).map(([k, n]) => `${k.slice(7)} ${n}`).join(', ');
+  const buttons = top.filter(([k]) => !k.startsWith('screen:') && !k.startsWith('time:')).slice(0, 40).map(([k, n]) => `${k} ${n}`).join(', ');
+  const time = top.filter(([k]) => k.startsWith('time:')).map(([k, n]) => `${k.slice(5)} ${Math.round(n / 2)}m`).join(', ');
+  const used = new Set(Object.values(u.days || {}).flatMap((m) => Object.keys(m)));
+  const never = (u.inventory || []).filter((k) => !used.has(k)).slice(0, 80).join(', ');
+  const st = store.settings.get(), on = (v) => (v ? 'on' : 'off');
+  const snap = [`sending hours ${(st.quietHours || {}).start || '?'}-${(st.quietHours || {}).end || '?'}`, `office hours ${(st.sync || {}).busyStart || '?'}-${(st.sync || {}).busyEnd || '?'}`, `signature ${on(st.signatureOn)}`, `morning summary ${on((st.summary || {}).on)}`, `wrap-up nudge ${on((st.nudge || {}).on)}`, `start at login ${on(st.openAtLogin)}`, `keep running ${on(st.closeToTray)}`, `sound ${on(st.sound)}`, `daily backup ${on(st.autoBackup)}`, `templates ${(st.templates || []).length}`, `greetings ${on(st.greetings !== false)}`, `alerts ${Object.entries(st.alertPrefs || {}).map(([k, v]) => `${k}:${v && v.desk ? 'P' : ''}${v && v.text ? 'T' : ''}`).join(' ')}`, `mac zoom ${st.macZoom || 'default'}`].join(' · ');
+  return `Usage (last 7 days):\n  screens: ${screens || '—'}\n  time on screens: ${time || '—'}\n  buttons: ${buttons || '—'}\n  never used (60 days): ${never || '—'}\nSettings: ${snap}\n\n`;
+}
+function diagText() {
   // Header from safe fields only (state + scrubbed reason), never raw text.
   const acc = Object.entries(accountHealth()).map(([k, a]) => `  ${k}: ${a.state || a.level}${a.action ? ' (' + a.action + ')' : ''}${a.why ? ' · ' + scrub(a.why) : ''}${a.at ? ' · last confirmed ' + a.at : ''}`).join('\n');
   const head = `Ruhwell Front Desk ${app.getVersion()} · ${process.platform} ${process.arch} · saved ${new Date().toISOString()}\nAccounts:\n${acc}\n\n`;
-  fs.writeFileSync(r.filePath, head + diagBundle(7)); return { ok: true, path: r.filePath };
+  return head + usageSummary() + diagBundle(7);
+}
+ipcMain.handle('diag:save', async () => {
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), `Ruhwell Front Desk diagnostics ${ymd(new Date())}.txt`), filters: [{ name: 'Text', extensions: ['txt'] }] });
+  if (r.canceled || !r.filePath) return { canceled: true };
+  fs.writeFileSync(r.filePath, diagText()); return { ok: true, path: r.filePath };
 });
+// Diagnostics to GitHub: weekly (if on) and on demand, into a PRIVATE repository Almas owns, with an access key he
+// creates and enters himself (stored encrypted). The file is the same scrubbed text as Save Diagnostics (no
+// patient details). The repository is checked to be private before anything is sent.
+const ghCfg = () => store.settings.get().ghDiag || {};
+const ghToken = () => { try { return (store.raw.readSecure('gh-diag.bin', {}) || {}).token || ''; } catch { return ''; } };
+async function gh(pathname, opts = {}) {
+  const t = ghToken(); if (!t) throw new Error('no key');
+  const r = await fetch(`https://api.github.com${pathname}`, { ...opts, headers: { Authorization: `Bearer ${t}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Ruhwell-Front-Desk', ...(opts.headers || {}) }, signal: AbortSignal.timeout(30000) });
+  const body = await r.json().catch(() => ({})); return { status: r.status, body };
+}
+async function ghCheck() {
+  const repo = ghCfg().repo; if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return { error: 'Enter the repository as owner/name.' };
+  if (!ghToken()) return { error: 'Add the access key first.' };
+  let r; try { r = await gh(`/repos/${repo}`); } catch { return { error: "Couldn't reach GitHub." }; }
+  if (r.status === 401) return { error: 'GitHub refused the key (expired or mistyped).' };
+  if (r.status === 404) return { error: "Repository not found, or the key can't see it." };
+  if (r.status !== 200) return { error: `GitHub answered ${r.status}.` };
+  if (!r.body.private) return { error: 'That repository is public. Diagnostics only go to a private repository.' };
+  return { ok: true };
+}
+async function ghSend(why = 'manual') {
+  const c = await ghCheck(); if (!c.ok) { diag('diag', 'github not sent', { why: c.error }); return c; }
+  const who = String(store.settings.get().userName || process.platform).replace(/[^\w-]/g, '').slice(0, 20) || 'computer';
+  const d = new Date(), stamp = `${ymd(d)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+  const file = `logs/${who}-${process.platform}/${stamp}.txt`;
+  let r; try { r = await gh(`/repos/${ghCfg().repo}/contents/${file}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Diagnostics ${stamp} (${who}, ${app.getVersion()}, ${why})`, content: Buffer.from(diagText(), 'utf8').toString('base64') }) }); }
+  catch { return { error: "Couldn't reach GitHub." }; }
+  if (r.status !== 201 && r.status !== 200) { diag('diag', 'github not sent', { status: r.status }); return { error: `GitHub answered ${r.status}.` }; }
+  store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), lastAt: d.toISOString() } });
+  diag('diag', 'github sent', { why }); activity.add('App', 'diagnostics-sent', { to: 'GitHub', why });
+  return { ok: true, file };
+}
+ipcMain.handle('diag:gh:status', () => ({ repo: ghCfg().repo || '', weekly: ghCfg().weekly !== false, hasKey: !!ghToken(), lastAt: ghCfg().lastAt || null }));
+ipcMain.handle('diag:gh:set', async (_e, { repo, token, weekly }) => {
+  if (typeof token === 'string' && token.trim()) store.raw.writeSecure('gh-diag.bin', { token: token.trim() });
+  store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), ...(repo != null ? { repo: String(repo).trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '') } : {}), ...(weekly != null ? { weekly: !!weekly } : {}) } });
+  return ghCheck();
+});
+ipcMain.handle('diag:gh:forget', () => { try { store.raw.writeSecure('gh-diag.bin', {}); } catch {} store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), weekly: false } }); return true; });
+ipcMain.handle('diag:gh:send', () => ghSend('manual'));
+// Weekly: checked a few times a day; sends when the last upload is 7+ days old (and the key + repo are set).
+setInterval(() => { const c = ghCfg(); if (c.weekly === false || !c.repo || !ghToken()) return; if (c.lastAt && Date.now() - new Date(c.lastAt) < 7 * 864e5) return; ghSend('weekly').catch(() => {}); }, 6 * 3600e3);
 ipcMain.handle('fax:read', (_e, id, read) => { try { const f = faxes.update(String(id), { readAt: read === false ? null : new Date().toISOString() }); send('sync', syncStatus()); return !!f; } catch { return false; } });
 ipcMain.handle('fax:mark', (_e, id, st) => { if (!['new', 'notpatient', 'spam', 'done'].includes(st)) return false; let f = null; try { f = faxes.update(String(id), { status: st, doneAt: st === 'new' ? null : new Date().toISOString() }); } catch { return false; } activity.add('Doximity', 'fax-marked', { fax: String(id).slice(0, 12), as: st }); send('sync', syncStatus()); return !!f; });
 ipcMain.handle('fax:signin', async () => {
@@ -677,6 +757,9 @@ const faxTitle = (f) => {
   const date = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
   return { date, title: `Fax ${String(f.id).replace(/[^a-z0-9]/gi, '').slice(0, 8)} – ${String(f.from || f.number || 'Doximity').replace(/\s+/g, ' ').slice(0, 36)} – ${date}` };
 };
+// The suggested title and description for a fax (Maria can change both before filing).
+const faxRef = (f) => String(f.id).replace(/[^a-z0-9]/gi, '').slice(0, 8);
+ipcMain.handle('fax:titleFor', (_e, id) => { const f = faxes.list().find((x) => x.id === String(id)); if (!f) return null; return { title: faxTitle(f).title, description: 'Fax received by Doximity, filed by Ruhwell Front Desk' }; });
 // Every filing attempt is logged with how far it got and why it stopped (no names, chart numbers or titles).
 ipcMain.handle('fax:file', async (_e, args) => {
   const t0 = Date.now(), aid = Math.random().toString(36).slice(2, 7);
@@ -685,10 +768,13 @@ ipcMain.handle('fax:file', async (_e, args) => {
   try { r = await fileFax(args || {}); } catch (e) { r = { error: 'exception', why: { msg: String(e && e.message || e).slice(0, 80) } }; }
   const w = r && r.why ? Object.entries(r.why).map(([k, v]) => `${k}:${v}`).join(' ') : '';
   diag('fax', r && r.ok ? 'file ok' : 'file stopped', { attempt: aid, result: r && r.ok ? 'ok' : (r && r.error) || 'unknown', step: (r && r.step) || '', why: w, ms: Date.now() - t0 });
+  // A pop-up when it finishes (no names), since filing now runs in the background.
+  try { if (r && r.ok) notify('Fax filed', r.already ? 'It was already in the chart, so it wasn\'t uploaded again.' : 'Saved to the chart and checked.', () => { showWindow(); send('nav', 'faxes'); });
+        else if (r && !['confirm', 'busy', 'already'].includes(r.error)) notify('Fax not filed', 'Open Faxes to see why.', () => { showWindow(); send('nav', 'faxes'); }); } catch {}
   if (r) { delete r.why; delete r.step; }
   return r;
 });
-async function fileFax({ id, internalId, category, confirmed, again }) {
+async function fileFax({ id, internalId, category, confirmed, again, title: wantTitle, description }) {
   id = String(id);
   if (confirmed !== true || !internalId) return { error: 'confirm' };
   const shown = shownChart[id];
@@ -700,7 +786,11 @@ async function fileFax({ id, internalId, category, confirmed, again }) {
   if (f.status === 'filed' || f.filed || f.attempt?.state === 'done') return { error: 'already' };
   filingNow = true;   // claimed (synchronously, before any await)
   try {
-    const { date, title } = faxTitle(f);
+    const { date, title: autoTitle } = faxTitle(f);
+    // Maria's own title and description if she changed them (one line, trimmed). The fax's reference also goes in the
+    // uploaded file's name, so the document can still be recognised.
+    const clean = (v, n) => String(v || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+    const title = clean(wantTitle, 120) || autoTitle, desc = clean(description, 250) || 'Fax received by Doximity, filed by Ruhwell Front Desk';
     const prev = f.attempt;
     if (prev && ['saving', 'uncertain'].includes(prev.state)) {   // a past attempt may have saved: check only
       // An unsettled try in one chart blocks uploading into a different chart until it's sorted out.
@@ -717,13 +807,16 @@ async function fileFax({ id, internalId, category, confirmed, again }) {
     // Before any first upload: is this exact fax (its title carries the fax id) already in the chart? It may have been
     // filed from the other computer. Found: mark filed, no upload. Can't tell: go ahead (nothing points to a copy).
     if (!prev) {
-      const v0 = await rxnt.verifyInChart(shown.profile, String(internalId), title).catch(() => ({ unknown: true }));
+      // Look for both the title chosen now and the standard one (the other computer may have used it).
+      let v0 = await rxnt.verifyInChart(shown.profile, String(internalId), title).catch(() => ({ unknown: true }));
+      if (!v0.found && !v0.needsLogin && title !== autoTitle) v0 = await rxnt.verifyInChart(shown.profile, String(internalId), autoTitle).catch(() => ({ unknown: true }));
       if (v0.needsLogin) { rxntSignedOut(pid()); return { error: 'signin', step: 'precheck' }; }
       if (v0.found) { faxes.update(id, { status: 'filed', doneAt: new Date().toISOString(), filed: { chart: shown.chart, title, at: new Date().toISOString() }, attempt: { state: 'done', internalId: String(internalId) } }); activity.add('RxNT', 'fax-filed', { fax: id.slice(0, 12), chart: shown.chart, document: title, verified: 'yes', note: 'already in chart, not uploaded again' }); send('sync', syncStatus()); return { ok: true, title, already: true }; }
     }
     faxes.update(id, { attempt: { state: 'uploading', profile: shown.profile, internalId: String(internalId), chart: shown.chart, title, at: new Date().toISOString() } });
     const ext = file.mime === 'image/tiff' ? 'tif' : 'pdf';
-    const r = await rxnt.uploadToChart(shown.profile, internalId, file.data, { fileName: `Fax ${date.replace(/\//g, '-')}.${ext}`, title, category: category || 'Other', docDate: date, mime: file.mime,
+    const r = await rxnt.uploadToChart(shown.profile, internalId, file.data, { fileName: `Fax ${faxRef(f)} ${date.replace(/\//g, '-')}.${ext}`, title, description: desc, category: category || 'Other', docDate: date, mime: file.mime,
+      onStep: (x) => send('fax-step', { id, step: x }),
       onSaving: () => {
         const attempt = { state: 'saving', profile: shown.profile, internalId: String(internalId), chart: shown.chart, title, at: new Date().toISOString() };
         if (!faxes.update(id, { attempt })) throw new Error('Unable to record fax attempt');
@@ -755,6 +848,28 @@ ipcMain.handle('comms:spamReview', () => { const c = store.callbacks.get(), r = 
 ipcMain.handle('comms:heard', (_e, id, on, vmId) => { on === false ? comms.unmarkHeard(String(id)) : comms.markHeard(String(id)); send('sync', syncStatus()); if (on !== false && vmId) ringrxRead([String(vmId)]); return true; });
 ipcMain.handle('comms:unseen', (_e, phone) => { comms.unmarkSeen(ph10(phone)); send('sync', syncStatus()); return true; });
 ipcMain.handle('activity:list', (_e, f) => activity.list(f || {}));
+// History screen: every recorded action in one list (activity log + sent texts/emails + schedule changes seen),
+// with a category each. Stays on this computer.
+ipcMain.handle('history:all', (_e, { days } = {}) => {
+  const since = days ? Date.now() - days * 864e5 : 0, out = [];
+  const CAT = (x) => /^fax/.test(x.type) ? 'Faxes' : x.type === 'email-sent' ? 'Emails' : /sign|key-loaded|signed-out/.test(x.type) ? 'Sign-ins' : x.type === 'settings-changed' ? 'Settings' : x.type === 'patient-edited' ? 'Patients' : /task/.test(x.type) ? 'Tasks' : /call-done|voicemail/.test(x.type) ? 'Calls' : x.type === 'text-done' || x.type === 'mark-read' ? 'Texts' : x.type === 'sync' ? 'Sync' : x.type === 'update' || x.type === 'error' ? 'App' : x.source || 'App';
+  const LABEL = { 'fax-filed': 'Fax saved to chart', 'fax-received': 'Fax received', 'fax-marked': 'Fax sorted', 'fax-download': 'Fax downloaded', 'fax-saved': 'Fax saved as PDF', 'email-sent': 'Email sent', 'sign-in': 'Signed in', 'auto-sign-in': 'Signed in automatically', 'signed-out': 'Signed out', 'settings-changed': 'Settings changed', 'patient-edited': 'Patient edited', 'task-added': 'Task added', 'call-done': 'Call marked done', 'text-done': 'Text marked done', 'voicemail-play': 'Voicemail played', 'mark-read': 'Marked read', sync: 'Synced', update: 'App updated', error: 'Error', 'key-loaded': 'Gmail key loaded' };
+  try { for (const x of activity.list({})) { if (new Date(x.at) < since) continue; const { at, source, type, ok, who, ...rest } = x; out.push({ at, cat: CAT(x), title: `${LABEL[type] || type} · ${source}`, ok, who: who || '', detail: rest }); } } catch {}
+  try { for (const h of store.log.all()) { if (new Date(h.at) < since) continue; const email = /email/i.test(h.template || '') || h.email; out.push({ at: h.at, cat: email ? 'Emails' : /review/i.test(h.template || '') ? 'Reviews' : 'Texts', title: `${email ? 'Email' : 'Text'} ${h.ok ? 'sent' : 'not sent'} · ${h.template || 'Message'}`, ok: h.ok !== false, who: h.by || '', detail: { to: h.name || '', number: h.phone || '', message: h.message || '', error: h.error || '' } }); } } catch {}
+  try { for (const a of (store.watchState.get().alerts || [])) { if (new Date(a.at || 0) < since || !a.appt) continue; out.push({ at: a.at, cat: 'Schedule', title: ({ new: 'New visit booked', cancelled: 'Visit cancelled', noshow: 'No-show', rescheduled: 'Visit moved', checkin: 'Patient checked in', backon: 'Visit back on', rebooked: 'Visit rebooked', correction: 'Schedule corrected', status: 'Visit status changed' })[a.kind] || `Schedule: ${a.kind}`, ok: true, who: '', detail: { patient: `${a.appt.first || ''} ${a.appt.last || ''}`.trim(), visit: a.appt.start || '' } }); } } catch {}
+  return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 5000);
+});
+ipcMain.handle('history:export', async (_e, rows) => {
+  const r = await dialog.showSaveDialog(win, { title: 'Export History', defaultPath: `Ruhwell History ${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: 'Spreadsheet (CSV)', extensions: ['csv'] }] });
+  if (r.canceled || !r.filePath) return { canceled: true };
+  const q = (v) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const keys = [...new Set((rows || []).flatMap((x) => Object.keys(x.detail || {})))];
+  const lines = [['Date', 'Time', 'Category', 'Action', 'Result', 'By', ...keys].map(q).join(',')];
+  for (const x of rows || []) { const d = new Date(x.at); lines.push([d.toLocaleDateString(), d.toLocaleTimeString(), x.cat, x.title, x.ok ? 'OK' : 'Failed', x.who, ...keys.map((k) => (x.detail || {})[k])].map(q).join(',')); }
+  fs.writeFileSync(r.filePath, lines.join('\r\n'));
+  activity.add('App', 'history-export', { rows: (rows || []).length });
+  return { ok: true, path: r.filePath };
+});
 ipcMain.handle('activity:export', async (_e, f) => {
   const rows = activity.list(f || {});
   const r = await dialog.showSaveDialog(win, { title: 'Export activity log', defaultPath: `Ruhwell activity ${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: 'CSV', extensions: ['csv'] }] });

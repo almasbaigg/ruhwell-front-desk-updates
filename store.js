@@ -79,12 +79,45 @@ Please avoid sharing personal health information in your public review.`;
 const REMINDER = `Hi {first}, this is a reminder of your appointment with Ruhwell Med tomorrow, {date} at {time}. Reply C to confirm or call us if you need to reschedule.`;
 const WELCOME = `Hi {first}, welcome to Ruhwell Med! Your appointment is set for {date} at {time}. We look forward to meeting you. Reply here if you have any questions.`;
 const RESCHEDULE = `Hi {first}, we're sorry we missed you. We'd be happy to find a new time. We have openings {slots}. Reply with what works best, or let us know another day.`;
+// Maria's own texts (Nov 2026). Missed-call wording adapted from her voicemail text.
+const MISSED = `Hello! This is Ruhwell Med. We saw we missed your call and wanted to follow up. How can we help you today?
+
+If you'd like to schedule an appointment or have any questions, you're welcome to reply directly to this text. We're happy to assist you here!
+If you'd prefer a phone call, simply reply CALL, and we'll give you a call back.
+We look forward to helping you!
+— Ruhwell Med
+ruhwellmed.com`;
+const VOICEMAIL = `Hello! This is Ruhwell Med. We received your voicemail and wanted to follow up. How can we help you today?
+
+If you'd like to schedule an appointment or have any questions, you're welcome to reply directly to this text. We're happy to assist you here!
+If you'd prefer a phone call, simply reply CALL, and we'll give you a call back.
+We look forward to helping you!
+— Ruhwell Med
+ruhwellmed.com`;
+const REFERRAL = `Hello! This is Ruhwell Med. We received a referral for you from your healthcare provider and wanted to reach out to help you get established with our practice.
+
+We're a Texas-based telepsychiatry clinic providing psychiatric evaluations and medication management for children, adolescents, and adults, all from the comfort of home.
+
+If you'd like to schedule your initial appointment, you can:
+• Schedule online: ruhwellmed.com and click Get an appointment
+• Call us at 979-205-5460
+• Reply to this message, and we'd be happy to help you find a convenient time.
+
+If you have any questions about our services, insurance, or the new patient process, please let us know. We look forward to meeting you!
+
+— Ruhwell Med
+ruhwellmed.com`;
+const WAITING = `Hi {first}, this is Maria from Ruhwell Med. I'm online and ready for our scheduled appointment. Please join using the link below when you're ready.`;
 // audience: after = checked-in visits · upcoming = booked, not yet seen · cancelled = cancelled/no-show · any = everywhere
 const DEFAULT_TEMPLATES = [
   { id: 'review', name: 'Google Review Request', text: REVIEW, audience: 'after' },
   { id: 'reminder', name: 'Appointment reminder', text: REMINDER, audience: 'upcoming' },
   { id: 'welcome', name: 'Welcome', text: WELCOME, audience: 'upcoming' },
   { id: 'reschedule', name: 'Reschedule offer', text: RESCHEDULE, audience: 'cancelled' },
+  { id: 'missed-call', name: 'Missed Call', text: MISSED, audience: 'missed', noSig: true },
+  { id: 'voicemail-text', name: 'Voicemail', text: VOICEMAIL, audience: 'missed', forVoicemail: true, noSig: true },
+  { id: 'referral-outreach', name: 'Referral Outreach', text: REFERRAL, audience: 'any', noSig: true },
+  { id: 'waiting-room', name: 'Waiting Room Message', text: WAITING, audience: 'upcoming', noSig: true },
 ];
 
 const DEFAULT_SETTINGS = {
@@ -118,6 +151,7 @@ const DEFAULT_SETTINGS = {
   reviewLink: 'https://g.page/r/CW229TaZjdKhEBM/review',
   defaultTemplate: 'review',
   templates: DEFAULT_TEMPLATES,
+  defaultByType: { missed: 'missed-call' },   // the template each type starts with (★ in Settings)
 };
 
 const WELCOME_EMAIL_HTML = `<p>Hello {first},</p>
@@ -255,7 +289,8 @@ module.exports = {
       fs.mkdirSync(file('History'), { recursive: true });
       const name = path.join('History', `${key}.bin`);
       const list = readSecure(name, []);
-      list.push({ ...entry, at });
+      let by = ''; try { by = String(module.exports.settings.get().userName || '').slice(0, 30); } catch {}
+      list.push({ ...(by ? { by } : {}), ...entry, at });
       writeSecure(name, list);
     },
     migrate() {
