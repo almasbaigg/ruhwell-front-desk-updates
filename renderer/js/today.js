@@ -85,7 +85,7 @@ async function gatherToday() {
         title: `${n} other email${n > 1 ? 's' : ''}`, sub: 'Updates, promotions, social · last 2 weeks', action: ['Look', look, 'mail'], open: look }); } }
   // RxNT portal messages from patients (the RxNT sidebar chat); replies happen in RxNT
   for (const c of (portal.conversations || []).filter((x) => x.needsReply && !x.done)) {
-    items.push({ key: 'p:' + c.id, lane: 'rxnt', sec: 'rx', at: c.at, kind: 'portal', icon: I.msg, title: c.title, tag: 'Portal message', sub: `“${clip(c.excerpt, 90)}” · ${ago(c.at)}`, action: ['Reply', () => { go('portal'); setTimeout(() => openPortal(c.id), 150); }, 'msg'], open: () => { go('portal'); setTimeout(() => openPortal(c.id), 150); }, done: () => window.api.portalDone(c.id) });
+    items.push({ key: 'p:' + c.id, lane: 'texts', chan: 'portal', sec: 'rx', at: c.at, kind: 'portal', icon: I.msg, title: c.title, sub: `“${clip(c.excerpt, 90)}” · ${ago(c.at)}`, action: ['Reply', () => { go('portal'); setTimeout(() => openPortal(c.id), 150); }, 'msg'], open: () => { go('portal'); setTimeout(() => openPortal(c.id), 150); }, done: () => window.api.portalDone(c.id) });
   }
   // Prescriptions needing action in RxNT (pended for the prescriber, refill requests, failed sends)
   // Time-sensitive: they show how long they've waited; Schedule II ones say they need Dr. Baig.
@@ -228,16 +228,18 @@ const rxProblem = (rx) => (rx.error === 'signin' ? 'Sign in to RxNT' : rx.error 
 /* ---------- Today: Next up, the five lanes, focus meter, all caught up ---------- */
 // Lanes always in this order. Counts here are the sidebar badges too (one source, so they never disagree).
 // Lanes open their section on To Do (whatever filter was left on), and an item opens that exact item.
-const FILTER_OF = { calls: 'ca-filter', texts: 'tx-filter', emails: 'em-filter', faxes: 'fx-filter' };
+const FILTER_OF = { calls: 'ca-filter', texts: 'tx-filter', emails: 'em-filter', faxes: 'fx-filter', portal: 'pm-filter' };
 function goTodo(v) { go(v); const f = FILTER_OF[v]; if (!f) return; const b = document.querySelector(`#${f} [data-f="needs"]`); if (b && !b.classList.contains('on')) setTimeout(() => b.click(), 30); }
 function focusCall(phone) { goTodo('calls'); let n = 0; const t = setInterval(() => { const r = document.querySelector(`#view-calls .call-row[data-phone="${phone}"]`); if (r || ++n > 20) { clearInterval(t); if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } } }, 150); }
+// Same order as the sidebar (Almas, Dec 2): Calls, Messages (Texts | Patient Portal), Faxes, Emails, RxNT Tasks.
 const LANES = [
   { k: 'calls', name: 'Calls', ic: () => I.phone, view: 'calls' },
-  { k: 'texts', name: 'Texts', ic: () => I.msg, view: 'texts' },
+  { k: 'texts', name: 'Messages', ic: () => I.msg, view: 'texts' },
   { k: 'faxes', name: 'Faxes', ic: () => FAX_IC, view: 'faxes' },
-  { k: 'rxnt', name: 'RxNT', ic: () => I.pill, view: 'rx' },
   { k: 'emails', name: 'Emails', ic: () => I.mail, view: 'emails' },
+  { k: 'rxnt', name: 'RxNT Tasks', ic: () => I.pill, view: 'rx' },
 ];
+let msgTab = null;   // Messages lane: 'text' or 'portal' (null = whichever has the longest wait)
 const LANE_BADGE = { calls: 'nb-calls', texts: 'nb-texts', faxes: 'nb-faxes', rxnt: 'nb-rx', emails: 'nb-emails' };
 // Rough minutes each kind of item takes, for "about 15 min to catch up" (rounded so it feels doable).
 const MINS = { call: 3, text: 2, email: 3, fax: 1.5, rx: 2, portal: 2, change: 2, batch: 3, fix: 2 };
@@ -247,12 +249,13 @@ function laneCountsFrom(d) {
   // Emails: everything in the inbox (not only the newest few shown), less what's on Later.
   const G = (d.st || {}).gmail || {};
   if (G.connected && G.todo != null) by.emails = Math.max(by.emails, G.todo - d.later.filter((i) => i.lane === 'emails').length);
+  by.portal = d.items.filter((i) => i.chan === 'portal' && !i.info).length; by.textsOnly = (by.texts || 0) - by.portal;
   return by;
 }
 const aboutMins = (m) => (m <= 0 ? '' : m < 5 ? 'a few minutes' : m < 60 ? `about ${Math.round(m / 5) * 5} min` : `about ${Math.floor(m / 60)} h${Math.round((m % 60) / 15) * 15 ? ` ${Math.round((m % 60) / 15) * 15} min` : ''}`);
 function paintToday(d, doneN) {
   const counts = laneCountsFrom(d); laneCounts = { at: Date.now(), ...counts };
-  for (const L of LANES) navBadge(LANE_BADGE[L.k], counts[L.k]);
+  for (const L of LANES) navBadge(LANE_BADGE[L.k], L.k === 'texts' ? counts.textsOnly : counts[L.k]); navBadge('nb-portal', counts.portal);
   const dayItems = d.items.filter((i) => i.lane === 'day');   // fixes count only as tags on the visit (not in the totals)
   const total = LANES.reduce((n, L) => n + counts[L.k], 0) + dayItems.filter((i) => i.sec !== 'fix').length;
   navBadge('nb-today', total);
@@ -320,16 +323,25 @@ function paintLanes(d, counts) {
   el.innerHTML = groupChips(LANES.map((L, li) => {
     const n = counts[L.k];
     if (!n) return `<button class="lane-chip lc-${L.k}" data-view="${L.view}"><span class="lc-ic">${I.check}</span>${esc(L.name)} clear</button>`;
-    const list = d.items.filter((i) => i.lane === L.k).sort((a, b) => (a.info ? 1 : 0) - (b.info ? 1 : 0)).slice(0, 8);   // trimmed to what fits after drawing (fitLanes)
-    return `<section class="lane ln-${L.k}" style="--i:${li}"><button class="ln-head" data-view="${L.view}"><span class="ln-ic">${L.ic()}</span><b>${esc(L.name)}</b><em>${n}</em></button>
+    let all = d.items.filter((i) => i.lane === L.k), sw = '', view = L.view;
+    // Messages: texts and portal messages never mixed; a switch shows one kind (opens on the longest wait).
+    if (L.k === 'texts') { const tx = all.filter((i) => i.chan !== 'portal'), pm = all.filter((i) => i.chan === 'portal');
+      const oldest = (a) => Math.min(...a.filter((i) => !i.info).map((i) => +new Date(i.at || Date.now())), Infinity);
+      const tab = msgTab && (msgTab === 'portal' ? pm.length : tx.length) ? msgTab : pm.length && (!tx.length || oldest(pm) < oldest(tx)) ? 'portal' : 'text';
+      all = tab === 'portal' ? pm : tx; view = tab === 'portal' ? 'portal' : 'texts';
+      sw = `<div class="ln-switch" role="tablist"><button data-tab="text" class="${tab === 'text' ? 'on' : ''}">Texts <i>${tx.filter((i) => !i.info).length}</i></button><button data-tab="portal" class="${tab === 'portal' ? 'on' : ''}">Portal <i>${pm.length}</i></button></div>`; }
+    const list = all.sort((a, b) => (a.info ? 1 : 0) - (b.info ? 1 : 0)).slice(0, 10);   // trimmed to what fits after drawing (fitLanes)
+    const shown = all.filter((i) => !i.info).length;
+    return `<section class="lane ln-${L.k}" style="--i:${li}"><button class="ln-head" data-view="${view}"><span class="ln-ic">${L.ic()}</span><b>${esc(L.name)}</b><em>${n}</em></button>${sw}
       <div class="ln-items">${list.map((it) => `<div class="ln-item u-${it.urg} ${it.info ? 'info' : ''} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
         <div class="lni-t"><b>${esc(it.title)}</b>${it.tag ? `<i class="lni-tag">${esc(it.tag)}</i>` : ''}${ageTag(it)}</div><p>${esc(ageTag(it) ? String(it.sub).replace(/\s*·\s*(\d+\s?(m|min|h|d|w)|just now|yesterday)( ago)?$/i, '') : it.sub)}</p>
         ${it.key || it.done || it.doneHere ? `<button class="lni-more" title="More" aria-label="More options">⋯</button>` : ''}</div>`).join('')}</div>
-      <button class="ln-more" data-view="${L.view}" data-n="${n}">View all ${n} →</button></section>`;
+      <button class="ln-more" data-view="${view}" data-n="${shown}">View all ${shown} →</button></section>`;
   }));
   requestAnimationFrame(fitLanes);
   if (first && !reduce) el.classList.add('enter');
   el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => goTodo(b.dataset.view)));
+  el.querySelectorAll('.ln-switch [data-tab]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); msgTab = b.dataset.tab; laneForce = true; paintLanes(d, counts); }));
   el.querySelectorAll('.ln-item').forEach((row) => {
     const it = d.items.find((x) => x.key === row.dataset.key); if (!it) return;
     row.onclick = (e) => { if (e.target.closest('.lni-more')) return; (it.open || (it.action && it.action[1]) || (() => {}))(it); };
@@ -457,18 +469,27 @@ async function paintDay(d, dayItems) {
   const STATE_TAG = { notin: 'not checked in', seen: 'checked in', confirmed: 'confirmed', booked: '' };
   const active = vs.filter((v) => category(v) !== 'cancelled' && !v.movedTo), gone = vs.filter((v) => category(v) === 'cancelled' || v.movedTo);
   const seen = isT ? active.filter((v) => v.cat === 'seen' || stateOf(v) === 'seen') : [], upcoming = active.filter((v) => !seen.includes(v));
+  const nextUp = isT ? active.find((v) => new Date(v.start) > Date.now()) : null;
   const row = (v) => { const st = stateOf(v), r = recordFor(v) || {}, tags = [];
     if (STATE_TAG[st]) tags.push([STATE_TAG[st], st === 'notin' ? 'warn' : st === 'seen' ? 'ok' : '']);
     if (fixFor[r.key]) tags.push([fixFor[r.key], 'warn']);
     if (/new|intake|initial/i.test(v.visitType || '')) tags.push(['first visit', '']);
-    return `<button class="pt-row" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b>${esc(fullName(v))}</b>${tags.slice(0, 2).map(([t, c]) => `<i class="pt-tag ${c}">${esc(t)}</i>`).join('')}</button>`; };
+    const past = isT && new Date(v.start) < Date.now(), nxt = isT && v === nextUp;
+    return `<button class="pt-row ${past ? 'past' : ''} ${nxt ? 'next' : ''}" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b>${esc(fullName(v))}</b>${tags.slice(0, 2).map(([t, c]) => `<i class="pt-tag ${c}">${esc(t)}</i>`).join('')}</button>`; };
   const fold = (k, n, label, list) => n ? `<button class="pt-fold" data-f="${k}">${esc(`${n} ${label}`)}<i class="chev ${dayFold[k] ? 'up' : ''}"></i></button>${dayFold[k] ? `<div class="pt-folded">${list}</div>` : ''}` : '';
-  el.innerHTML = sendLine + `<div class="pt-list">${upcoming.length ? upcoming.map(row).join('') : `<div class="dl-quiet">${active.length ? 'Everyone has been seen' : `No visits ${lab.toLowerCase()}`}</div>`}</div>`
+  el.innerHTML = sendLine + `<div class="pt-list">${upcoming.length ? nowLine(upcoming, isT, row) : `<div class="dl-quiet">${active.length ? 'Everyone has been seen' : `No visits ${lab.toLowerCase()}`}</div>`}</div>`
     + fold('seen', seen.length, 'seen', seen.map(row).join(''))
     + fold('gone', gone.length, gone.some((v) => v.movedTo) ? 'cancelled or moved' : 'cancelled', gone.map((v) => `<button class="pt-row x" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b>${esc(fullName(v))}</b><i class="pt-tag">${esc(v.movedTo ? movedLabel(v.movedTo, v.start).replace(/^Cancelled · moved/, 'moved') : 'cancelled')}</i></button>`).join(''));
   el.querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => { go('visits'); loadDay(b.dataset.day); }));
   el.querySelectorAll('.pt-fold').forEach((b) => (b.onclick = () => { dayFold[b.dataset.f] = !dayFold[b.dataset.f]; paintDay(d, dayItems); }));
   if ($('pt-review')) $('pt-review').onclick = () => sendList(groups, d, dayItems);
+}
+// A thin terracotta "now" line between visits at the current time (like a calendar's), today only.
+function nowLine(list, isT, row) {
+  if (!isT) return list.map(row).join('');
+  let out = '', placed = false; const now = Date.now(), line = `<div class="pt-now"><time>${esc(fmtTime(new Date()))}</time><i></i></div>`;
+  for (const v of list) { if (!placed && new Date(v.start) > now) { out += line; placed = true; } out += row(v); }
+  return placed ? out : out + line;
 }
 // "Review & Send": every item we owe, grouped, each with its own action (texts always open their review first).
 function sendList(groups, d, dayItems) {
@@ -545,7 +566,7 @@ $('today-refresh').onclick = async () => {
 };
 async function refreshTodayBadge() {
   try { const d = await gatherToday(); todayLater = d.later || []; const c = laneCountsFrom(d); laneCounts = { at: Date.now(), ...c };
-    for (const L of LANES) navBadge(LANE_BADGE[L.k], c[L.k]); navBadge('nb-today', LANES.reduce((n, L) => n + c[L.k], 0) + d.items.filter((i) => i.lane === 'day').length); } catch {}
+    for (const L of LANES) navBadge(LANE_BADGE[L.k], L.k === 'texts' ? c.textsOnly : c[L.k]); navBadge('nb-portal', c.portal); navBadge('nb-today', LANES.reduce((n, L) => n + c[L.k], 0) + d.items.filter((i) => i.lane === 'day').length); } catch {}
 }
 setInterval(() => { if (view === 'today') loadToday(); else if (!$('shell').classList.contains('hidden')) refreshTodayBadge(); }, 3 * 60000);
 window.api.onWatch((ev) => {

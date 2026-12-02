@@ -221,9 +221,8 @@ function paintSync(st) {
   const N = st.needs || {};
   // While Today's numbers are fresh, the sidebar shows exactly those (same counts as the lanes); otherwise the sync's.
   if (!(typeof laneCounts !== 'undefined' && laneCounts && Date.now() - laneCounts.at < 5 * 60000)) {
-    navBadge('nb-texts', N.texts); navBadge('nb-calls', N.calls); navBadge('nb-rx', ((st.rx || {}).count || 0) + ((st.rx || {}).work || 0)); navBadge('nb-faxes', (st.faxes || {}).count || 0); navBadge('nb-emails', emailTodo(st));
+    navBadge('nb-texts', N.texts); navBadge('nb-calls', N.calls); navBadge('nb-rx', ((st.rx || {}).count || 0) + ((st.rx || {}).work || 0)); navBadge('nb-faxes', (st.faxes || {}).count || 0); navBadge('nb-emails', emailTodo(st)); navBadge('nb-portal', (st.portal || {}).waiting || 0);
   }
-  navBadge('nb-portal', (st.portal || {}).waiting || 0);   // RxNT Portal Messages waiting for our reply
   paintSchedCount({ email: st.outboxEmail, text: st.outboxText });
   window.__lastSync = st;
   const G = st.gmail || {}, P = st.patients || {};
@@ -378,7 +377,9 @@ function paintZones() {
   const html = c.zones.map(([n, tz], i) => { const h = zoneNow(tz), late = h >= 18 || h < 8;
     return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
     + `<button class="dc-timer ${st.running ? 'on' : ''} ${st.paused ? 'paused' : ''}" id="dc-timer" title="${st.running ? 'Timer: pause, add time or stop' : 'Start a timer'}">${HOURGLASS}${st.running ? `<span><b>${tleft}</b><small>${st.paused ? 'paused' : 'left'}</small></span>` : '<span class="lbl">Timer</span>'}</button>`;
-  if ($('dc-row').innerHTML !== html) { $('dc-row').innerHTML = html;
+  const html2 = html + (st.running ? '<button class="dc-add" id="dc-add" title="Add 5 minutes">+5</button>' : '');
+  if ($('dc-row').innerHTML !== html2) { $('dc-row').innerHTML = html2;
+    if ($('dc-add')) $('dc-add').onclick = () => $('tm-add').click();
     $('dc-row').querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => zoneMenu(b, +b.dataset.z)));
     $('dc-timer').onclick = (e) => timerMenu(e.currentTarget); }
 }
@@ -396,7 +397,7 @@ function timerMenu(btn) {
   if (!st.running) { $('tm-start').onclick({ currentTarget: btn }); return; }
   const P = $('popover'), r = btn.getBoundingClientRect();
   P.dataset.owner = 'timer-run';
-  P.innerHTML = `<div class="menu"><button data-a="p">${st.paused ? 'Resume' : 'Pause'}</button><button data-a="add">Add 5 Minutes</button><button data-a="stop">Stop Timer</button></div>`;
+  P.innerHTML = `<div class="menu"><button data-a="p">${st.paused ? 'Resume' : 'Pause'}</button><button data-a="stop">Stop Timer</button></div>`;
   P.style.width = '180px'; P.style.left = `${Math.max(8, r.left)}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
   P.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; ({ p: $('tm-pause'), add: $('tm-add'), stop: $('tm-stop') })[b.dataset.a].click(); }));
 }

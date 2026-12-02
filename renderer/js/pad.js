@@ -17,7 +17,9 @@ const dueUrg = (i) => { if (!i.due || i.done) return ''; const late = (Date.now(
 async function loadChecklist(list) {
   clItems = list || await window.api.checklist();
   const open = clItems.filter((i) => !i.done);
-  $('cl-left').textContent = clItems.length ? `${open.length} left` : '';
+  // Progress ring: today's list done so far (finished today + still open).
+  const doneToday = clItems.filter((i) => i.done && i.doneAt && new Date(i.doneAt).toDateString() === new Date().toDateString()).length, tot = doneToday + open.length;
+  $('cl-left').innerHTML = tot ? `<span class="cl-ring" style="--p:${Math.round((doneToday / tot) * 100)}"></span>${doneToday} of ${tot} done` : '';
   if ($('pad-cl-count')) { $('pad-cl-count').textContent = open.length || ''; $('pad-cl-count').classList.toggle('hidden', !open.length); }
   if (!clItems.length) {
     $('cl-list').innerHTML = `<div class="cl-empty-state">${I.check}<b>Nothing on your list</b><span>Type a task below. Add a time like “at 3” or “tomorrow” and you'll get a reminder.</span></div>`;
@@ -29,7 +31,7 @@ async function loadChecklist(list) {
   $('cl-list').innerHTML = (tops.length ? '<p class="cl-sec">Top 3 today</p>' : '') + shown.map((i, n) => {
     const sep = tops.length && !i.top && (n === 0 || clItems[n - 1].top) ? '<p class="cl-sec">Everything else</p>' : '';
     const carried = !i.done && new Date(i.at).toDateString() !== new Date().toDateString();
-    return `${sep}<div class="cl-item ${i.done ? 'done' : ''} ${i.top ? 'top' : ''} ${dueUrg(i) ? 'late-' + dueUrg(i) : ''}" data-id="${esc(i.id)}" draggable="${i.done || !all ? 'false' : 'true'}">
+    return `${sep}<div class="cl-item ${i.done ? 'done' : ''} ${i.done && i.doneAt && Date.now() - new Date(i.doneAt) < 3000 ? 'inked' : ''} ${i.top ? 'top' : ''} ${dueUrg(i) ? 'late-' + dueUrg(i) : ''}" data-id="${esc(i.id)}" draggable="${i.done || !all ? 'false' : 'true'}">
       <span class="grip" title="Drag to reorder"></span>
       <label class="check"><input type="checkbox" ${i.done ? 'checked' : ''}><span></span></label>
       <span class="txt ${i.link ? 'linked' : ''}">${esc(i.text)}

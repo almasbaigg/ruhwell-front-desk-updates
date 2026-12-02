@@ -802,14 +802,14 @@ async function ghTidy(who, dev) {
 // Problem or Idea: the note (scrubbed) plus context that helps fix it without patient details: what was on screen,
 // the last steps (button names only), recent errors from the log, account states, window size.
 function reportText(note, screen, extra, shotNames) {
-  const kind = extra.kind === 'idea' ? 'IDEA' : 'PROBLEM';
+  // One box (Almas, Dec 2): no problem/idea label.
   const t0 = Date.now() - 30 * 60000, fmt = (t) => new Date(t).toTimeString().slice(0, 8);
   const steps = recentSteps.filter(([t]) => t >= t0).slice(-25).map(([t, k]) => `  ${fmt(t)} ${k}`).join('\n') || '  (none)';
   let logs = ''; try { const now = new Date(), hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, from = new Date(t0), fhm = `${String(from.getHours()).padStart(2, '0')}:${String(from.getMinutes()).padStart(2, '0')}`;
     logs = diagLines(1).map((x) => x.line.replace(/\r$/, '')).filter((l) => l.slice(0, 5) >= fhm && l.slice(0, 5) <= hm && !/^\S+ ui +(screen|display)/.test(l)).slice(-40).join('\n'); } catch {}
   let accts = ''; try { const st = syncStatus(); accts = Object.entries(st.accounts || {}).map(([k, a]) => `  ${k}: ${a && a.state}`).join('\n'); } catch {}
   const ctx = String(extra.context || '').replace(/[^\w :=,.\-|/]/g, '').slice(0, 300);
-  return [`${kind} (Problem or Idea)`, `Screen: ${String(screen).replace(/[^\w -]/g, '').slice(0, 30)}${ctx ? ` · ${ctx}` : ''}`,
+  return [`PROBLEM OR IDEA`, `Screen: ${String(screen).replace(/[^\w -]/g, '').slice(0, 30)}${ctx ? ` · ${ctx}` : ''}`,
     `What happened / idea:\n${scrubNote(note)}`, extra.expected ? `What was expected:\n${scrubNote(extra.expected)}` : '',
     shotNames.length ? `Screenshots: ${shotNames.join(', ')}` : '',
     `Version ${app.getVersion()} · ${process.platform === 'darwin' ? 'Mac' : 'PC'} ${require('os').release()} · window ${win && !win.isDestroyed() ? win.getSize().join('x') : '?'} · zoom ${win && !win.isDestroyed() ? win.webContents.getZoomFactor() : '?'}`,

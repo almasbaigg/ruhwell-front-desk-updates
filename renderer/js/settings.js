@@ -343,11 +343,9 @@ function reportProblem() {
   const screen = typeof view === 'string' ? view : '';
   // What was on screen, as tab and filter names only.
   const context = [...document.querySelectorAll(`#view-${screen} .seg-toggle button.on, #view-${screen} .cat-chip.on, #view-${screen} .tabs button.on`)].map((b) => (b.dataset.f || b.dataset.c || b.textContent || '').trim().slice(0, 20)).filter(Boolean).join(', ') + (document.querySelector('#overlay:not(.hidden) .em-compose') ? ' | compose open' : '');
-  let kind = 'problem'; const shots = [];
+  const kind = ''; const shots = [];
   openModal(`<h2>Problem or Idea</h2>
-    <div class="seg-toggle rp-kind"><button data-k="problem" class="on">Problem</button><button data-k="idea">Idea</button></div>
-    <label class="rp-l">What happened?<textarea id="rp-note" rows="4" maxlength="4000" placeholder="What you did and what went wrong"></textarea></label>
-    <label class="rp-l" id="rp-exp-l">What did you expect? <em>(optional)</em><textarea id="rp-exp" rows="2" maxlength="1000" placeholder="What should have happened"></textarea></label>
+    <label class="rp-l">What's on your mind?<textarea id="rp-note" rows="5" maxlength="4000" placeholder="Something that went wrong, or an idea for the app"></textarea></label>
     <div class="rp-shots" id="rp-shots"><button class="btn small" id="rp-cap">${I.eye || ''}Capture Screenshot</button><button class="btn small" id="rp-file">Attach Image</button><span class="muted small">or paste / drop a screenshot</span></div>
     <div class="rp-thumbs" id="rp-thumbs"></div>
     <p class="muted small">The app adds the screen, your last clicks and any recent errors. No patient names in the text. Screenshots can show patient details and go to your private repository.</p>
@@ -356,8 +354,6 @@ function reportProblem() {
   const paint = () => { $('rp-thumbs').innerHTML = shots.map((s, i) => `<span class="rp-thumb"><img src="${s}"><button data-i="${i}" title="Remove">×</button></span>`).join('');
     $('rp-thumbs').querySelectorAll('button').forEach((b) => (b.onclick = () => { shots.splice(+b.dataset.i, 1); paint(); })); };
   const addFile = (f) => { if (!f || !/^image\//.test(f.type) || shots.length >= 4) return; const r = new FileReader(); r.onload = () => { shots.push(String(r.result)); paint(); }; r.readAsDataURL(f); };
-  M.querySelectorAll('.rp-kind button').forEach((b) => (b.onclick = () => { kind = b.dataset.k; M.querySelectorAll('.rp-kind button').forEach((x) => x.classList.toggle('on', x === b));
-    $('rp-exp-l').classList.toggle('hidden', kind === 'idea'); $('rp-note').placeholder = kind === 'idea' ? 'What would make the app better?' : 'What you did and what went wrong'; M.querySelector('.rp-l').firstChild.textContent = kind === 'idea' ? 'Your idea' : 'What happened?'; }));
   M.addEventListener('paste', (e) => { for (const it of e.clipboardData.items) if (it.type.startsWith('image/')) { addFile(it.getAsFile()); e.preventDefault(); } });
   M.addEventListener('dragover', (e) => e.preventDefault());
   M.addEventListener('drop', (e) => { e.preventDefault(); [...e.dataTransfer.files].forEach(addFile); });
@@ -368,7 +364,7 @@ function reportProblem() {
   $('rp-cancel').onclick = closeModal;
   $('rp-send').onclick = async () => {
     const note = $('rp-note').value.trim(); if (!note) { $('rp-note').focus(); return; }
-    const expected = kind === 'problem' ? $('rp-exp').value.trim() : '';
+    const expected = '';
     const go = () => bg(shots.length ? 'Sending your report and screenshots' : 'Sending your report', async () => { const r = await window.api.ghReport({ note, screen, kind, expected, context, shots }); if (r && r.error) throw new Error(r.error); return r; }, 'Sent. Thanks').then(paintGh);
     const g = await window.api.ghStatus().catch(() => ({}));
     closeModal();

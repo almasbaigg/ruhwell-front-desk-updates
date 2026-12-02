@@ -18,7 +18,7 @@ function renderPortal() {
   $('pm-list').innerHTML = pmData.error && !all.length ? `<div class="all-clear small-clear"><b>Couldn't read RxNT messages</b><span>Check that RxNT is signed in (Settings → Accounts).</span></div>`
     : list.length ? list.map((c) => { const day = dayLabel(c.at), sep = day !== lastDay ? `<p class="list-day">${esc(day)}</p>` : ''; lastDay = day;
       const h = hoursSince(c.at), wait = pmFilter === 'needs' ? `<span class="wait u-${h >= 24 ? 'red' : h >= 4 ? 'amber' : 'green'}">${esc(waitLabel(c.at))}</span>` : `<span class="when">${esc(shortWhen(c.at))}</span>`;
-      return `${sep}<button class="trow-btn ${pmOpen === c.id ? 'active' : ''} ${c.unread ? 'unread' : ''}" data-id="${esc(c.id)}"><span class="avatar">${esc(pmInitials(c.title))}</span>
+      return `${sep}<button class="trow-btn ${String(pmOpen) === String(c.id) ? 'active' : ''} ${c.unread ? 'unread' : ''}" data-id="${esc(c.id)}"><span class="avatar">${esc(pmInitials(c.title))}</span>
         <span class="mid"><b class="nm-line"><span class="nm">${esc(c.title)}</span>${c.unread ? '<i class="dot-new"></i>' : ''}${c.needsReply && !c.done ? '<span class="rstat wait">Needs Reply</span>' : ''}</b><span class="prev">${esc(String(c.excerpt || '').slice(0, 70))}</span></span>${wait}</button>`; }).join('')
     : q ? `<div class="all-clear small-clear no-match"><b>No matches for “${esc(q)}”</b><span>Try part of the name or message.</span></div>`
     : `<div class="all-clear small-clear">${I.check}<b>${pmFilter === 'needs' ? 'Nothing waiting for a reply' : 'No portal messages yet'}</b></div>`;
@@ -27,7 +27,8 @@ function renderPortal() {
 }
 const pmInitials = (t) => String(t || '?').split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 async function openPortal(id, keep) {
-  const c = (pmData.conversations || []).find((x) => x.id === id) || { id, title: 'Patient' };
+  // Ids come back from the list as text: compare as text (a number/text mismatch showed "Patient" and no Mark Done).
+  const c = (pmData.conversations || []).find((x) => String(x.id) === String(id)) || { id, title: 'Patient' };
   const draft = keep && pmOpen === id && $('pm-text') ? $('pm-text').value : '';
   pmOpen = id; renderPortal();
   if (!keep) $('pm-pane').innerHTML = '<div class="fx-loading"><span class="spin"></span>Opening conversation…</div>';
@@ -40,7 +41,7 @@ async function openPortal(id, keep) {
     return `${sep}<div class="bubble-row ${m.mine ? 'out' : 'in'}"><div class="bubble">${esc(m.text)}</div><span class="meta-line">${esc(fmtTime(d))}${m.mine ? ' · RxNT admin' : ''}</span></div>`; }).join('');
   $('pm-pane').innerHTML = `
     <div class="convo-head"><div class="ch-who"><span class="avatar">${esc(pmInitials(c.title))}</span><div><h2>${esc(c.title)}</h2><p class="muted small">RxNT portal</p></div></div>
-      <div class="row-gap">${c.needsReply && !c.done ? `<button class="btn" id="pm-done">${I.check}Mark Done</button>` : ''}</div></div>
+      <div class="row-gap">${c.done || !c.needsReply ? `<span class="done-pill">${I.check}Done</span>` : `<button class="btn" id="pm-done" title="Already handled (in RxNT or elsewhere)">${I.check}Mark Done</button>`}</div></div>
     <div class="convo-body" id="pm-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No messages yet.</p>'}</div>
     <div class="convo-foot"><textarea id="pm-text" rows="3" maxlength="4000" placeholder="Write a reply…"></textarea><div class="row-gap foot-actions"><span class="from-chip">${I.msg}Replies as the RxNT admin account</span><span style="flex:1"></span><button class="btn primary" id="pm-review">${I.send}Review Reply</button></div></div>`;
   $('pm-text').value = draft;

@@ -380,6 +380,20 @@ Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-v
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
 
+## 3.7.0 (Windows + Mac)
+- Sidebar: never shifts sideways or clips (a badge sticking out let it scroll and cut off the clock and labels on wide windows); long names shorten with "…" and counts stay inside; smaller clock; narrow windows show a mini dial and the timer only. Wide screens use more of the width.
+- Names and order (one order everywhere): Calls, Texts, Patient Portal, Faxes, Emails, RxNT Tasks in the sidebar; Today lanes Calls, Messages, Faxes, Emails, RxNT Tasks. "RxNT" is now "RxNT Tasks" (page and lane); "RxNT Portal Messages" is "Patient Portal" in the sidebar.
+- Messages lane: texts and portal messages share one lane but never mix: a "Texts 2 | Portal 1" switch in the lane header (opens on whichever has the longest wait). Portal messages left the RxNT Tasks lane. Sidebar Texts and Patient Portal keep their own counts.
+- Lane cards are two lines (name, one tag, how long it waited / a one-line preview); hovering a card shows the whole text in place. More cards fit in each lane.
+- Patient Portal: an open conversation shows the patient's name and Mark Done (it showed "Patient" and no button).
+- Today: the pale box with a hard edge behind the lanes is gone (the lane row was clipping the lanes' shadows).
+- Bottom row: soft washes — Patients Today teal mist, Checklist light sage, Notes a warm cream-yellow notebook page with faint rules and the red margin line (the strip on top is gone).
+- Patients Today: a thin terracotta "now" line between visits at the current time; the next visit is highlighted; earlier ones are quieter.
+- Checklist: a progress ring "2 of 5 done" in the header; ticking a task draws a sage pen line through it; times late by an hour turn terracotta.
+- Timer: a visible "+5" button next to the running timer; pause and stop are behind a tap on the timer.
+- Schedule send buttons no longer flash on hover (they just darken a little), and read "Review: Ask for a Google Review" (they open a review).
+- Problem or Idea: one box, "What's on your mind?", then screenshots and Send.
+
 ## 3.6.0 (Windows + Mac)
 - Clock: a porcelain analogue dial with all 60 minute marks (teal 12/3/6/9 and numerals, teal hands, sweeping terracotta second hand; brand colours only). Under it the home city (tap to rename; College Station) and the day and date in terracotta. Below, a sage box with another city's time (Las Vegas; deep teal after 6 PM there); tap it to change the city, add a second one, or remove it. The office-hours bar is gone.
 - Timer moved into the clock: a terracotta "Timer" button (hourglass) beside the city box opens the timer menu. While running, a terracotta ring around the dial shrinks with the time left, the time left shows in the lower half of the dial (bouncing in the last minute), and the button turns solid terracotta reading "12:04 left" (never mistaken for a city's time). Tap it or the dial to pause, add 5 minutes or stop. The separate Timer at the top is gone. Timer menu: the custom minutes box has room ("20 min") and the button just says Start.
