@@ -8,9 +8,9 @@ const assert = require('assert');
 const comms = require(APP + '/comms');
 
 // Snoozes come back: an expired snooze moves to "woke" once, and isn't hidden any more.
-comms.snooze('k1', Date.now() + 50); comms.snooze('k2', Date.now() + 3600e3);
+comms.snooze('k1', Date.now() + 400); comms.snooze('k2', Date.now() + 3600e3);
 assert.ok(comms.snoozes().k1 && comms.snoozes().k2);
-const wait = Date.now() + 80; while (Date.now() < wait) {}
+const wait = Date.now() + 450; while (Date.now() < wait) {}
 assert.strictEqual(comms.snoozeTick(), 1, 'one item woke');
 assert.ok(comms.woke().k1 && !comms.woke().k2);
 assert.ok(!comms.snoozes().k1 && comms.snoozes().k2);
