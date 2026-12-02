@@ -43,6 +43,9 @@ const inapp = require('./inapp');
 const ocr = require('./ocr');
 const gmail = require('./gmail');
 const gapi = require('./gmailapi');
+// Emails from patients always count as To Do, whatever Gmail's category (kept for a minute; the list is local).
+{ let kc = null, kAt = 0; gapi.setKnown(() => { if (kc && Date.now() - kAt < 60000) return kc; kAt = Date.now(); kc = new Set();
+  try { for (const p of Object.values(store.patients.all() || {})) for (const e of [p.email, p.emailTyped]) if (e) kc.add(String(e).trim().toLowerCase()); } catch {} return kc; }); }
 const outbox = require('./outbox');
 const { diag, prune: pruneDiag, bundle: diagBundle, scrub, rawLines: diagLines } = require('./diag');
 // Email: Google's own sign-in once the key file is loaded (read, reply, send from hello@); before that, the old inbox count.
@@ -185,8 +188,10 @@ ipcMain.handle('rxnt:forgetLogin', () => rxnt.forgetLogin(pid()));
 // so it can be compared with the phone app once.
 ipcMain.handle('rxnt:totp:has', () => !!rxnt.savedTotp(pid()));
 ipcMain.handle('rxnt:totp:set', (_e, key) => {
-  const id = pid(); const code = rxnt.saveTotp(id, key);
-  if (!code) return { error: "That doesn't look like an authenticator setup key." };
+  const id = pid();
+  if (!rxnt.parseTotpKey(key)) { const p = rxnt.totpProblem(key); diag('rxnt', 'authenticator key refused', { shape: p.shape }); return { error: p.why }; }
+  let code = ''; try { code = rxnt.saveTotp(id, key); } catch (e) { diag('rxnt', 'authenticator key not saved', { why: e.message }); }
+  if (!code) { diag('rxnt', 'authenticator key not saved', { why: 'not stored' }); return { error: "The key couldn't be saved on this computer. Try again, or send a Problem report." }; }
   diag('rxnt', 'authenticator key saved'); rxnt.clearCodeWait(id);
   if (!store.settings.get().rxntConnected?.[id] && rxnt.savedLogin(id)) rxnt.autoSignIn(id).catch(() => {});
   return { ok: true, code };
@@ -313,15 +318,15 @@ ipcMain.handle('rxnt:signin', async () => {
   activity.add('RxNT', 'sign-in', {}, !!ok);
   diag('rxnt', ok ? 'signed in' : 'sign-in not finished');
   if (ok) {
-    rxntNeeds = ''; rxStepNotified = 0; setUserOut('rxnt', false); rxnt.clearCodeWait(pid());
+    rxntNeeds = ''; rxStepNotified = 0; setUserOut('rxnt', false); rxnt.clearCodeWait(pid()); restartRxntReads('signed in again');
     setRxntFlag(pid(), true); rxnt.keepSignedIn(pid()); if (rx.win && !rx.win.isDestroyed()) rx.win.destroy(); rx.win = null; watcher.reschedule();
     // Fresh start for RxNT: old failures cleared, schedule + prescriptions + portal read once the session settles.
     for (const k of ['schedule', 'rx', 'portal']) { fails[k] = 0; lastErr[k] = ''; lastSync[k] = 0; }
-    setTimeout(() => preload(), 1500); setTimeout(() => syncDue(0), 5000); setTimeout(syncPatientsNow, 8000);
+    setTimeout(() => preload(), 1500); setTimeout(() => syncDue(0), 2000); setTimeout(syncPatientsNow, 8000);
   }
   return ok;
 });
-ipcMain.handle('rxnt:logout', async () => { await rxnt.logout(pid()); setRxntFlag(pid(), false); setUserOut('rxnt', true); return true; });
+ipcMain.handle('rxnt:logout', async () => { restartRxntReads('signed out'); await rxnt.logout(pid()); setRxntFlag(pid(), false); setUserOut('rxnt', true); return true; });
 // ---------- One shared RxNT reader window, with a queue so jobs never collide ----------
 const rx = { win: null, pid: null, high: [], low: [], busy: false };
 function reader() {
@@ -1119,6 +1124,9 @@ const normalEvery = (k) => (busyNow() ? PLAN[k][0] : PLAN[k][1]);
 const inflight = {}, runGen = {};   // runGen: bumped when a run starts or times out; late results from an older run are dropped
 // When a part gives up (time limit or a long sleep), its hidden window is closed so the next run isn't "busy".
 const ABORT = { rx: () => rxnt.abortPending(), faxes: () => faxes.abort(), schedule: () => { if (rx.win && !rx.win.isDestroyed()) rx.win.destroy(); rx.win = null; } };
+// Signing RxNT out or in: reads already running belong to the old session and would wait out their time limit
+// (4 min seen Dec 1). They're ended at once (not counted as failures) so fresh reads can start right away.
+function restartRxntReads(why) { for (const k of ['schedule', 'rx', 'portal']) { const m = runMeta[k]; if (m && m.expire) { diag(k, 'stopped', { why }); m.expire(why, true); } } }
 // Keep macOS from napping the app while a sync runs (App Nap froze hidden windows for minutes).
 let napBlock = null;
 function napGuard() { const busy = Object.keys(inflight).length > 0; if (busy && napBlock === null) napBlock = powerSaveBlocker.start('prevent-app-suspension'); else if (!busy && napBlock !== null) { try { powerSaveBlocker.stop(napBlock); } catch {} napBlock = null; } }
@@ -1130,11 +1138,11 @@ function runPart(k, how = 'timer') {
   const t0 = Date.now(); let timer;
   const deadline = new Promise((res) => {
     let expired = false;
-    const expire = (why) => {
+    const expire = (why, quiet) => {
       if (expired || runMeta[k]?.expire !== expire) return;
       expired = true;
       runGen[k] = (runGen[k] || 0) + 1;
-      res({ error: why });
+      res(quiet ? { skipped: why } : { error: why });
       try { ABORT[k]?.(); } catch {}
     };
     runMeta[k] = { t0, expire };
@@ -1225,7 +1233,10 @@ ipcMain.handle('sync:part', async (_e, k) => {
   if (!sourceOn(k)) return { ok: true, off: true };
   if (partReason(k) === 'sign-in needed') { fails[k] = (fails[k] || 0) + 1; return { ok: false, reason: 'sign-in needed' }; }
   // Joins a run already in progress and reports that run's real result.
-  const o = await runPart(k, 'manual');
+  let o = await runPart(k, 'manual');
+  // One quiet retry before showing a problem (RxNT is often just slow on the first read after a restart);
+  // sign-in problems are shown at once, since a retry can't fix them.
+  if (o.kind === 'failed' && !/sign|password|code|step/i.test(o.why || '')) o = await runPart(k, 'retry');
   if (o.kind === 'verified') return { ok: true, reason: '' };
   if (o.kind === 'skipped') return { ok: false, soft: true, reason: o.why === 'already running' ? 'still checking' : o.why };
   return { ok: false, reason: partReason(k) };

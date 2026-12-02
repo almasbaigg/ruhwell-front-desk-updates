@@ -2680,3 +2680,7 @@ button.ch-who:hover h2 { color: var(--teal); text-decoration: underline; text-un
 .rx-row.flash { animation: sec-flash 1.6s ease; }
 .ev.ev-x { overflow: hidden; } .ev.ev-x b, .ev.ev-x span { font-size: 0 !important; } .ev.ev-x { background: repeating-linear-gradient(135deg, #f3eee8 0 4px, #e9e2d9 4px 8px) !important; border-color: #ddd3c6 !important; }
 .fx-page-wait{background:#fff;box-shadow:0 0 0 1px var(--line,#e5e5e5)}
+.ask-msg{white-space:pre-line}
+/* Sidebar number circles: digits exactly centered (fixed box, flex centering, tabular digits). */
+.sidebar .nav .badge:not(.hidden), .sidebar .nav [id^="nb-"]:not(.hidden) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; line-height: 1; font-variant-numeric: tabular-nums; text-align: center; }
+@media (max-width: 1360px) { .sidebar .nav .badge:not(.hidden), .sidebar .nav [id^="nb-"]:not(.hidden) { min-width: 17px; height: 17px; padding: 0 4px; } }

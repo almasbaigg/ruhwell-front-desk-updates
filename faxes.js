@@ -22,9 +22,10 @@ const status = () => ({ ...last, count: list().filter((f) => f.status === 'new')
 
 function makeWindow(show, parent) {
   const win = new BrowserWindow({
-    show, parent, modal: !!parent, width: 1200, height: 860, title: 'Sign in to Doximity', autoHideMenuBar: true,
+    show, parent, modal: require('./winbits').modalFor(parent), width: 1200, height: 860, title: 'Sign in to Doximity', autoHideMenuBar: true,
     webPreferences: { partition: PART, contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
+  require('./winbits').addControls(win);
   win.webContents.setWindowOpenHandler(({ url }) => { if (AUTH_OK.test(url)) win.loadURL(url).catch(() => {}); return { action: 'deny' }; });
   return win;
 }

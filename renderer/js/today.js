@@ -71,6 +71,18 @@ async function gatherToday() {
     const unk = c.who.kind === 'unknown'; if (unk && Date.now() - new Date(c.at) > WEEK) continue;
     items.push({ key: 'c:' + c.phone, lane: 'calls', phone: c.phone, voicemail: !!c.voicemail, unk, sec: unk ? 'callers' : 'patients', at: c.at, kind: 'call', icon: I.phone, title: c.who.name || fmtPhone(c.phone), sub: `${c.voicemail ? 'Voicemail' + (c.transcription ? `: “${clip(c.transcription, 70)}”` : '') : 'Missed call'} · ${ago(c.at)}`, action: ['Text Back', () => { go('texts'); openThread(c.phone); }, 'phone'], open: () => focusCall(c.phone), done: () => window.api.markDone('c', c.phone) });
   }
+  // Nothing hidden for good: calls and texts from numbers marked spam this week are counted once, so a wrong spam
+  // mark gets noticed. "Done here" or Later hides this count; a new one comes back.
+  { const sc = calls.filter((c) => c.spam && c.inbound).length, stx = texts.filter((t) => t.spam && t.lastIn && Date.now() - new Date(t.lastIn.at) < WEEK).length;
+    if (sc + stx) { const parts = [sc && `${sc} call${sc > 1 ? 's' : ''}`, stx && `${stx} text${stx > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+      const look = () => { go(sc ? 'calls' : 'texts'); setTimeout(() => { const b = document.querySelector(`#${sc ? 'ca' : 'tx'}-filter button[data-f="spam"]`); if (b) b.click(); }, 200); };
+      items.push({ key: `spamwk:${sc}:${stx}`, lane: sc ? 'calls' : 'texts', doneHere: true, info: true, sec: 'callers', at: new Date().toISOString(), kind: sc ? 'call' : 'text', icon: I.phone, urg: 'green',
+        title: `${parts} from spam numbers`, sub: 'This week · check none were marked spam by mistake', action: ['Look', look, 'eye'], open: look }); } }
+  // Emails Gmail sorted out of To Do (updates, promotions, social) are counted, never silently dropped.
+  { const n = st && st.gmail && st.gmail.connected ? st.gmail.todoOthers || 0 : 0;
+    if (n) { const look = () => { go('emails'); setTimeout(() => { const b = document.querySelector('#em-filter button[data-f="all"]'); if (b) b.click(); }, 200); };
+      items.push({ key: `emo:${n}`, lane: 'emails', doneHere: true, info: true, sec: 'emails', at: new Date(Date.now() - 864e5).toISOString(), kind: 'email', icon: I.mail, urg: 'green',
+        title: `${n} other email${n > 1 ? 's' : ''}`, sub: 'Updates, promotions, social · last 2 weeks', action: ['Look', look, 'mail'], open: look }); } }
   // RxNT portal messages from patients (the RxNT sidebar chat); replies happen in RxNT
   for (const c of (portal.conversations || []).filter((x) => x.needsReply && !x.done)) {
     items.push({ key: 'p:' + c.id, lane: 'rxnt', sec: 'rx', at: c.at, kind: 'portal', icon: I.msg, title: c.title, tag: 'Portal message', sub: `“${clip(c.excerpt, 90)}” · ${ago(c.at)}`, action: ['Open in RxNT', () => window.api.openRxnt('messages'), 'link'], open: () => window.api.openRxnt('messages'), done: () => window.api.portalDone(c.id) });
@@ -231,7 +243,7 @@ const LANE_BADGE = { calls: 'nb-calls', texts: 'nb-texts', faxes: 'nb-faxes', rx
 const MINS = { call: 3, text: 2, email: 3, fax: 1.5, rx: 2, portal: 2, change: 2, batch: 3, fix: 2 };
 let laneForce = false, laneCounts = null, todayLater = [], laneHold = null, lanePending = null;
 function laneCountsFrom(d) {
-  const by = {}; for (const L of LANES) by[L.k] = d.items.filter((i) => i.lane === L.k).length;
+  const by = {}; for (const L of LANES) by[L.k] = d.items.filter((i) => i.lane === L.k && !i.info).length;   // info lines (spam count, other emails) never count
   // Emails: everything in the inbox (not only the newest few shown), less what's on Later.
   const G = (d.st || {}).gmail || {};
   if (G.connected && G.todo != null) by.emails = Math.max(by.emails, G.todo - d.later.filter((i) => i.lane === 'emails').length);
@@ -277,7 +289,7 @@ function paintFocus(d, counts, total, doneN) {
 // Next up: the single most urgent thing, with its channel shown by the icon (message, phone, envelope, fax).
 const ACT_IC = { msg: () => I.msg, phone: () => I.phone, mail: () => I.mail, fax: () => FAX_IC, link: () => I.ext || '' };
 function paintNext(d) {
-  const el = $('today-next'), top = d.items.find((i) => i.lane !== 'day') || null;
+  const el = $('today-next'), top = d.items.find((i) => i.lane !== 'day' && !i.info) || null;
   if (!top) { el.innerHTML = ''; return; }
   const quick = MINS[top.kind] && MINS[top.kind] <= 2 ? 'about 2 min' : '';
   const waited = top.at && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
@@ -306,7 +318,7 @@ function paintLanes(d, counts) {
   el.innerHTML = groupChips(LANES.map((L, li) => {
     const n = counts[L.k];
     if (!n) return `<button class="lane-chip lc-${L.k}" data-view="${L.view}"><span class="lc-ic">${I.check}</span>${esc(L.name)} clear</button>`;
-    const list = d.items.filter((i) => i.lane === L.k).slice(0, 8);   // trimmed to what fits after drawing (fitLanes)
+    const list = d.items.filter((i) => i.lane === L.k).sort((a, b) => (a.info ? 1 : 0) - (b.info ? 1 : 0)).slice(0, 8);   // trimmed to what fits after drawing (fitLanes)
     return `<section class="lane ln-${L.k}" style="--i:${li}"><button class="ln-head" data-view="${L.view}"><span class="ln-ic">${L.ic()}</span><b>${esc(L.name)}</b><em>${n}</em></button>
       <div class="ln-items">${list.map((it) => `<div class="ln-item u-${it.urg} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
         <div class="lni-t"><b>${esc(it.title)}</b>${it.tag ? `<i class="lni-tag">${esc(it.tag)}</i>` : ''}</div><p>${esc(it.sub)}</p>

@@ -126,10 +126,10 @@ async function check() {
     const [prof, inbox, sa] = await Promise.all([api('/profile'), api('/labels/INBOX'), api('/settings/sendAs')]);
     const hello = (sa.sendAs || []).find((x) => x.sendAsEmail.toLowerCase() === SENDER);
     // The newest few inbox emails for Today's Emails lane (in memory only; same cache as the Emails list).
-    const todoL = await list({ folder: 'todo', max: 50 }).catch(() => null);
+    const todoL = await list({ folder: 'todo', max: 100 }).catch(() => null);
     const mine = (m) => m.from.email === SENDER || m.from.email === String(prof.emailAddress || '').toLowerCase();
     const top = todoL ? { items: todoL.items.filter((m) => !mine(m)) } : null;
-    last = { connected: true, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, todo: top ? top.items.length : (last.todo != null ? last.todo : null), todoMore: !!(todoL && todoL.next), at: new Date().toISOString(), error: null,
+    last = { connected: true, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, todo: top ? top.items.length : (last.todo != null ? last.todo : null), todoOthers: todoL ? todoL.others || 0 : (last.todoOthers || 0), todoMore: !!(todoL && todoL.more), at: new Date().toISOString(), error: null,
       top: top ? top.items.slice(0, 5).map((m) => ({ id: m.id, from: m.from.name || m.from.email, subject: m.subject, snippet: m.snippet, at: m.at, unread: m.unread })) : (last.top || []),
       sendAs: hello ? { email: hello.sendAsEmail, name: hello.displayName || '', ok: hello.isPrimary || hello.verificationStatus === 'accepted' || !hello.verificationStatus } : null };
   } catch (e) { last = { ...last, connected: e.code !== 'SIGNED_OUT', error: e.code === 'SIGNED_OUT' ? 'signin' : 'failed', at: new Date().toISOString() }; }
@@ -147,11 +147,11 @@ async function pool(items, n, fn) { const out = new Array(items.length); let i =
 const metaCache = new Map();
 // "To do" email: in the inbox, from the last 14 days, not sent by us, not promotions/social. The inbox's full size
 // (hundreds of old threads never archived) is not a to-do list.
-const TODO_Q = 'newer_than:14d -from:me category:primary';   // Gmail's own sorting: only Primary (not Promotions, Social, Updates, Forums)
+const TODO_Q = 'newer_than:14d -from:me';   // Gmail's own sorting: only Primary (not Promotions, Social, Updates, Forums)
 // folder: inbox | sent | all ; q: Gmail search words
 async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {}) {
   const p = new URLSearchParams({ maxResults: String(max) });
-  if (folder === 'todo') { p.set('labelIds', 'INBOX'); p.set('q', TODO_Q); }
+  if (folder === 'todo') { p.set('labelIds', 'INBOX'); p.set('q', TODO_Q); p.set('maxResults', '100'); }
   else if (folder === 'inbox') p.set('labelIds', 'INBOX'); else if (folder === 'sent') p.set('labelIds', 'SENT'); else if (folder === 'spam') { p.set('labelIds', 'SPAM'); p.set('includeSpamTrash', 'true'); } else if (folder === 'unread') { p.set('labelIds', 'INBOX'); p.set('q', 'is:unread'); }
   if (q) p.set('q', [p.get('q'), q].filter(Boolean).join(' '));
   if (pageToken) p.set('pageToken', pageToken);
@@ -164,13 +164,32 @@ async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {})
   // Any that didn't load get one more try; if some still fail, say how many (never a silently shorter list).
   for (let k = 0; k < ids.length; k++) if (!threads[k]) threads[k] = await meta(ids[k]);
   const missing = threads.filter((t) => !t).length;
-  return { next: r.nextPageToken || '', missing, items: threads.filter(Boolean).map((t) => {
+  const items = threads.filter(Boolean).map((t) => {
     const msgs = t.messages || [], lastM = msgs[msgs.length - 1] || {}, first = msgs[0] || {};
     const from = addr(hdr(lastM, 'From')), to = addr(hdr(lastM, 'To'));
     return { id: t.id, subject: hdr(first, 'Subject') || '(no subject)', from, to, count: msgs.length, snippet: lastM.snippet || '',
       at: new Date(Number(lastM.internalDate) || Date.now()).toISOString(), unread: msgs.some((m) => (m.labelIds || []).includes('UNREAD')),
-      inbox: msgs.some((m) => (m.labelIds || []).includes('INBOX')), attach: msgs.some((m) => (m.labelIds || []).includes('HAS_ATTACHMENT')) || false };
-  }) };
+      labels: [...new Set(msgs.flatMap((m) => m.labelIds || []))], inbox: msgs.some((m) => (m.labelIds || []).includes('INBOX')), attach: msgs.some((m) => (m.labelIds || []).includes('HAS_ATTACHMENT')) || false };
+  });
+  items.forEach((m) => { m.cat = catOf(m.labels); });
+  if (folder !== 'todo') return { next: r.nextPageToken || '', missing, items };
+  // To Do: Gmail's own sorting first (Primary), plus anything Gmail marked important or starred, from a patient,
+  // or about clinic business (prior auths, refills, records...). The rest stays in Inbox and is counted, not hidden.
+  const todo = items.filter(isTodo);
+  return { next: '', missing, items: todo, others: items.length - todo.length, more: !!r.nextPageToken };
+}
+const CATS = { CATEGORY_PROMOTIONS: 'promotions', CATEGORY_UPDATES: 'updates', CATEGORY_SOCIAL: 'social', CATEGORY_FORUMS: 'forums' };
+const catOf = (labels) => { for (const l of labels || []) if (CATS[l]) return CATS[l]; return 'primary'; };
+let known = () => new Set();
+const setKnown = (fn) => { known = fn; };
+const CLINIC = /prior auth|authori[sz]ation|refill|prescription|pharmacy|insurance|denial|denied|appeal|\beob\b|medical records|records request|subpoena|attorney|referral|lab results?|appointment|reschedul|urgent|\bdea\b|board of|audit|credential|medicare|medicaid/i;
+const PROMO = /unsubscribe|webinar|newsletter|% off|\bsale\b|deal|save \$|limited time/i;
+function isTodo(m) {
+  const L = m.labels || [];
+  if (m.cat === 'primary' || L.includes('STARRED') || (L.includes('IMPORTANT') && m.cat !== 'promotions')) return true;
+  if (known().has(String(m.from.email || '').toLowerCase())) return true;
+  const t = `${m.subject} ${m.snippet}`;
+  return CLINIC.test(t) && !PROMO.test(t);
 }
 function walkParts(part, out) {
   if (!part) return out;
@@ -243,4 +262,4 @@ async function send(msg) {
   return { id: r.id, threadId: r.threadId };
 }
 
-module.exports = { loadKeyFile, hasKey, connected, signIn, signOut, check, status, list, thread, attachment, markRead, archive, unarchive, spam, notSpam, send, mime, plain, validEmail, SENDER, GmailError };
+module.exports = { setKnown, isTodo, catOf, loadKeyFile, hasKey, connected, signIn, signOut, check, status, list, thread, attachment, markRead, archive, unarchive, spam, notSpam, send, mime, plain, validEmail, SENDER, GmailError };

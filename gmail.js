@@ -43,7 +43,7 @@ async function check() {
 // Opens Google's sign-in; finishes once Gmail's inbox loads.
 function signIn(parent) {
   return new Promise((resolve) => {
-    const win = new BrowserWindow({ width: 520, height: 720, parent, modal: !!parent, title: 'Sign in to Gmail', autoHideMenuBar: true, webPreferences: { partition: PART } });
+    const win = new BrowserWindow({ width: 520, height: 720, parent, modal: require('./winbits').modalFor(parent), title: 'Sign in to Gmail', autoHideMenuBar: true, webPreferences: { partition: PART } }); require('./winbits').addControls(win);
     win.webContents.setUserAgent(ua());
     let done = false;
     const finish = async (ok) => { if (done) return; done = true; if (!win.isDestroyed()) win.close(); resolve(ok ? (await check()).connected : false); };

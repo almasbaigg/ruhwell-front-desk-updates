@@ -5,7 +5,7 @@ Still to build:
 - Delete addressed reports/diagnostics from the GitHub repo after each release (needs Claude's GitHub access to ruhwell-diagnostics).
 - Mac pass of the whole UI on Maria's Mac (needs her screenshots or Problem or Idea reports; can't be run here).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts.
-Deferred by Almas: "Wants a call back" flag; AI email sorting (Gmail Primary used instead).
+Deferred by Almas: "Wants a call back" flag; AI email sorting (later; Gmail categories + free local rules for now).
 Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-visit readiness line; refill follow-through; a "waiting on" queue; end-of-day handoff to tomorrow.
 
 ## 1.0.1
@@ -375,6 +375,16 @@ Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-v
 - Optionally: a one-time "copy sign-ins from my other computer" step.
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
+
+## 3.4.2 (Windows + Mac)
+- Emails: To Do now uses Gmail's own sorting plus a safety net: Primary, starred, anything Gmail marked important (not promotions), anything from a patient in any category, and clinic business (prior auths, refills, pharmacy, insurance, denials, records, subpoenas, referrals, labs...) unless it reads as an ad. The rest of the last 2 weeks is counted, never hidden: a line at the bottom of To Do and on Today ("12 other emails · Look"). Chips in Emails are Gmail's categories (Primary, Updates, Promotions, Social, Forums). Free, all on this computer.
+- Emails: the To Do tab's number was the Inbox's count while Inbox was open (read 25, opened to 0). Fixed.
+- Spam line: Today shows once a week "3 calls and 1 text from spam numbers · Look", so a number marked spam by mistake gets noticed. Info lines like this never count in the badges.
+- Authenticator key: every save attempt is logged (never the key); a refused key says exactly why (a 6-digit code instead of the setup key, too short, wrong characters) in a box that stays until read; success shows the current code to compare with the phone.
+- RxNT sign-out/sign-in: reads from the old session are stopped at once (not counted as failures) and fresh ones start 2 seconds later (a schedule read had waited out its 4-minute limit).
+- Startup check: a part that fails is tried once more quietly before it shows as needing attention; RxNT being slow reads "RxNT was slow to answer. Trying again shortly." instead of blaming the internet.
+- Sign-in windows (RxNT, Doximity, Gmail): on a Mac they're normal windows with a close button (were title-less sheets with no way out at the code step); every visible one has a small "‹ Back / Close" bar, plus Cmd/Ctrl+[ to go back and Cmd/Ctrl+W to close.
+- Sidebar number circles: digits exactly centered.
 
 ## 3.4.1 (Windows + Mac)
 - RxNT verification codes filled in automatically: Settings → Accounts → RxNT ⋯ → Fill In Codes Automatically, paste the authenticator setup key once (saved encrypted on this computer). The quiet sign-in and the Sign In window then type the 6-digit code themselves (and tick "remember this device" if RxNT offers it). If RxNT refuses a code, it stops and asks, never retries in a loop. Stop Filling In Codes removes the key.

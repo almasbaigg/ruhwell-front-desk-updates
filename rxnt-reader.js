@@ -92,11 +92,11 @@ const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function makeWindow(pid, show, parent) {
-  return new BrowserWindow({
-    show, parent, modal: !!parent, width: 1200, height: 850,
+  return require('./winbits').addControls(new BrowserWindow({
+    show, parent, modal: require('./winbits').modalFor(parent), width: 1200, height: 850,
     title: 'Sign in to RxNT', autoHideMenuBar: true,
     webPreferences: { partition: partitionFor(pid), contextIsolation: true, sandbox: true, backgroundThrottling: false },
-  });
+  }));
 }
 
 async function evaluate(win, target, view) {
@@ -151,7 +151,7 @@ async function fetchDay(pid, date, reuse) {
     if (r.state === 'timeout') { await win.loadURL(SCHEDULER).catch(() => {}); r = await waitForSchedule(win, target, 45000); }
     if (r.state === 'login') return { needsLogin: true };
     if (r.state === 'navfail') return { error: `RxNT wouldn't open ${target}.` };
-    if (r.state !== 'ok') return { error: "RxNT didn't finish loading. Check your internet and try again." };
+    if (r.state !== 'ok') return { error: 'RxNT was slow to answer. Trying again shortly.' };
     // Second source: the Availability calendar. Visits a patient confirmed through the RxNT portal disappear
     // from the Appointments view but stay here. Cancelled visits only show on Appointments, so that view wins.
     let avail = null, sources = ['appointments'], incomplete = [];
@@ -347,7 +347,17 @@ function totpAt(key, ms = Date.now()) {
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
 }
 const savedTotp = (pid) => { const c = store.raw.readSecure(totpFile(pid), null); return c && c.k ? c.k : ''; };
-function saveTotp(pid, raw) { const k = parseTotpKey(raw); if (!k) return ''; store.raw.writeSecure(totpFile(pid), { k, at: new Date().toISOString() }); return totpAt(k); }
+// Why a pasted key was refused, in plain words (and a shape for the log that never includes the key itself).
+function totpProblem(raw) {
+  const k = String(raw || '').trim().replace(/[\s-]/g, '');
+  if (!k) return { why: 'Nothing was pasted.', shape: 'empty' };
+  if (/^\d{6,8}$/.test(k)) return { why: "That's a 6-digit code from the phone app. The app needs the setup key instead: the long letters-and-numbers text RxNT shows under \"Can't scan?\" when you add the authenticator.", shape: 'code' };
+  const bad = [...new Set(k.toUpperCase().replace(/=+$/, '').replace(/[A-Z2-7]/g, ''))].join(' ');
+  const shape = `len=${k.length} other=${bad.replace(/[A-Za-z0-9]/g, (c) => (/\d/.test(c) ? 'digit' : 'letter')) || 'none'}`;
+  if (k.length < 16) return { why: `That key is too short (${k.length} characters). Copy the whole setup key.`, shape };
+  return { why: `That doesn't look like an authenticator setup key (it has ${bad ? `characters a key can't have: ${bad.length > 12 ? 'several' : bad}` : 'an unusual format'}). Copy the text under "Can't scan?" in RxNT, or send a Problem report.`, shape };
+}
+function saveTotp(pid, raw) { const k = parseTotpKey(raw); if (!k) return ''; store.raw.writeSecure(totpFile(pid), { k, at: new Date().toISOString() }); return savedTotp(pid) === k ? totpAt(k) : ''; }
 function forgetTotp(pid) { const f = store.raw.file(totpFile(pid)); try { fs.rmSync(f, { force: true }); } catch {} return !fs.existsSync(f); }
 // A code with at least 5 seconds left, so it never expires on the way in.
 async function freshCode(pid) { const k = savedTotp(pid); if (!k) return ''; const left = 30000 - (Date.now() % 30000); if (left < 5000) await sleep(left + 300); return totpAt(k); }
@@ -1088,4 +1098,4 @@ async function readMessages(pid) {
   return { me: { id: me.id, name: (me.profile && me.profile.name) || '' }, conversations: out };
 }
 
-module.exports = { savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };
+module.exports = { totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };

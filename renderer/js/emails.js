@@ -295,7 +295,7 @@ async function loadEmails(more) {
     if (busy) setTimeout(() => view === 'emails' && loadEmails(), 60000);
     return;
   }
-  emData = { items: more ? emData.items.concat(r.items) : r.items, next: r.next, missing: (more ? emData.missing || 0 : 0) + (r.missing || 0) };   // missing adds up across pages; Try again reloads from the top
+  emData = { items: more ? emData.items.concat(r.items) : r.items, next: r.next, others: r.others || 0, missing: (more ? emData.missing || 0 : 0) + (r.missing || 0) };   // missing adds up across pages; Try again reloads from the top
   renderEmailList();
   if (!emOpen) $('em-pane').innerHTML = `<div class="empty-state">${I.mail}<h3>Pick an email</h3><p>Or write a new one.</p></div>`;
 }
@@ -330,18 +330,20 @@ function emCatOf(m) {
   return (m._cat = hit ? hit[0] : 'other');
 }
 let emCat = recall('em-cat', 'all');
+const GM_CATS = [['primary', 'Primary'], ['updates', 'Updates'], ['promotions', 'Promotions'], ['social', 'Social'], ['forums', 'Forums']];
 function renderEmailList() {
   // Needs you: Inbox threads where the last word is from someone else (archive = Done, like Gmail).
   const rows = emFolder === 'needs' ? emData.items.filter((m) => !ours(m.from.email) && !emSnoozed['em:' + m.id]) : emData.items;
-  filterCounts('em-filter', { needs: lastSync && lastSync.gmail && lastSync.gmail.todo != null && emFolder === 'needs' && !$('em-search').value.trim() ? lastSync.gmail.todo : emFolder === 'needs' || emFolder === 'all' ? emData.items.filter((m) => !ours(m.from.email)).length : 0, unread: (lastSync && lastSync.gmail && lastSync.gmail.unread) || 0 });
+  filterCounts('em-filter', { needs: emFolder === 'needs' && !$('em-search').value.trim() ? rows.length : lastSync && lastSync.gmail && lastSync.gmail.todo != null ? lastSync.gmail.todo : 0, unread: (lastSync && lastSync.gmail && lastSync.gmail.unread) || 0 });
   // Newest first, grouped by day like Faxes; initials, the person's name (a patient's name when we know the address).
   // Category chips with counts (all visible, wrapping); "All" first, then Appointments.
-  const counts = {}; rows.forEach((m) => { const c = emCatOf(m); counts[c] = (counts[c] || 0) + 1; });
-  const chips = [['all', 'All', rows.length], ...EM_CATS.map(([k, l]) => [k, l, counts[k] || 0]), ['other', 'Other', counts.other || 0]].filter(([k, , n]) => k === 'all' || k === 'appt' || n);
+  // Gmail's own categories (the same tabs as in Gmail).
+  const counts = {}; rows.forEach((m) => { const c = m.cat || 'primary'; counts[c] = (counts[c] || 0) + 1; });
+  const chips = [['all', 'All', rows.length], ...GM_CATS.map(([k, l]) => [k, l, counts[k] || 0])].filter(([k, , n]) => k === 'all' || n);
   if (!chips.some(([k]) => k === emCat)) emCat = 'all';
   $('em-cats').innerHTML = chips.map(([k, l, n]) => `<button class="cat-chip c-${k} ${emCat === k ? 'on' : ''}" data-c="${k}">${esc(l)}<em>${n}</em></button>`).join('');
   $('em-cats').querySelectorAll('.cat-chip').forEach((b) => (b.onclick = () => { emCat = b.dataset.c; remember('em-cat', emCat); renderEmailList(); }));
-  const sorted = rows.filter((m) => emCat === 'all' || emCatOf(m) === emCat).sort((x, y) => new Date(y.at) - new Date(x.at));
+  const sorted = rows.filter((m) => emCat === 'all' || (m.cat || 'primary') === emCat).sort((x, y) => new Date(y.at) - new Date(x.at));
   const dayOf = (iso) => { const d = new Date(iso), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1); return d.toDateString() === t.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : Date.now() - d < 6 * 864e5 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
   const nameFor = (a) => { const p = onlyPatient(a.email); return p ? `${p.first || ''} ${p.last || ''}`.trim() : a.name || a.email; };
   let lastDay = '';
@@ -354,6 +356,9 @@ function renderEmailList() {
   }).join('')
     : emData.missing ? '' : `<div class="all-clear small-clear">${I.check}<b>${{ needs: emData.next ? 'Nothing waiting in these emails' : 'Nothing waiting for you', sent: 'Nothing sent', spam: 'No spam' }[emFolder] || 'No emails'}</b></div>`;
   if (emData.next) $('em-list').insertAdjacentHTML('beforeend', '<button class="btn small em-more" id="em-loadmore">Load Older Emails</button>');
+  // To Do never hides mail silently: the rest of the last 14 days is counted, one click away.
+  if (emFolder === 'needs' && emData.others) { $('em-list').insertAdjacentHTML('beforeend', `<div class="stale-line">${I.mail}<span>${emData.others} other email${emData.others > 1 ? 's' : ''} from the last 2 weeks (updates, promotions, social). <button class="linkbtn" id="em-others">Show in Inbox</button></span></div>`);
+    $('em-others').onclick = () => document.querySelector('#em-filter button[data-f="all"]').click(); }
   // Never a quietly shorter list: say when some emails didn't load.
   if (emData.missing) $('em-list').insertAdjacentHTML('afterbegin', `<div class="stale-line">${I.bell}<span>${emData.missing} email${emData.missing > 1 ? 's' : ''} didn't load from Gmail. <button class="linkbtn" id="em-reload">Try Again</button></span></div>`);
   if ($('em-reload')) $('em-reload').onclick = () => loadEmails();

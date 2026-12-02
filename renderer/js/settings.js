@@ -78,8 +78,8 @@ async function paintHealth() {
       const k = await askText("Paste RxNT's authenticator setup key (the text under \"Can't scan the code?\" when you set up the authenticator)", '', { ok: 'Save Key' });
       if (!k) return;
       const r = await window.api.rxntTotpSet(k);
-      if (r.error) return toast(r.error, null, 'bad');
-      toast(`Saved. Code right now: ${r.code.slice(0, 3)} ${r.code.slice(3)} (should match your phone)`, null, 'ok');
+      if (r.error) { if (await askConfirm(r.error, { ok: 'Try Again' })) b.onclick(); return; }   // stays on screen until read
+      await askConfirm(`Saved. RxNT codes will now be filled in for you.\n\nCode right now: ${r.code.slice(0, 3)} ${r.code.slice(3)}. It should match your phone app (it changes every 30 seconds).`, { ok: 'OK' });
       paintHealth();
     };
   });

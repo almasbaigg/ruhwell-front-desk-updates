@@ -27,3 +27,27 @@ assert.ok(/readSecure\('portal\.bin'/.test(main) && /readSecure\('rxtasks\.bin'/
 // Later: counted, gentle, and gone from section To Do lists.
 assert.ok(/laterCounts/.test(today) && /put off/.test(today));
 console.log('v340 ok');
+
+// 3.4.2: To Do email = Gmail Primary, starred, Gmail-important (not promotions), a patient, or clinic business.
+const gsrc = read('gmailapi.js'), gi = gsrc.indexOf('const CATS ='), gj = gsrc.indexOf('\nfunction walkParts');
+const g = {}; new Function('g', gsrc.slice(gi, gj) + '; g.isTodo = isTodo; g.catOf = catOf; g.setKnown = setKnown;')(g);
+g.setKnown(() => new Set(['pt@example.com']));
+const em = (labels, from, subject = 'Hello', snippet = '') => ({ labels, from: { email: from }, subject, snippet, cat: g.catOf(labels) });
+assert.strictEqual(g.catOf(['INBOX', 'CATEGORY_PROMOTIONS']), 'promotions');
+assert.ok(g.isTodo(em(['INBOX', 'CATEGORY_PERSONAL'], 'a@b.com')), 'Primary');
+assert.ok(g.isTodo(em(['INBOX', 'CATEGORY_UPDATES', 'IMPORTANT'], 'a@b.com')), 'important update');
+assert.ok(!g.isTodo(em(['INBOX', 'CATEGORY_PROMOTIONS', 'IMPORTANT'], 'shop@b.com', '50% off')), 'important promo stays out');
+assert.ok(g.isTodo(em(['INBOX', 'CATEGORY_UPDATES'], 'pt@example.com')), 'patient, any category');
+assert.ok(g.isTodo(em(['INBOX', 'CATEGORY_UPDATES'], 'x@cvs.com', 'Prior authorization needed')), 'clinic business');
+assert.ok(!g.isTodo(em(['INBOX', 'CATEGORY_PROMOTIONS'], 'x@shop.com', 'Pharmacy sale', 'Unsubscribe')), 'promo wording');
+assert.ok(/others: items\.length - todo\.length/.test(gsrc), 'the rest is counted, not hidden');
+// Key refusals explain themselves and are logged by shape only.
+const ti = rx.indexOf('function totpProblem'), tj = rx.indexOf('function saveTotp');
+const t = {}; new Function('t', rx.slice(ti, tj) + '; t.p = totpProblem;')(t);
+assert.ok(/6-digit code/.test(t.p('123 456').why) && /too short/.test(t.p('ABCDEF').why));
+assert.ok(!/ABCD/.test(t.p('ABCD0189ABCD0189ABCD').shape), 'log never has the key');
+assert.ok(/authenticator key refused', \{ shape/.test(main));
+// Reads from the old session end at once on sign-in/out; Mac sign-in windows have a close button and Back/Close bar.
+assert.ok(/restartRxntReads\('signed in again'\)/.test(main) && /restartRxntReads\('signed out'\)/.test(main));
+assert.ok(/!!parent && !isMac/.test(read('winbits.js')) && /winbits/.test(read('package.json')));
+console.log('v342 ok');
