@@ -8,7 +8,7 @@ async function markTodayDone(it, btn, row) {
   let ok = true; try { const r = await doIt(); if (r === false || (r && r.error)) ok = false; } catch { ok = false; }
   if (!ok) { btn.disabled = false; btn.classList.remove('ticked'); row.classList.remove('leaving'); toast("Couldn't mark that done. It's still on your list."); return; }
   bumpDone(); setTimeout(() => { laneForce = true; loadToday(); }, 320);
-  if (it.key) toast(it.done ? 'Marked done' : 'Done here. It stays in RxNT.', async () => { if (it.done) await window.api.undoDone(it.key); else await window.api.snooze(it.key, 0); bumpDone(-1); (laneForce = true, loadToday()); });
+  if (it.key) toast(it.done ? 'Marked done' : 'Dismissed here. Still open in RxNT.', async () => { if (it.done) await window.api.undoDone(it.key); else await window.api.snooze(it.key, 0); bumpDone(-1); (laneForce = true, loadToday()); });
 }   // so clearing the last item gets a small celebration, but opening to an empty list doesn't
 /* Today: the home screen. The day at a glance, what needs attention, today's visits, checklist and notes. */
 const ALERT = {
@@ -253,8 +253,8 @@ const aboutMins = (m) => (m <= 0 ? '' : m < 5 ? 'a few minutes' : m < 60 ? `abou
 function paintToday(d, doneN) {
   const counts = laneCountsFrom(d); laneCounts = { at: Date.now(), ...counts };
   for (const L of LANES) navBadge(LANE_BADGE[L.k], counts[L.k]);
-  const dayItems = d.items.filter((i) => i.lane === 'day');
-  const total = LANES.reduce((n, L) => n + counts[L.k], 0) + dayItems.length;
+  const dayItems = d.items.filter((i) => i.lane === 'day');   // fixes count only as tags on the visit (not in the totals)
+  const total = LANES.reduce((n, L) => n + counts[L.k], 0) + dayItems.filter((i) => i.sec !== 'fix').length;
   navBadge('nb-today', total);
   paintFocus(d, counts, total, doneN);
   // Lanes repaint only when the mouse isn't over them (nothing moves under your cursor); a waiting repaint runs on leave.
@@ -322,29 +322,42 @@ function paintLanes(d, counts) {
     if (!n) return `<button class="lane-chip lc-${L.k}" data-view="${L.view}"><span class="lc-ic">${I.check}</span>${esc(L.name)} clear</button>`;
     const list = d.items.filter((i) => i.lane === L.k).sort((a, b) => (a.info ? 1 : 0) - (b.info ? 1 : 0)).slice(0, 8);   // trimmed to what fits after drawing (fitLanes)
     return `<section class="lane ln-${L.k}" style="--i:${li}"><button class="ln-head" data-view="${L.view}"><span class="ln-ic">${L.ic()}</span><b>${esc(L.name)}</b><em>${n}</em></button>
-      <div class="ln-items">${list.map((it) => `<div class="ln-item u-${it.urg} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
-        <div class="lni-t"><b>${esc(it.title)}</b>${it.tag ? `<i class="lni-tag">${esc(it.tag)}</i>` : ''}</div><p>${esc(it.sub)}</p>
-        <div class="lni-acts">${it.key ? `<button class="icon-btn later" title="Later">${I.clock || I.bell}</button>` : ''}${it.done || it.doneHere ? `<button class="icon-btn done" title="${it.done ? 'Mark done' : 'Dismiss here (still open in RxNT)'}">${I.check}</button>` : ''}</div></div>`).join('')}</div>
-      <button class="ln-more" data-view="${L.view}">See all ${n} →</button></section>`;
+      <div class="ln-items">${list.map((it) => `<div class="ln-item u-${it.urg} ${it.info ? 'info' : ''} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
+        <div class="lni-t"><b>${esc(it.title)}</b>${it.tag ? `<i class="lni-tag">${esc(it.tag)}</i>` : ''}${ageTag(it)}</div><p>${esc(ageTag(it) ? String(it.sub).replace(/\s*·\s*(\d+\s?(m|min|h|d|w)|just now|yesterday)( ago)?$/i, '') : it.sub)}</p>
+        ${it.key || it.done || it.doneHere ? `<button class="lni-more" title="More" aria-label="More options">⋯</button>` : ''}</div>`).join('')}</div>
+      <button class="ln-more" data-view="${L.view}" data-n="${n}">View all ${n} →</button></section>`;
   }));
   requestAnimationFrame(fitLanes);
   if (first && !reduce) el.classList.add('enter');
   el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => goTodo(b.dataset.view)));
   el.querySelectorAll('.ln-item').forEach((row) => {
     const it = d.items.find((x) => x.key === row.dataset.key); if (!it) return;
-    row.onclick = (e) => { if (e.target.closest('.lni-acts')) return; (it.open || (it.action && it.action[1]) || (() => {}))(it); };
+    row.onclick = (e) => { if (e.target.closest('.lni-more')) return; (it.open || (it.action && it.action[1]) || (() => {}))(it); };
     row.onkeydown = (e) => { if (e.key === 'Enter') row.onclick(e); };
-    const lt = row.querySelector('.later'); if (lt) lt.onclick = (e) => { e.stopPropagation(); laterMenu(e.currentTarget, it); };
-    const dn = row.querySelector('.done'); if (dn) dn.onclick = (e) => { e.stopPropagation(); markTodayDone(it, e.currentTarget, row); };
+    // One always-visible ⋯ per card (Later / Mark Done or Dismiss Here) instead of hover buttons over the text.
+    const mo = row.querySelector('.lni-more'); if (mo) mo.onclick = (e) => { e.stopPropagation(); const btn = e.currentTarget, P = $('popover'), r = btn.getBoundingClientRect();
+      P.innerHTML = `<div class="menu lni-menu">${it.key ? '<button data-a="later">Later…</button>' : ''}${it.done || it.doneHere ? `<button data-a="done">${it.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}${it.action ? `<button data-a="act">${esc(it.action[0])}</button>` : ''}</div>`;
+      P.style.width = '190px'; P.style.left = `${Math.max(8, Math.min(r.right - 190, innerWidth - 198))}px`; P.style.top = `${r.bottom + 4}px`; P.classList.remove('hidden');
+      P.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { const a = b.dataset.a; hidePopover(); P.style.width = '';
+        if (a === 'later') setTimeout(() => laterMenu(btn, it), 30); else if (a === 'done') markTodayDone(it, btn, row); else it.action[1](it); })); };
   });
 }
 
+// How long it has waited, as a small tag: terracotta only when overdue (the card itself stays the same).
+function ageTag(it) {
+  if (it.info || !it.at) return ''; const m = (Date.now() - new Date(it.at)) / 60000; if (m < 30 || it.kind === 'rx') return '';
+  const t = m < 60 ? `${Math.round(m)}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
+  return `<i class="lni-age a-${it.urg || 'green'}">waiting ${t}</i>`;
+}
 // Each lane shows as many items as fit in its half of the page (no empty gaps, nothing cut off); the rest are behind "See all".
 function fitLanes() {
   document.querySelectorAll('#today-lanes .lane').forEach((ln) => {
     const box = ln.querySelector('.ln-items'); if (!box) return; const bottom = box.getBoundingClientRect().bottom;
     const items = [...box.children]; items.forEach((x) => (x.style.display = ''));
     items.forEach((x, i) => { if (i > 0 && x.getBoundingClientRect().bottom > bottom + 1) x.style.display = 'none'; });
+    // "View N more" only when something is actually hidden; the heading still opens the section.
+    const more = ln.querySelector('.ln-more'); if (more) { const n = +more.dataset.n || 0, shown = items.filter((x) => x.style.display !== 'none' && !x.classList.contains('info')).length, hid = n - shown;
+      more.textContent = hid > 0 ? `View ${hid} more →` : ''; more.style.visibility = hid > 0 ? '' : 'hidden'; }
   });
 }
 addEventListener('resize', () => { if (view === 'today') requestAnimationFrame(fitLanes); });
@@ -416,54 +429,57 @@ function laterMenu(anchor, it) {
 
 // Your Day: schedule things to handle (changes, reminders to send, missing info), then one timeline of the day:
 // visits, texts and emails scheduled to go out, checklist times and the wrap-up. A light day also shows tomorrow.
-let dayOpen = null;
+// Patients Today (Almas, Dec 1): two parts only. (1) One "To send" line: what we owe patients in writing
+// (welcomes, new-time offers, reminders, review requests), reviewed and sent from one list. (2) The visits, in
+// time order, each with at most two small tags; seen and cancelled fold into one line each. After office hours
+// it shows the next day with visits ("Patients Tomorrow").
+let dayFold = { seen: false, gone: false };
 async function paintDay(d, dayItems) {
   const range = d.range, el = $('today-visits');
-  const td = ((range[ymd()] || {}).items || []).slice().sort((a, b) => new Date(a.start) - new Date(b.start));
-  linkMoves(td, Object.values(range).flatMap((x) => x.items || []));
-  const [ob, cl] = await Promise.all([window.api.outboxList().catch(() => []), Promise.resolve(typeof clItems !== 'undefined' ? clItems : [])]);
-  const isToday = (t) => t && new Date(t).toDateString() === new Date().toDateString();
-  const ev = [];
-  for (const v of td) {
-    const st = stateOf(v);
-    if (v.movedTo) ev.push({ t: new Date(v.start), cls: 'x', html: `<b>${esc(fullName(v))}</b> · ${esc(movedLabel(v.movedTo, v.start).replace(/^Cancelled · moved/, 'Moved'))}`, go: 'visit' });
-    else if (category(v) === 'cancelled') ev.push({ t: new Date(v.start), cls: 'x', html: `<b>${esc(fullName(v))}</b> · cancelled`, go: 'visit' });
-    else { const b = ['booked', 'confirmed'].includes(st) ? visitBrief(v) : ''; ev.push({ t: new Date(v.start), cls: 'v st-' + st, html: `<b>${esc(fullName(v))}</b>${v.visitType ? `<span class="dl-type">· ${esc(v.visitType)}</span>` : ''}${stateTag(st)}${b ? `<small>${esc(b)}</small>` : ''}`, go: 'visit' }); }
-  }
-  for (const o of (ob || []).filter((x) => x.status === 'scheduled' && isToday(x.sendAt))) ev.push({ t: new Date(o.sendAt), cls: 's', html: `${o.kind === 'email' ? I.mail : I.msg}<span>${esc(o.kind === 'email' ? 'Email goes out' : 'Text goes out')}${o.label ? ` · ${esc(o.label)}` : ''}</span>`, go: 'sched' });
-  for (const c of (cl || []).filter((x) => !x.done && isToday(x.due))) ev.push({ t: new Date(c.due), cls: 'r', html: `${I.check}<span>${esc(c.text)}</span>`, go: 'cl' });
-  const [eh, em] = ((settings.sync || {}).busyEnd || '17:00').split(':').map(Number), wrapAt = new Date(); wrapAt.setHours(eh, em || 0, 0, 0);
-  if (new Date().getDay() > 0 && new Date().getDay() < 6) ev.push({ t: wrapAt, cls: 'w', html: `<span>Wrap-up</span>`, go: '' });
-  ev.sort((a, b) => a.t - b.t);
-  const now = Date.now(), row = (e) => `<button class="dl-row ${e.cls} ${e.t < now && e.cls !== 'w' ? 'past' : ''}" data-go="${e.go}"><time>${esc(fmtTime(e.t))}</time><span class="dl-ev">${e.html}</span></button>`;
-  // The timeline shows what's next (and the last thing before now), up to 5; "See full day" opens the Schedule.
-  const firstNext = Math.max(0, ev.findIndex((e) => e.t > now) - 1), evShown = (ev.findIndex((e) => e.t > now) < 0 ? ev.slice(-3) : ev.slice(firstNext, firstNext + 5));
-  let nowDone = false, html = '';
-  for (const e of evShown) { if (!nowDone && e.t > now) { html += '<div class="dl-now"><i></i><span>Now</span></div>'; nowDone = true; } html += row(e); }
-  // Things to handle about the schedule (each with its button, Later and Done).
-  // Things to handle, grouped into one short line each (New bookings 4, Missing info 3…); open a group to see
-  // its items as compact one-line rows, each with its button, Later and Done.
-  const GROUPS = [['welcome', 'New bookings to welcome', (it) => it.tag === undefined && /^New booking/.test(it.title)], ['newpt', 'New patients in RxNT', (it) => it.tag === 'New Patient'],
-    ['sched', 'Schedule changes', (it) => it.sec === 'schedule'], ['send', 'Ready to send', (it) => it.sec === 'send'], ['fix', 'Patients missing info', (it) => it.sec === 'fix']];
-  const used = new Set(), groups = GROUPS.map(([k, label, f]) => { const list = dayItems.filter((it) => !used.has(it) && f(it)); list.forEach((x) => used.add(x)); return { k, label, list }; }).filter((g) => g.list.length);
-  const itemRow = (it) => `<div class="dl-item u-${it.urg}" data-n="${dayItems.indexOf(it)}"><span class="dl-ic">${it.icon || ''}</span><div class="dl-w"><b>${esc(it.title.replace(/^New booking: /, ''))}</b><small>${esc(it.sub)}</small></div><div class="dl-acts">${it.action ? `<button class="btn soft small act">${esc(it.action[0])}</button>` : ''}${it.key ? `<button class="icon-btn later" title="Later">${I.clock || ''}</button>` : ''}${it.done ? `<button class="icon-btn done" title="Done">${I.check}</button>` : ''}</div></div>`;
-  const todo = groups.length ? `<div class="dl-todo">${groups.map((g) => `<div class="dl-grp ${dayOpen === g.k ? 'open' : ''}"><button class="dl-gh" data-g="${g.k}"><span class="dl-gic">${g.list[0].icon || ''}</span><b>${esc(g.label)}</b><em>${g.list.length}</em><i class="chev"></i></button>${dayOpen === g.k ? `<div class="dl-gl">${g.list.map(itemRow).join('')}</div>` : ''}</div>`).join('')}</div>` : '';
-  // Tomorrow (or the next workday) when today is light.
-  let tom = '';
-  if (evShown.length < 4 && !groups.length) {
-    const next = Object.keys(range).sort().filter((k) => k > ymd()).map((k) => [k, (range[k].items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start))]).find(([, l]) => l.length);
-    if (next) { const [k, l] = next, lab = k === addDays(ymd(), 1) ? 'Tomorrow' : parseYmd(k).toLocaleDateString([], { weekday: 'long' });
-      tom = `<div class="dl-sec">${esc(lab)} · ${l.length} visit${l.length > 1 ? 's' : ''}</div>` + l.slice(0, 3).map((v) => `<button class="dl-row v soon" data-day="${k}"><time>${esc(fmtTime(v.start))}</time><span class="dl-ev"><b>${esc(fullName(v))}</b>${v.visitType ? ` · ${esc(v.visitType)}` : ''}</span></button>`).join('') + (l.length > 3 ? `<button class="dl-more" data-day="${k}">See all ${l.length} →</button>` : ''); }
-  }
-  el.innerHTML = todo + (ev.length ? `<div class="dl-list">${html}</div>${ev.length > evShown.length ? `<button class="dl-more" data-day="${ymd()}">See full day →</button>` : ''}` : '') + (!td.length ? `<div class="dl-quiet">No visits today</div>` : '') + tom;
-  el.querySelectorAll('[data-go="visit"], .ts-b').forEach((b) => (b.onclick = () => { go('visits'); loadDay(ymd()); }));
-  el.querySelectorAll('[data-go="sched"]').forEach((b) => (b.onclick = () => document.querySelector('.sched-count') && document.querySelector('.sched-count').click()));
+  const [eh, em] = ((settings.sync || {}).busyEnd || '17:00').split(':').map(Number), endToday = new Date(); endToday.setHours(eh, em || 0, 0, 0);
+  const tdItems = (k) => ((range[k] || {}).items || []);
+  let day = ymd();
+  if (Date.now() > endToday || !tdItems(day).length && Date.now() > endToday) day = Object.keys(range).sort().find((k) => k > ymd() && tdItems(k).some((v) => category(v) !== 'cancelled')) || addDays(ymd(), 1);
+  const isT = day === ymd(), lab = isT ? 'Today' : day === addDays(ymd(), 1) ? 'Tomorrow' : parseYmd(day).toLocaleDateString([], { weekday: 'long' });
+  const h2 = document.querySelector('.yourday .ph'); if (h2) h2.lastChild.textContent = `Patients ${lab}`;
+  const vs = tdItems(day).slice().sort((a, b) => new Date(a.start) - new Date(b.start));
+  linkMoves(vs, Object.values(range).flatMap((x) => x.items || []));
+  // (1) To send
+  const KINDS = [['welcome', 'welcome', 'welcomes', (it) => /^New booking/.test(it.title)], ['offer', 'new-time offer', 'new-time offers', (it) => it.sec === 'schedule' && /^Cancel|^No.?show|^Moved|^Resched/i.test(it.title)],
+    ['newpt', 'new patient', 'new patients', (it) => it.tag === 'New Patient'], ['remind', 'reminder', 'reminders', (it) => /^send:tm:/.test(it.key || '')], ['review', 'review request', 'review requests', (it) => /^send:rv:/.test(it.key || '')],
+    ['other', 'other', 'others', (it) => it.sec === 'schedule' || it.sec === 'send']];
+  const used = new Set(), groups = KINDS.map(([k, one, many, f]) => { const list = dayItems.filter((it) => it.sec !== 'fix' && !used.has(it) && f(it)); list.forEach((x) => used.add(x)); return { k, one, many, list }; }).filter((g) => g.list.length);
+  const countOf = (g) => (g.k === 'remind' || g.k === 'review' ? (+((g.list[0].title.match(/\d+/) || [])[0]) || g.list.length) : g.list.length);
+  const sendLine = groups.length ? `<div class="pt-send"><span class="pt-sl">${I.send || I.msg}<b>To send</b></span><span class="pt-what">${groups.map((g) => { const n = countOf(g); return `${n} ${n > 1 ? g.many : g.one}`; }).join(' · ')}</span><button class="btn primary small" id="pt-review">Review &amp; Send</button></div>`
+    : `<div class="pt-send quiet"><span class="pt-sl">${I.check}<b>Nothing to send</b></span></div>`;
+  // (2) Visits with at most two tags
+  const fixFor = {}; for (const it of dayItems.filter((x) => x.sec === 'fix')) fixFor[(it.key || '').slice(4)] = /phone/i.test(it.sub) ? 'no phone on file' : 'parent not set';
+  const STATE_TAG = { notin: 'not checked in', seen: 'checked in', confirmed: 'confirmed', booked: '' };
+  const active = vs.filter((v) => category(v) !== 'cancelled' && !v.movedTo), gone = vs.filter((v) => category(v) === 'cancelled' || v.movedTo);
+  const seen = isT ? active.filter((v) => v.cat === 'seen' || stateOf(v) === 'seen') : [], upcoming = active.filter((v) => !seen.includes(v));
+  const row = (v) => { const st = stateOf(v), r = recordFor(v) || {}, tags = [];
+    if (STATE_TAG[st]) tags.push([STATE_TAG[st], st === 'notin' ? 'warn' : st === 'seen' ? 'ok' : '']);
+    if (fixFor[r.key]) tags.push([fixFor[r.key], 'warn']);
+    if (/new|intake|initial/i.test(v.visitType || '')) tags.push(['first visit', '']);
+    return `<button class="pt-row" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b>${esc(fullName(v))}</b>${tags.slice(0, 2).map(([t, c]) => `<i class="pt-tag ${c}">${esc(t)}</i>`).join('')}</button>`; };
+  const fold = (k, n, label, list) => n ? `<button class="pt-fold" data-f="${k}">${esc(`${n} ${label}`)}<i class="chev ${dayFold[k] ? 'up' : ''}"></i></button>${dayFold[k] ? `<div class="pt-folded">${list}</div>` : ''}` : '';
+  el.innerHTML = sendLine + `<div class="pt-list">${upcoming.length ? upcoming.map(row).join('') : `<div class="dl-quiet">${active.length ? 'Everyone has been seen' : `No visits ${lab.toLowerCase()}`}</div>`}</div>`
+    + fold('seen', seen.length, 'seen', seen.map(row).join(''))
+    + fold('gone', gone.length, gone.some((v) => v.movedTo) ? 'cancelled or moved' : 'cancelled', gone.map((v) => `<button class="pt-row x" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b>${esc(fullName(v))}</b><i class="pt-tag">${esc(v.movedTo ? movedLabel(v.movedTo, v.start).replace(/^Cancelled · moved/, 'moved') : 'cancelled')}</i></button>`).join(''));
   el.querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => { go('visits'); loadDay(b.dataset.day); }));
-  el.querySelectorAll('.dl-gh').forEach((b) => (b.onclick = () => { dayOpen = dayOpen === b.dataset.g ? null : b.dataset.g; paintDay(d, dayItems); }));
-  el.querySelectorAll('.dl-item').forEach((r) => { const it = dayItems[+r.dataset.n];
-    const a = r.querySelector('.act'); if (a) a.onclick = it.action[1];
-    const lt = r.querySelector('.later'); if (lt) lt.onclick = (e) => laterMenu(e.currentTarget, it);
-    const dn = r.querySelector('.done'); if (dn) dn.onclick = (e) => markTodayDone(it, e.currentTarget, r); });
+  el.querySelectorAll('.pt-fold').forEach((b) => (b.onclick = () => { dayFold[b.dataset.f] = !dayFold[b.dataset.f]; paintDay(d, dayItems); }));
+  if ($('pt-review')) $('pt-review').onclick = () => sendList(groups, d, dayItems);
+}
+// "Review & Send": every item we owe, grouped, each with its own action (texts always open their review first).
+function sendList(groups, d, dayItems) {
+  const all = groups.flatMap((g) => g.list);
+  openModal(`<div class="send-head"><h2>To send</h2><button class="icon-btn" id="sl-x">${I.x}</button></div>
+    <div class="sl-groups">${groups.map((g) => `<div class="sl-g"><p class="sec-label">${esc(g.many[0].toUpperCase() + g.many.slice(1))}</p>${g.list.map((it) => `<div class="dl-item" data-n="${all.indexOf(it)}"><span class="dl-ic">${it.icon || ''}</span><div class="dl-w"><b>${esc(it.title.replace(/^New booking: /, ''))}</b><small>${esc(it.sub || '')}</small></div><div class="dl-acts">${it.action ? `<button class="btn soft small act">${esc(it.action[0])}</button>` : ''}${it.done || it.key ? `<button class="btn ghost small dn">${it.done ? 'Mark Done' : 'Not Needed'}</button>` : ''}</div></div>`).join('')}</div>`).join('')}</div>
+    <div class="actions"><span style="flex:1"></span><button class="btn" id="sl-close">Close</button></div>`);
+  $('sl-x').onclick = $('sl-close').onclick = closeModal;
+  $('modal').querySelectorAll('.dl-item').forEach((r) => { const it = all[+r.dataset.n];
+    const a = r.querySelector('.act'); if (a) a.onclick = () => { closeModal(); setTimeout(() => it.action[1](it), 200); };
+    const dn = r.querySelector('.dn'); if (dn) dn.onclick = (e) => { markTodayDone(it, e.currentTarget, r); r.classList.add('leaving'); setTimeout(() => { r.remove(); if (!$('modal').querySelector('.dl-item')) { closeModal(); loadToday(); } }, 160); }; });
 }
 function paintVisits() {}   // replaced by Your Day (paintDay)
 

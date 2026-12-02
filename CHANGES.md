@@ -2,19 +2,8 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
-UI review (ChatGPT, Dec 1, checked against code by Claude) — A (bugs/safety) and C (wording) shipped in 3.4.4; B next as 3.5.0:
- Build B · look and feel (one system):
- - Colour meanings: terracotta = overdue/blocked, ivory + clock = waiting/scheduled, sage = done/healthy, teal = action/selection, ink = info. Lanes stop using colour for channel (icons do that); selected filters always teal.
- - Surfaces: ivory canvas, porcelain (#fbf8f3) cards/inputs/dialogs, one warm 1px border, one soft shadow; no pure white.
- - Motion: 80–120 ms hover/press, menus 120/90 ms, dialogs 160/120 ms, no bouncing badges, staggered rows or pulsing; Reduce Motion respected; nothing under the pointer moves on refresh.
- - Today: Patients Today (approved plan), lane cards with one always-visible ⋯ (Snooze / Mark done) instead of hover buttons covering text, "View N more" only when rows are hidden, refresh updates in place (keeps scroll/focus/open groups), drop the minutes estimate.
- - Schedule: day rows don't stretch on sparse days; counts exclude cancelled; week view closure labels behind visits, cancelled visits readable.
- - Template menu fits (no tag past the edge), "More" → "All templates"; Notes date picker; faxes list shows one status, timestamps move into the reader.
- Not taken: renaming "Problem or Idea" (Almas's name; only "Capture screenshot"/"Attach image" adopted); removing the startup sync card entirely (kept for startup, made lighter); a plain "Today" heading instead of the greeting (greeting kept, smaller).
-- Notes (Dec 1): only ‹ Today › arrows; add a date picker (tap the date to open a small calendar, days with notes marked) to jump to any day.
-- Today lanes (Dec 1): the red left stripe + red title marks "overdue" (urg red: waiting past its limit, e.g. texts >24 h, faxes >72 h); others have none, which reads inconsistent and cheap. Replace with one calm signal for every card: a small "waiting 2d" pill (terracotta when overdue, muted otherwise), same card style for all.
-- No pure white anywhere (Dec 1): every card, box, menu and input uses porcelain (warm off-white) or a soft gradient; one token used app-wide.
-- Your Day → "Patients Today" (Almas OK'd Dec 1). Two parts only: (1) one "To send" line — "4 welcomes, 2 reminders, 1 review request" + Send button (replaces the groups: new bookings, new RxNT patients, ready to send); (2) today's visits in time order, each row time · name · at most two small tags (in waiting room, first visit, no phone on file, not checked in). Seen visits fold into "2 seen"; cancelled/moved fold into "1 cancelled"; missing info is a tag on the visit (otherwise Contacts). After office hours: tomorrow's patients ("Patients Tomorrow"). No new lane; nothing shown twice; Next Up still picks the single most urgent item.
+UI review (ChatGPT, Dec 1): A + C shipped in 3.4.4, B in 3.5.0. Left from it: Today refresh updates rows in place (keeps scroll/focus while a lane is hovered); keyboard focus trap and arrow keys in menus.
+ Not taken: renaming "Problem or Idea" (Almas's name; only "Capture screenshot"/"Attach image" adopted); removing the startup sync card entirely (kept for startup, made lighter); a plain "Today" heading instead of the greeting (greeting kept).
 - Mac (Maria's logs, 3.2.1–3.3.0, Dec 1): every screen scrolled 28px at 1376×846 (Today, Calls, Texts, RxNT, Faxes, Emails); schedule read repeatedly held back "fewer visits than before" (10× per run, tries 1–2); quiet RxNT sign-in failed at start-up 7×. Check each on 3.4.2 with a fresh Mac diagnostics.
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (access works since Dec 1).
 - Mac pass of the whole UI on Maria's Mac (needs her screenshots or Problem or Idea reports; can't be run here).
@@ -389,6 +378,21 @@ Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-v
 - Optionally: a one-time "copy sign-ins from my other computer" step.
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
+
+## 3.5.0 (Windows + Mac)
+- Look: one colour system. Terracotta = overdue/blocked, sage = done/healthy, teal = action/selection, ivory = waiting. Lanes keep their colours; Emails is now warm sand (not terracotta like Calls).
+- No pure white anywhere: cards, boxes, menus and fields are porcelain (#fbf8f3).
+- Lane cards all look the same (no red stripe or red names); a small "waiting 5h" tag shows how long, terracotta only when overdue (the "· 5h ago" in the text is dropped then). Info lines (other emails, spam calls) are dashed and quieter.
+- One always-visible ⋯ per card (Later… / Mark Done or Dismiss Here / the main action) instead of hover buttons covering the text.
+- "View N more" only when cards are actually hidden.
+- Patients Today (was Your Day): one "To send" line (welcomes, new-time offers, new patients, reminders, review requests) with Review & Send, which lists each with its own button; then the visits with up to two tags (not checked in, checked in, confirmed, no phone on file, parent not set, first visit); seen and cancelled/moved fold into one line each; after office hours it shows the next day ("Patients Tomorrow"). Scheduled sends, checklist reminders and Wrap-up no longer appear in it; "Changes Today" moved out (Schedule / Activity Log).
+- Notes: tap the date for a calendar (days with notes dotted, today ringed, later days greyed).
+- Faxes list: one status per fax; read/filed times moved into the fax reader.
+- Schedule: rows don't stretch on quiet days; the visit count leaves out cancelled; week view: closures sit behind visits, cancelled visits readable (struck through).
+- Template menu fits its box and scrolls when long.
+- Motion: no bouncing badges or staggered lanes; boxes open with less travel; buttons respond in 0.1 s; Reduce Motion turns animation off. Kept (Almas): the bouncing timer and the pulsing logo while loading.
+- Running timer is bigger (larger time and disc).
+- Sending: a progress bar across the top while texts or emails go out (fills per text in batches), ending sage "Sent" or terracotta "Didn't send".
 
 ## 3.4.4 (Windows + Mac)
 - Task box no longer shows the quick-task shortcut text (Almas: remove it).

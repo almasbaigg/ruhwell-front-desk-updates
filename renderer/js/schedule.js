@@ -109,7 +109,8 @@ function renderVisits() {
   const n = (fn) => visits.filter(fn).length;
   const elig = visits.filter((v) => v.eligible && !v.selected).length;
   $('summary').innerHTML = (visits.length ? [
-    [visits.length === 1 ? 'visit' : 'visits', visits.length, ''], ['checked in', n((v) => v.cat === 'seen'), 'seen'], ['booked', n((v) => stateOf(v) === 'booked' || stateOf(v) === 'confirmed'), 'pending'],
+    // Active visits only (cancelled and moved are counted on their own below), matching the day strip.
+    [n((v) => v.cat !== 'cancelled' && !v.movedTo) === 1 ? 'visit' : 'visits', n((v) => v.cat !== 'cancelled' && !v.movedTo), ''], ['checked in', n((v) => v.cat === 'seen'), 'seen'], ['booked', n((v) => stateOf(v) === 'booked' || stateOf(v) === 'confirmed'), 'pending'],
     ['not checked in', n((v) => stateOf(v) === 'notin'), 'notin'], ['cancelled', n((v) => v.cat === 'cancelled' && !v.movedTo), 'cancelled'], ['cancelled & moved', n((v) => !!v.movedTo), 'moved'], ['messaged', n((v) => v.already.length), 'sent'],
   ].filter(([, c], i) => i < 2 || c).map(([l, c, k]) => `<span class="sum ${k}">${k ? '<i></i>' : ''}<b>${c}</b>${l}</span>`).join('') : '') + (elig ? `<button class="btn small" id="sel-elig">${I.check}Select All Who Need a Text (${elig})</button>` : '');
   if ($('sel-elig')) $('sel-elig').onclick = () => { visits.forEach((v) => { if (v.eligible) v.selected = true; }); renderVisits(); };

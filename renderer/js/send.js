@@ -124,6 +124,7 @@ async function doSend(items, after) {
   // A batch sends in the background: the window closes, progress shows in the corner (Activity), the result comes back there.
   let job = null;
   if (!inPlace) { closeModal(); job = jobStart('send', `Sending ${items.length} text${items.length > 1 ? 's' : ''}`, null); jobStep(job, `0 of ${items.length} sent`); sendJob = { job, total: items.length, ok: 0 }; }
+  sendBar.start(items.length > 1 ? `Sending 0 of ${items.length} texts` : 'Sending text…', items.length); sendBar.total = items.length;
   const results = await window.api.sendBatch(items, opId, { respectQuiet: !doSend.anyway, opId });
   doSend.anyway = false;
   // "Remind me if no reply": a checklist task with a reminder, which checks itself off when they reply.
@@ -136,6 +137,7 @@ async function doSend(items, after) {
     if (r && r.status !== 'sent' && r.status !== 'scheduled') toast(`Text sent, but the welcome email didn't go: ${r.error || 'error'}`);
   }
   const ok = results.filter((r) => r.ok).length, out = results.find((r) => r.code === 'SIGNED_OUT'), all = ok === items.length;
+  sendBar.end(all, items.length > 1 ? (all ? `${ok} texts sent` : `${ok} of ${items.length} sent`) : all ? 'Text sent' : "Text didn't send");
   if (out) paintConnections();
   if (all && items.length === 1) {
     if (inPlace && !matchMedia('(prefers-reduced-motion: reduce)').matches) { $('m-bubble').classList.add('fly'); await new Promise((r) => setTimeout(r, 420)); }
@@ -156,6 +158,7 @@ let sendJob = null;
 window.api.onSendProgress((d) => {
   if (sendJob) { if (d.last && d.last.ok) sendJob.ok++; jobStep(sendJob.job, `${sendJob.ok} of ${sendJob.total} sent${d.done < d.total ? ' · sending…' : ''}`); }
   if ($('m-bar')) $('m-bar').style.width = `${(d.done / d.total) * 100}%`;
+  if (d.total > 1) sendBar.step(d.done, d.total, `Sending ${d.done} of ${d.total} texts`);
   const done = $('si-' + (d.done - 1)); if (done) done.querySelector('.st').outerHTML = d.last.ok ? `<span class="st ok">${I.check}Sent</span>` : `<span class="st bad">${esc(d.last.error || 'Failed')}</span>`;
   const next = $('si-' + d.done); if (next) next.querySelector('.st').innerHTML = '<span class="spinner"></span>Sending';
 });

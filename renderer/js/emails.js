@@ -257,8 +257,10 @@ async function emailCompose(o = {}) {
   const go2 = async (when, respectQuiet) => {
     const p = collect(); if (!p || busy) return; busy = true;
     $('ec-send').disabled = $('ec-later').disabled = true; $('ec-send').innerHTML = when ? 'Scheduling…' : '<span class="spinner"></span>Sending…';
+    if (!when) sendBar.start('Sending email…');
     const r = await window.api.outboxAdd({ id: subId, kind: 'email', label: p.subject, to: p.name ? `${p.name} <${p.to}>` : p.to, payload: p, sendAt: when ? when.toISOString() : undefined, respectQuiet });
     $('ec-send').disabled = $('ec-later').disabled = false; $('ec-send').innerHTML = `${I.send}Send`;
+    if (!when) sendBar.end(r.status === 'sent', r.status === 'sent' ? 'Email sent' : r.status === 'uncertain' ? 'Email: check Sent' : "Email didn't send");
     if (r.status === 'sent') { closeModal(); toast(`Email sent to ${p.name || p.to} · ${fmtTime(new Date())}`, null, 'ok'); if (o.after) o.after(); if (view === 'emails') loadEmails(); return; }
     if (r.status === 'scheduled') { closeModal(); toast(`Scheduled for ${fmtWhen(r.sendAt)}`); if (o.after) o.after(); return; }
     busy = false;

@@ -496,3 +496,15 @@ document.addEventListener('click', (e) => {
 }, true);
 // Anything that looks like a password, key or token is hidden in previews (Today's Emails lane, email list).
 function hideSecrets(t) { return String(t || '').replace(/\b(?:github_pat_|ghp_|gho_|sk-|xox[bp]-|AKIA|AIza)[A-Za-z0-9_\-]{6,}/g, '[hidden key]').replace(/\b[A-Za-z0-9_\-]{32,}\b/g, '[hidden]'); }
+
+// Sending progress: a thin bar across the top of the window while texts or emails go out (fills with each one sent,
+// glides while waiting for a single one), then turns sage for sent or terracotta for "didn't send" and fades.
+const sendBar = (() => {
+  let el = null, t = null;
+  const mk = () => { if (!el) { el = document.createElement('div'); el.id = 'send-bar'; el.innerHTML = '<i></i><span></span>'; document.body.appendChild(el); } return el; };
+  return {
+    start(label, total = 1) { const b = mk(); clearTimeout(t); b.className = 'show' + (total > 1 ? '' : ' wait'); b.querySelector('i').style.width = total > 1 ? '2%' : ''; b.querySelector('span').textContent = label; },
+    step(done, total, label) { const b = mk(); b.classList.remove('wait'); b.querySelector('i').style.width = `${Math.max(2, (done / total) * 100)}%`; if (label) b.querySelector('span').textContent = label; },
+    end(ok, label) { const b = mk(); b.classList.remove('wait'); b.classList.add(ok ? 'ok' : 'bad'); b.querySelector('i').style.width = '100%'; b.querySelector('span').textContent = label || (ok ? 'Sent' : "Didn't send"); clearTimeout(t); t = setTimeout(() => b.classList.remove('show'), ok ? 1400 : 3500); },
+  };
+})();

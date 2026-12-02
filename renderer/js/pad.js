@@ -141,7 +141,21 @@ function stepDay(dir) {
 }
 $('nt-prev').onclick = () => stepDay(-1);
 $('nt-next').onclick = () => stepDay(1);
-$('nt-day').onclick = () => loadNotes(todayKey());
+// Tapping the date opens a small calendar: days with notes are marked, today is ringed, later days can't be picked.
+$('nt-day').onclick = (e) => {
+  const P = $('popover'), r = e.currentTarget.getBoundingClientRect(), has = new Set((ntPage.days || []).map((d) => d.day)), t = todayKey();
+  let ym = (ntDay || t).slice(0, 7);
+  const paint = () => {
+    const [y, m] = ym.split('-').map(Number), first = new Date(y, m - 1, 1), n = new Date(y, m, 0).getDate(), pad = first.getDay();
+    const key = (d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    P.innerHTML = `<div class="menu nt-cal"><div class="ntc-head"><button class="icon-btn" data-m="-1" aria-label="Earlier month">‹</button><b>${esc(first.toLocaleDateString([], { month: 'long', year: 'numeric' }))}</b><button class="icon-btn" data-m="1" aria-label="Later month" ${ym >= t.slice(0, 7) ? 'disabled' : ''}>›</button></div>
+      <div class="ntc-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<i>${d}</i>`).join('')}${'<span></span>'.repeat(pad)}${Array.from({ length: n }, (_, i) => { const k = key(i + 1); return `<button data-d="${k}" class="${k === t ? 'today' : ''} ${k === ntDay ? 'on' : ''} ${has.has(k) ? 'has' : ''}" ${k > t ? 'disabled' : ''}>${i + 1}</button>`; }).join('')}</div>
+      <button class="btn small ntc-today" data-d="${t}">Today</button></div>`;
+    P.querySelectorAll('[data-m]').forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const d = new Date(y, m - 1 + +b.dataset.m, 1); ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; paint(); }));
+    P.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; loadNotes(b.dataset.d); }));
+  };
+  paint(); P.style.width = '264px'; P.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - 132, innerWidth - 272))}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
+};
 $('nt-pin').onclick = async () => { ntPage = await window.api.notesPin(ntDay, !ntPage.pinned); toast(ntPage.pinned ? 'Pinned. It stays one click away.' : 'Unpinned'); loadNotes(ntDay); };
 $('nt-text').oninput = () => {
   $('nt-state').textContent = 'Saving…'; clearTimeout(ntTimer);

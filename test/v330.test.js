@@ -27,7 +27,7 @@ const css = read('renderer/styles.css');
 assert.ok(/\.lane \{ flex: 1 1 184px; min-width: 184px; \}/.test(css));
 assert.ok(/function fitLanes/.test(today) && /requestAnimationFrame\(fitLanes\)/.test(today), 'lanes show what fits');
 assert.ok(/\.ln-item p \{[^}]*-webkit-line-clamp: 2/.test(css));
-assert.ok(/See all \$\{n\} →/.test(today));
+assert.ok(/View all \$\{n\} →/.test(today));
 
 // The app's own dialogs only (no system confirm/prompt boxes in the renderer).
 assert.ok(!/[^.\w|](confirm|prompt|alert)\(/.test(js.replace(/askConfirm\(|confirmAndSend\(|confirmStep\(/g, '')), 'no window.confirm/prompt/alert');
