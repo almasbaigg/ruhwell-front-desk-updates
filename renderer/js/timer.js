@@ -4,7 +4,7 @@
 const PAUSE_I = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>', PLAY_I = '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>';
 let tmLast = { running: false };
 function paintTimer(st) {
-  tmLast = st;
+  tmLast = st; if (typeof paintZones === 'function') { paintZones(); paintDialTimer(); }
   $('tm-start').classList.toggle('hidden', st.running);
   $('tm-run').classList.toggle('hidden', !st.running);
   if (!st.running) return;
@@ -29,8 +29,8 @@ $('tm-start').onclick = (e) => {
   P.dataset.owner = 'timer';
   P.innerHTML = `<div class="menu timer-menu"><input id="tmp-label" placeholder="What for? (optional)" maxlength="40" autocomplete="off">
     <div class="tm-picks">${[5, 10, 15, 30, 45].map((m) => `<button data-m="${m}">${m} min</button>`).join('')}</div>
-    <div class="when-pick"><input id="tmp-min" type="number" min="1" max="240" placeholder="Minutes"><button class="btn soft" id="tmp-go">Start Custom Timer</button></div></div>`;
-  P.style.top = `${r.bottom + 6}px`; P.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 262))}px`; P.style.width = '250px'; P.classList.remove('hidden');
+    <div class="when-pick tm-custom"><label class="tm-min"><input id="tmp-min" type="number" min="1" max="240" placeholder="20"><span>min</span></label><button class="btn soft" id="tmp-go">Start</button></div></div>`;
+  P.style.top = `${Math.min(r.bottom + 6, innerHeight - 260)}px`; P.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 262))}px`; P.style.width = '250px'; P.classList.remove('hidden');
   const go = async (m) => { if (!(m > 0)) return; const label = $('tmp-label').value; hidePopover(); P.style.width = ''; paintTimer(await window.api.timerStart(m, label)); };
   P.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => go(+b.dataset.m)));
   $('tmp-go').onclick = () => { const m = +$('tmp-min').value; if (!(m >= 1 && m <= 240)) { const i = $('tmp-min'); i.classList.remove('shake'); void i.offsetWidth; i.classList.add('shake'); i.placeholder = '1–240 min'; i.focus(); return; } go(m); };

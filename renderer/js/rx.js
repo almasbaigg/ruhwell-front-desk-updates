@@ -38,7 +38,7 @@ function groups(rx, portal) {
     ...count(c.labs, 'lab result to review', 'lab results to review', 'New results waiting', 'red', 'todo', 'labs'),
     ...count(c.documents, 'document to review', 'documents to review', 'Outside records, forms and faxes waiting in RxNT', 'amber', 'todo', 'documents'),
     ...count(c.referrals, 'referral', 'referrals', 'Referrals waiting in RxNT', 'amber', 'todo', 'referrals'),
-    ...(portal.conversations || []).filter((x) => x.needsReply && !x.done).map((m) => ({ urg: hoursSince(m.at) >= 4 ? 'red' : 'amber', icon: I.msg, title: m.title, tag: 'Portal message', wait: m.at,
+    ...[].filter(() => false).map((m) => ({   // portal messages have their own section now (RxNT Portal Messages) urg: hoursSince(m.at) >= 4 ? 'red' : 'amber', icon: I.msg, title: m.title, tag: 'Portal message', wait: m.at,
       sub: `“${String(m.excerpt || '').slice(0, 110)}”`, open: 'messages', done: () => window.api.portalDone(m.id) })),
     ...count(c.tasks, 'patient task', 'patient tasks', 'Tasks and requests from patients', 'amber', 'todo', 'tasks'),
   ];

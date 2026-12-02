@@ -2,6 +2,7 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
+- RxNT Portal reply: confirm on the first real reply that RxNT accepts it (the log records RxNT's answer code, never the text); adjust if it says it wasn't sent.
 UI review (ChatGPT, Dec 1): A + C shipped in 3.4.4, B in 3.5.0. Left from it: Today refresh updates rows in place (keeps scroll/focus while a lane is hovered); keyboard focus trap and arrow keys in menus.
  Not taken: renaming "Problem or Idea" (Almas's name; only "Capture screenshot"/"Attach image" adopted); removing the startup sync card entirely (kept for startup, made lighter); a plain "Today" heading instead of the greeting (greeting kept).
 - Mac (Maria's logs, 3.2.1–3.3.0, Dec 1): every screen scrolled 28px at 1376×846 (Today, Calls, Texts, RxNT, Faxes, Emails); schedule read repeatedly held back "fewer visits than before" (10× per run, tries 1–2); quiet RxNT sign-in failed at start-up 7×. Check each on 3.4.2 with a fresh Mac diagnostics.
@@ -378,6 +379,16 @@ Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-v
 - Optionally: a one-time "copy sign-ins from my other computer" step.
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
+
+## 3.6.0 (Windows + Mac)
+- Clock: a porcelain analogue dial with all 60 minute marks (teal 12/3/6/9 and numerals, teal hands, sweeping terracotta second hand; brand colours only). Under it the home city (tap to rename; College Station) and the day and date in terracotta. Below, a sage box with another city's time (Las Vegas; deep teal after 6 PM there); tap it to change the city, add a second one, or remove it. The office-hours bar is gone.
+- Timer moved into the clock: a terracotta "Timer" button (hourglass) beside the city box opens the timer menu. While running, a terracotta ring around the dial shrinks with the time left, the time left shows in the lower half of the dial (bouncing in the last minute), and the button turns solid terracotta reading "12:04 left" (never mistaken for a city's time). Tap it or the dial to pause, add 5 minutes or stop. The separate Timer at the top is gone. Timer menu: the custom minutes box has room ("20 min") and the button just says Start.
+- RxNT Portal Messages: its own section in the sidebar (with a count of messages waiting for a reply), laid out like Texts: To Do / All, search, the whole conversation, Mark Done. Reply here: write → Review Reply → Send Reply. It's sent into RxNT as the admin account only after you confirm, and it counts as sent only when RxNT shows it in the conversation; if not, it says it wasn't sent and offers Open in RxNT. Portal messages no longer appear in the RxNT section; on Today they open here with "Reply".
+- Problem or Idea / Diagnostics: if GitHub doesn't answer clearly (the 522 Maria got, when it had actually saved), the app checks whether the report arrived and tries once more if it didn't, before saying it failed.
+- Updates: checked hourly; when one is ready a card says "Version X is ready" with Restart Now / Later (Later asks again tomorrow; it also installs whenever the app restarts).
+- Daily: Diagnostics go up automatically every day (turned on once for each computer; each keeps its last 3); daily backup turned on once for every computer.
+- Greeting always has the name ("Night owl hours, Almas").
+- Mac: screen changes are logged once per real change (was 13 lines in a second).
 
 ## 3.5.0 (Windows + Mac)
 - Look: one colour system. Terracotta = overdue/blocked, sage = done/healthy, teal = action/selection, ivory = waiting. Lanes keep their colours; Emails is now warm sand (not terracotta like Calls).

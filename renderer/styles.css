@@ -2809,3 +2809,58 @@ input, textarea, select { background-color: var(--porcelain); }
 /* Patients Today is two parts only; schedule changes live in Schedule and the Activity Log. */
 #today-changes { display: none !important; }
 .ntc-grid button { display: grid !important; place-items: center; justify-content: center !important; } .ntc-head .icon-btn:disabled { opacity: .3; }
+/* Update ready card */
+#up-card { position: fixed; right: 20px; bottom: 20px; z-index: 900; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--porcelain); border: 1px solid rgba(0,87,88,.14); box-shadow: 0 14px 40px rgba(0,40,40,.18); max-width: 460px; opacity: 0; transform: translateY(6px); transition: opacity .16s ease-out, transform .16s ease-out; }
+#up-card.show { opacity: 1; transform: none; }
+#up-card .uc-ic { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(163,177,138,.3); color: var(--sage-ink); }
+#up-card .uc-ic svg { width: 17px; height: 17px; }
+#up-card .uc-w { display: grid; gap: 2px; min-width: 0; } #up-card b { font-size: 14px; color: var(--ink); } #up-card small { font-size: 12px; color: var(--muted); }
+#up-card .btn { flex: none; }
+/* ===== Clock (3.6.0): porcelain dial, home city, date, other cities, timer ===== */
+#top-timer { display: none !important; }   /* the timer lives in the clock now */
+.dial-clock { margin: 0; padding: 10px 10px 12px; border-radius: 18px; background: var(--porcelain); border: 1px solid #e8dfd4; display: flex; flex-direction: column; align-items: center; gap: 0; box-shadow: 0 6px 18px rgba(0,40,40,.06); }
+.dial-clock .dial { width: 100%; max-width: 176px; height: auto; aspect-ratio: 1; display: block; cursor: default; }
+.dial .dl-face { fill: #f6f1eb; stroke: #d9cfc2; stroke-width: .9; }
+.dial .dl-ring { fill: none; stroke: var(--sage); stroke-width: .45; opacity: .7; }
+.dial .tm { stroke: #b9c2a6; stroke-width: .5; stroke-linecap: round; }
+.dial .th { stroke: #5f7a72; stroke-width: 1.1; stroke-linecap: round; }
+.dial .tq { stroke: var(--teal); stroke-width: 1.6; stroke-linecap: round; }
+.dial .dl-num text { font: 400 8px var(--display); fill: var(--teal); text-anchor: middle; }
+.dial .dl-h { stroke: var(--teal-ink); stroke-width: 3.2; stroke-linecap: round; }
+.dial .dl-m { stroke: #3b8d86; stroke-width: 1.9; stroke-linecap: round; }
+.dial .dl-s { stroke: var(--terra); stroke-width: .9; }
+.dial .dl-pin { fill: var(--terra); }
+.dial .dl-timer { fill: none; stroke: var(--terra); stroke-width: 2; stroke-linecap: round; opacity: 0; transition: stroke-dashoffset 1s linear, opacity .2s ease-out; }
+.dial .dl-timer.on { opacity: 1; }
+.dial .dl-left { font: 400 8.5px var(--display); fill: var(--terra-ink); text-anchor: middle; transform-box: fill-box; transform-origin: center; }
+.dial .dl-left.last { animation: tm-bounce 1s ease-in-out infinite; }
+@keyframes tm-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
+.dial-clock:has(.dl-timer.on) .dial { cursor: pointer; }
+.dc-city { margin-top: -4px; border: 0; background: none; padding: 0 4px; font: 700 10px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--teal); cursor: pointer; border-radius: 6px; }
+.dc-city:hover { background: rgba(0,87,88,.06); }
+.dc-date { font-size: 11px !important; font-weight: 500 !important; color: var(--terra-ink) !important; margin-top: 1px; }
+.dc-row { display: flex; justify-content: center; align-items: stretch; gap: 6px; margin-top: 9px; width: 100%; }
+.dc-zone { flex: 0 1 auto; min-width: 0; display: grid; gap: 0; padding: 5px 9px; border: 0; border-radius: 10px; background: #e9ecdf; text-align: center; cursor: pointer; font: inherit; transition: background .1s ease-out; }
+.dc-zone small { font-size: 10px; color: var(--sage-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-zone b { font: 700 12.5px var(--sans) !important; color: #3b4d22 !important; letter-spacing: 0 !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dc-zone.late { background: var(--teal-ink); } .dc-zone.late small { color: #cfe3df; } .dc-zone.late b { color: #fbf8f3 !important; }
+.dc-timer { flex: none; display: flex; align-items: center; gap: 5px; padding: 5px 9px; border: 1px solid rgba(168,73,42,.18); border-radius: 10px; background: rgba(228,146,110,.12); color: var(--terra-ink); cursor: pointer; font: inherit; transition: background .1s ease-out; }
+.dc-timer:hover { background: rgba(228,146,110,.2); }
+.dc-timer svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.dc-timer .lbl { font-size: 12px; font-weight: 700; }
+.dc-timer span { display: grid; text-align: left; line-height: 1.1; }
+.dc-timer span b { font: 700 12.5px var(--sans) !important; color: var(--terra-ink) !important; letter-spacing: 0 !important; font-variant-numeric: tabular-nums; }
+.dc-timer span small { font-size: 10px; color: var(--terra-ink); opacity: .8; }
+.dc-timer.on { background: var(--terra); border-color: transparent; color: #fbf8f3; }
+.dc-timer.on span b, .dc-timer.on span small { color: #fbf8f3 !important; }
+.dc-timer.paused { background: rgba(228,146,110,.12); color: var(--terra-ink); } .dc-timer.paused span b, .dc-timer.paused span small { color: var(--terra-ink) !important; }
+.dial-clock em { margin-top: 8px; align-self: stretch; text-align: center; width: auto; }
+.zone-menu { max-height: 360px; overflow: auto; } .zone-menu button.on { color: var(--teal); font-weight: 700; } .zone-menu hr { border: 0; border-top: 1px solid var(--line-2); margin: 4px 0; }
+/* Timer menu: room for the minutes */
+.tm-custom { display: flex; gap: 8px; align-items: center; }
+.tm-min { display: flex; align-items: center; gap: 4px; flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: var(--porcelain); }
+.tm-min input { border: 0 !important; background: transparent !important; width: 100%; min-width: 0; padding: 8px 0 !important; box-shadow: none !important; }
+.tm-min span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.timer-menu .tm-picks { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+@media (max-height: 820px) { .dial-clock .dial { max-width: 146px; } }
+.dial text { stroke: none !important; } .dial .dl-num text { fill: var(--teal) !important; font-weight: 400 !important; } .dial .dl-left { stroke: none !important; } .dial circle.dl-pin { stroke: none !important; }

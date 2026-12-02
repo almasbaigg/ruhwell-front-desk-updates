@@ -274,7 +274,7 @@ $('b-contacts').onclick = async () => { const r = await window.api.backupContact
 if ($('s-activity')) $('s-activity').onclick = async () => {
   const draw = async () => {
     const src = $('al-src').value, rows = await window.api.activityList({ source: src || undefined });
-    const LBL = { sync: 'Checked', 'sign-in': 'Signed in', 'auto-sign-in': 'Signed back in', 'fax-received': 'Fax received', 'fax-filed': 'Fax filed to chart', 'fax-marked': 'Fax marked', 'marked-spam': 'Marked spam', 'not-spam': 'Not Spam' };
+    const LBL = { sync: 'Checked', 'sign-in': 'Signed in', 'auto-sign-in': 'Signed back in', 'fax-received': 'Fax received', 'fax-filed': 'Fax filed to chart', 'portal-reply': 'Replied to an RxNT portal message', 'fax-marked': 'Fax marked', 'marked-spam': 'Marked spam', 'not-spam': 'Not Spam' };
     const det = (r) => Object.entries(r).filter(([k]) => !['at', 'source', 'type', 'ok'].includes(k)).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(' · ');
     $('al-list').innerHTML = rows.slice(0, 400).map((r) => `<div class="al-row ${r.ok ? '' : 'bad'}"><time>${esc(new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</time><b>${esc(r.source)}</b><span>${esc(LBL[r.type] || r.type)}${r.ok ? '' : ' · failed'}</span><em>${esc(det(r))}</em></div>`).join('') || '<p class="muted small">Nothing yet.</p>';
   };
@@ -305,7 +305,7 @@ async function paintGh() {
   const g = await window.api.ghStatus().catch(() => null); if (!g || !$('gh-line')) return;
   const ready = !!(g.repo && g.hasKey);
   const f = g.lastFail && (!g.lastAt || new Date(g.lastFail.at) > new Date(g.lastAt)) ? g.lastFail : null;
-  $('gh-line').textContent = !ready ? 'Not set up yet' : f ? `Not sent ${stampOf(f.at)}: ${f.error}` : g.lastAt ? `Sent ${stampOf(g.lastAt)} · ${g.weekly ? 'every week' : 'only when you send'}` : `Not sent yet · ${g.weekly ? 'every week' : 'only when you send'}`;
+  $('gh-line').textContent = !ready ? 'Not set up yet' : f ? `Not sent ${stampOf(f.at)}: ${f.error}` : g.lastAt ? `Sent ${stampOf(g.lastAt)} · ${g.weekly ? 'every day' : 'only when you send'}` : `Not sent yet · ${g.weekly ? 'every week' : 'only when you send'}`;
   $('gh-line').classList.toggle('warn-text', !!f);
   if (lsStamp('exp-diag')) $('gh-line').textContent += ` · exported ${lsStamp('exp-diag')}`;
   $('gh-send').classList.toggle('hidden', !ready);
@@ -317,7 +317,7 @@ function ghSetupModal(after) {
     openModal(`<h2>Send Diagnostics to GitHub</h2>
       <p class="muted small">Paste the access key for your private diagnostics repository. It's stored encrypted on this computer only.</p>
       <label class="fx-field">Access key<input id="gh-key" type="password" placeholder="${g.hasKey ? 'Saved (leave empty to keep it)' : 'github_pat_…'}" autocomplete="off"></label>
-      <label class="check"><input type="checkbox" id="gh-weekly" ${g.weekly !== false ? 'checked' : ''}><span></span>Send automatically every week</label>
+      <label class="check"><input type="checkbox" id="gh-weekly" ${g.weekly !== false ? 'checked' : ''}><span></span>Send automatically every day</label>
       <details class="gh-repo-more"><summary>Different repository</summary><label class="fx-field">Repository (owner/name)<input id="gh-repo" value="${esc(g.repo || '')}"></label></details>
       <p class="small" id="gh-msg"></p>
       <div class="modal-actions">${g.hasKey ? '<button class="btn link" id="gh-forget">Remove Key</button>' : ''}<button class="btn" id="gh-cancel">Cancel</button><button class="btn primary" id="gh-save">Save</button></div>`);

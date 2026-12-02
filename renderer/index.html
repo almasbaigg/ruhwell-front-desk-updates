@@ -51,7 +51,13 @@
       </div>
     </div></div>
   <aside class="sidebar">
-    <div class="clock" id="clock"><div class="clock-face"><b id="clock-time"></b><sup id="clock-ampm"></sup></div><span id="clock-date"></span><div class="day-track" id="day-track" title=""><i id="day-fill"></i></div><em id="clock-next"></em></div>
+    <div class="clock dial-clock" id="clock">
+      <svg class="dial" id="dial" viewBox="0 0 100 100" role="img" aria-label="Clock"><circle class="dl-face" cx="50" cy="50" r="48"/><circle class="dl-ring" cx="50" cy="50" r="45.6"/><circle class="dl-timer" id="dl-timer" cx="50" cy="50" r="46.8" transform="rotate(-90 50 50)"/><g id="dl-ticks"></g><g class="dl-num"><text x="50" y="20.5">12</text><text x="81.5" y="52.8">3</text><text x="50" y="85.5">6</text><text x="18.5" y="52.8">9</text></g><text class="dl-left" id="dl-left" x="50" y="71"></text><line class="dl-h" id="dl-h" x1="50" y1="50" x2="50" y2="31"/><line class="dl-m" id="dl-m" x1="50" y1="50" x2="50" y2="19"/><line class="dl-s" id="dl-s" x1="50" y1="57" x2="50" y2="16"/><circle class="dl-pin" cx="50" cy="50" r="2.4"/></svg>
+      <button class="dc-city" id="dc-city" title="Change the home city name"></button>
+      <span class="dc-date" id="clock-date"></span>
+      <div class="dc-row" id="dc-row"></div>
+      <em id="clock-next"></em>
+    </div>
     <div class="new-split"><button class="btn primary" id="new-msg"><svg viewBox="0 0 24 24"><path d="M4 6h16v10H8l-4 4z"/></svg>New Text</button><button class="btn primary" id="new-email-side"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>New Email</button></div>
     <nav>
       <button class="nav" data-view="today"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="nl">Today</span><span class="badge hidden" id="nb-today"></span></button>
@@ -60,6 +66,7 @@
       <button class="nav" data-view="texts"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4A8 8 0 1 1 8 19z"/></svg><span class="nl">Texts</span><span class="badge hidden" id="nb-texts"></span></button>
       <button class="nav" data-view="emails"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span class="nl">Emails</span><span class="badge hidden" id="nb-emails"></span></button>
       <button class="nav" data-view="faxes"><svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v6H7z"/></svg><span class="nl">Faxes</span><span class="badge hidden" id="nb-faxes"></span></button>
+      <button class="nav" data-view="portal"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="nl">RxNT Portal Messages</span><span class="badge hidden" id="nb-portal"></span></button>
       <button class="nav" data-view="rx"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-45 12 12.5)"/><path d="M9.5 10l5 5"/></svg><span class="nl">RxNT</span><span class="badge hidden" id="nb-rx"></span></button>
       <p class="nav-label">Look up</p>
       <button class="nav" data-view="schedule"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="nl">Schedule</span></button>
@@ -197,6 +204,21 @@
           <div id="tx-list" class="tlist"></div>
         </div>
         <div class="pane convo" id="tx-pane"></div>
+      </div>
+    </section>
+
+    <!-- RxNT Portal Messages (Maria's idea): patient messages to the admin account, read and replied here -->
+    <section class="view hidden" id="view-portal">
+      <header class="head">
+        <div><p class="eyebrow">RxNT · admin account</p><h1>RxNT Portal Messages</h1></div>
+        <div class="head-actions"><div class="seg-toggle comm-filter" id="pm-filter"><button data-f="needs" class="on">To Do</button><button data-f="all">All</button></div></div>
+      </header>
+      <div class="split comms">
+        <div class="pane list-pane">
+          <div class="list-tools"><label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="pm-search" placeholder="Search name or message"></label></div>
+          <div id="pm-list" class="tlist"></div>
+        </div>
+        <div class="pane convo" id="pm-pane"></div>
       </div>
     </section>
 
@@ -369,6 +391,7 @@
 <script src="js/timer.js"></script>
 <script src="js/tips.js"></script>
 <script src="js/texts.js"></script>
+<script src="js/portal.js"></script>
 <script src="js/calls.js"></script>
 <script src="js/emails.js"></script>
 <script src="js/rx.js"></script>

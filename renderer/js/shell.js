@@ -190,7 +190,7 @@ function go(v) {
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('hidden', x.id !== 'view-' + v));
   $('actionbar').style.display = v === 'visits' ? '' : 'none';
   $('content').scrollTop = 0; document.querySelectorAll('.view:not(.hidden) .vscroll').forEach((x) => { x.scrollTop = 0; });
-  ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), texts: loadTexts, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: loadSettings }[v] || (() => {}))();
+  ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), texts: loadTexts, portal: loadPortal, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: loadSettings }[v] || (() => {}))();
 }
 window.api.onNav((v) => go(v));
 window.api.onNavDate((d) => { go('visits'); loadDay(d); });
@@ -223,6 +223,7 @@ function paintSync(st) {
   if (!(typeof laneCounts !== 'undefined' && laneCounts && Date.now() - laneCounts.at < 5 * 60000)) {
     navBadge('nb-texts', N.texts); navBadge('nb-calls', N.calls); navBadge('nb-rx', ((st.rx || {}).count || 0) + ((st.rx || {}).work || 0)); navBadge('nb-faxes', (st.faxes || {}).count || 0); navBadge('nb-emails', emailTodo(st));
   }
+  navBadge('nb-portal', (st.portal || {}).waiting || 0);   // RxNT Portal Messages waiting for our reply
   paintSchedCount({ email: st.outboxEmail, text: st.outboxText });
   window.__lastSync = st;
   const G = st.gmail || {}, P = st.patients || {};
@@ -342,40 +343,94 @@ if ($('up-ver')) {
   $('up-check').onclick = async () => paintUpdate(await window.api.updateCheck());
   $('up-restart').onclick = () => window.api.updateRestart();
 }
-window.api.onUpdate(paintUpdate);
-window.api.updateStatus().then(paintUpdate);
+// A ready update asks once, clearly: "Restart Now" or "Later" (Later asks again the next morning; it also installs
+// whenever the app restarts). The small sidebar button stays as a reminder.
+function updateCard(st) {
+  if (!st || st.status !== 'ready') return;
+  let snooze = ''; try { snooze = localStorage.getItem('upLater') || ''; } catch {}
+  const today = new Date().toDateString();
+  if (snooze === `${st.version}|${today}` || document.getElementById('up-card')) return;
+  const c = document.createElement('div'); c.id = 'up-card';
+  c.innerHTML = `<div class="uc-ic">${I.check}</div><div class="uc-w"><b>Version ${esc(st.version)} is ready</b><small>Restart to finish updating. It takes a few seconds.</small></div><button class="btn" id="uc-later">Later</button><button class="btn primary" id="uc-now">Restart Now</button>`;
+  document.body.appendChild(c); requestAnimationFrame(() => c.classList.add('show'));
+  $('uc-now').onclick = () => window.api.updateRestart();
+  $('uc-later').onclick = () => { try { localStorage.setItem('upLater', `${st.version}|${today}`); } catch {} c.classList.remove('show'); setTimeout(() => c.remove(), 200); };
+}
+window.api.onUpdate((st) => { paintUpdate(st); updateCard(st); });
+window.api.updateStatus().then((st) => { paintUpdate(st); updateCard(st); });
 $('update-ready').onclick = () => window.api.updateRestart();
 
-/* ---------- Clock with a next-visit countdown (time awareness at a glance) ---------- */
+/* ---------- Clock (approved Dec 2): a porcelain dial with all minute marks, the home city and date under it, up to two
+   other cities in sage boxes (deep teal after 6 PM there), and the timer living in the dial: a terracotta ring that
+   shrinks, the time left in the lower half, and a terracotta "Timer" pill (hourglass + "left") so it never reads as
+   another city's time. Brand colours only. ---------- */
+const CITIES = [['Las Vegas', 'America/Los_Angeles'], ['Los Angeles', 'America/Los_Angeles'], ['Phoenix', 'America/Phoenix'], ['Denver', 'America/Denver'], ['Chicago', 'America/Chicago'], ['New York', 'America/New_York'], ['Honolulu', 'Pacific/Honolulu'], ['London', 'Europe/London'], ['Dubai', 'Asia/Dubai'], ['Lahore', 'Asia/Karachi'], ['Delhi', 'Asia/Kolkata']];
+const HOURGLASS = '<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>';
+const clockCfg = () => { const c = (typeof settings !== 'undefined' && settings && settings.clock) || {}; return { home: c.home || 'College Station', zones: Array.isArray(c.zones) ? c.zones.slice(0, 2) : [['Las Vegas', 'America/Los_Angeles']] }; };
+async function saveClock(c) { await window.api.setSettings({ clock: c }); settings = await window.api.getSettings(); paintClock(); }
+(() => { let t = ''; for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, q = i % 15 === 0, hr = i % 5 === 0, r1 = q || hr ? 40.5 : 42.6;
+  t += `<line class="${q ? 'tq' : hr ? 'th' : 'tm'}" x1="${(50 + r1 * Math.sin(a)).toFixed(2)}" y1="${(50 - r1 * Math.cos(a)).toFixed(2)}" x2="${(50 + 44 * Math.sin(a)).toFixed(2)}" y2="${(50 - 44 * Math.cos(a)).toFixed(2)}"/>`; }
+  $('dl-ticks').innerHTML = t; const C = 2 * Math.PI * 46.8; $('dl-timer').style.strokeDasharray = C; $('dl-timer').dataset.c = C; })();
+const zoneNow = (tz) => { const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false }).formatToParts(new Date()); return +p.find((x) => x.type === 'hour').value % 24; };
+function paintZones() {
+  const c = clockCfg(), st = typeof tmLast !== 'undefined' ? tmLast : { running: false };
+  const s = st.running ? Math.ceil(st.left / 1000) : 0, tleft = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const html = c.zones.map(([n, tz], i) => { const h = zoneNow(tz), late = h >= 18 || h < 8;
+    return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
+    + `<button class="dc-timer ${st.running ? 'on' : ''} ${st.paused ? 'paused' : ''}" id="dc-timer" title="${st.running ? 'Timer: pause, add time or stop' : 'Start a timer'}">${HOURGLASS}${st.running ? `<span><b>${tleft}</b><small>${st.paused ? 'paused' : 'left'}</small></span>` : '<span class="lbl">Timer</span>'}</button>`;
+  if ($('dc-row').innerHTML !== html) { $('dc-row').innerHTML = html;
+    $('dc-row').querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => zoneMenu(b, +b.dataset.z)));
+    $('dc-timer').onclick = (e) => timerMenu(e.currentTarget); }
+}
+function zoneMenu(btn, i) {
+  const c = clockCfg(), P = $('popover'), r = btn.getBoundingClientRect();
+  P.innerHTML = `<div class="menu zone-menu"><div class="menu-title">City</div>${CITIES.map(([n, tz]) => `<button data-c="${esc(n)}|${tz}" class="${c.zones[i] && c.zones[i][0] === n ? 'on' : ''}">${esc(n)}</button>`).join('')}
+    ${c.zones.length < 2 ? '<hr><button data-a="add">Add Another City</button>' : ''}<hr><button data-a="rm">Remove This City</button></div>`;
+  P.style.width = '200px'; P.style.left = `${Math.max(8, r.left)}px`; P.style.top = `${Math.min(r.bottom + 6, innerHeight - 380)}px`; P.classList.remove('hidden');
+  P.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { const [n, tz] = b.dataset.c.split('|'); c.zones[i] = [n, tz]; hidePopover(); P.style.width = ''; saveClock(c); }));
+  const add = P.querySelector('[data-a="add"]'); if (add) add.onclick = () => { c.zones.push(['New York', 'America/New_York']); hidePopover(); P.style.width = ''; saveClock(c); };
+  P.querySelector('[data-a="rm"]').onclick = () => { c.zones.splice(i, 1); hidePopover(); P.style.width = ''; saveClock(c); };
+}
+function timerMenu(btn) {
+  const st = typeof tmLast !== 'undefined' ? tmLast : { running: false };
+  if (!st.running) { $('tm-start').onclick({ currentTarget: btn }); return; }
+  const P = $('popover'), r = btn.getBoundingClientRect();
+  P.dataset.owner = 'timer-run';
+  P.innerHTML = `<div class="menu"><button data-a="p">${st.paused ? 'Resume' : 'Pause'}</button><button data-a="add">Add 5 Minutes</button><button data-a="stop">Stop Timer</button></div>`;
+  P.style.width = '180px'; P.style.left = `${Math.max(8, r.left)}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
+  P.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; ({ p: $('tm-pause'), add: $('tm-add'), stop: $('tm-stop') })[b.dataset.a].click(); }));
+}
+$('dial').onclick = () => { if (typeof tmLast !== 'undefined' && tmLast.running) timerMenu($('dc-timer')); };
+$('dc-city').onclick = async () => { const c = clockCfg(); const n = await askText('Home city name (shown under the clock)', c.home, { ok: 'Save' }); if (n && n.trim()) { c.home = n.trim().slice(0, 24); saveClock(c); } };
+// The timer on the dial: a terracotta ring for the time left and the minutes in the lower half (bouncing in the last minute).
+function paintDialTimer() {
+  const st = typeof tmLast !== 'undefined' ? tmLast : { running: false }, ring = $('dl-timer'), C = +ring.dataset.c;
+  if (!st.running) { ring.classList.remove('on'); $('dl-left').textContent = ''; $('dl-left').classList.remove('last'); return; }
+  const frac = Math.max(0, Math.min(1, st.left / st.total)), s = Math.ceil(st.left / 1000);
+  ring.classList.add('on'); ring.style.strokeDashoffset = String(C * (1 - frac));
+  $('dl-left').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('dl-left').classList.toggle('last', s <= 60 && !st.paused);
+}
 function paintClock() {
-  const now = new Date();
-  const parts = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).split(' ');
-  $('clock-time').textContent = parts[0]; $('clock-ampm').textContent = parts[1] || '';
+  const now = new Date(), c = clockCfg();
+  const h = now.getHours(), m = now.getMinutes(), sec = now.getSeconds();
+  const rot = (id, d) => $(id).setAttribute('transform', `rotate(${d.toFixed(2)} 50 50)`);
+  rot('dl-h', (h % 12) * 30 + m / 2); rot('dl-m', m * 6 + sec / 10); rot('dl-s', sec * 6);
+  if ($('dc-city').textContent !== c.home) $('dc-city').textContent = c.home;
   $('clock-date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-  // A thin line under the date shows how far through office hours the day is.
-  const sy = (typeof settings !== 'undefined' && settings && settings.sync) || {}, hm = (v, d) => { const [h, m] = String(v || d).split(':').map(Number); return h * 60 + (m || 0); };
-  const a = hm(sy.busyStart, '08:00'), b = hm(sy.busyEnd, '17:00'), cur = now.getHours() * 60 + now.getMinutes(), pct = Math.max(0, Math.min(1, (cur - a) / Math.max(1, b - a)));
-  $('day-fill').style.width = `${pct * 100}%`; $('day-track').classList.toggle('off', cur < a || cur > b || [0, 6].includes(now.getDay()));
-  $('day-track').title = cur < a ? 'Before office hours' : cur > b ? 'After office hours' : `${Math.round(pct * 100)}% through office hours`;
-  // Visit ticks along the day line: sage once seen, teal still to come, terracotta for the next one.
-  const dayVisits = (((typeof dayStore !== 'undefined' && dayStore[ymd()]) || {}).items || []).filter((v) => category(v) !== 'cancelled');
-  const nextV = dayVisits.filter((v) => ['booked', 'confirmed'].includes(stateOf(v)) && new Date(v.start) > now - 5 * 60000).sort((x, y) => new Date(x.start) - new Date(y.start))[0];
-  const ticks = dayVisits.map((v) => { const t = new Date(v.start), m = t.getHours() * 60 + t.getMinutes(), p = (m - a) / Math.max(1, b - a); if (p < 0 || p > 1) return ''; return `<u class="${v === nextV ? 'nx' : category(v) === 'seen' || t < now ? 'dn' : ''}" style="left:${(p * 100).toFixed(1)}%"></u>`; }).join('');
-  const tk = $('day-track'); let tb = tk.querySelector('.ticks'); if (!tb) { tb = document.createElement('span'); tb.className = 'ticks'; tk.appendChild(tb); } if (tb.innerHTML !== ticks) tb.innerHTML = ticks;
+  paintZones(); paintDialTimer();
   const next = (((typeof dayStore !== 'undefined' && dayStore[ymd()]) || {}).items || [])
     .filter((v) => ['booked', 'confirmed'].includes(stateOf(v)) && new Date(v.start) > now - 5 * 60000)
     .sort((a, b) => new Date(a.start) - new Date(b.start))[0];
   const el = $('clock-next');
   if (!next) { el.textContent = ''; el.className = ''; return; }
   const mins = Math.round((new Date(next.start) - now) / 60000);
-  // Two short lines so nothing is cut off: when (bold), then how long and who.
   const left = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
   el.innerHTML = mins <= 0 ? `<b>Visit now</b><span>${esc(fullName(next))}</span>` : `<b>Next visit ${esc(fmtTime(next.start))}</b><span>in ${esc(left)} · ${esc(fullName(next))}</span>`;
   el.className = mins <= 5 ? 'u-red' : mins <= 10 ? 'u-amber' : '';
   el.title = typeof visitBrief === 'function' ? visitBrief(next) : '';
 }
 paintClock();
-setInterval(paintClock, 10000);
+setInterval(paintClock, 1000);   // the second hand sweeps
 
 // Narrow windows: clicking a row in a list opens the item full width; "← Back" returns to the list.
 document.querySelectorAll('.split.comms, #view-patients .split').forEach((sp) => {
@@ -389,3 +444,5 @@ document.querySelectorAll('.split.comms, #view-patients .split').forEach((sp) =>
 document.querySelectorAll('.sidebar .nav').forEach((b) => { const n = (b.querySelector('.nl') || {}).textContent; if (n) { b.setAttribute('aria-label', n); if (!b.title) b.title = n; } });
 // The sync line's text is also its hover label (the compact sidebar shows only the dot).
 new MutationObserver(() => { const t = $('status-text'); if (t) $('status-line').title = t.textContent; }).observe($('status-text'), { childList: true, characterData: true, subtree: true });
+
+setInterval(() => window.api.updateStatus().then(updateCard).catch(() => {}), 36e5);

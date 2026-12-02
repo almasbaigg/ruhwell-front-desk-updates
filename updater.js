@@ -60,7 +60,7 @@ function initMac() {
   };
   doCheck = check;
   setTimeout(check, 30000);
-  setInterval(check, 4 * 36e5);
+  setInterval(check, 36e5);   // hourly (was every 4 h)
 }
 // Swap the new app in after this one quits, then open it. The old app is kept as "….app.old" until the new
 // version reports it started fine (it writes a small "update-ok" note after a minute of running). If that
@@ -106,7 +106,7 @@ function init(onChange) {
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   doCheck = check;
   setTimeout(check, 30000);
-  setInterval(check, 4 * 36e5);
+  setInterval(check, 36e5);   // hourly (was every 4 h)
 }
 
 // "Check now" from Settings. Only works in the installed Windows app.

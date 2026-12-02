@@ -116,7 +116,9 @@ function createWindow() {
     createWindow.screensWatched = true;
     screen.on('display-added', (_e, d) => diag('app', 'screen added', { display: d.id, scale: d.scaleFactor, n: screen.getAllDisplays().length }));
     screen.on('display-removed', (_e, d) => diag('app', 'screen removed', { display: d.id, n: screen.getAllDisplays().length }));
-    screen.on('display-metrics-changed', (_e, d, what) => diag('app', 'screen changed', { display: d.id, scale: d.scaleFactor, what: (what || []).join('+') }));
+    // macOS fires this in bursts (13 in one second seen Dec 2): log one line per real change, after it settles.
+    let scT = null, scLast = '';
+    screen.on('display-metrics-changed', (_e, d, what) => { clearTimeout(scT); scT = setTimeout(() => { const k = `${d.id}|${d.scaleFactor}|${d.bounds.width}x${d.bounds.height}`; if (k === scLast) return; scLast = k; diag('app', 'screen changed', { display: d.id, scale: d.scaleFactor, size: `${d.bounds.width}x${d.bounds.height}`, what: (what || []).join('+') }); }, 800); });
   }
   if (store.settings.get().windowMax) win.maximize();
 }
@@ -567,6 +569,13 @@ async function refreshPortal() {
 }
 ipcMain.handle('portal:list', () => ({ ...portal, conversations: portal.conversations.map((c) => ({ ...c, done: comms.doneSince('p:' + c.id, c.at) })) }));
 ipcMain.handle('portal:done', (_e, id) => { comms.markDone('p', String(id)); return true; });
+ipcMain.handle('portal:thread', async (_e, id) => { try { return await rxnt.msgThread(pid(), String(id)); } catch (e) { return { error: "Couldn't open this conversation." }; } });
+ipcMain.handle('portal:send', async (_e, id, text) => {
+  let r; try { r = await rxnt.msgSend(pid(), String(id), String(text || '').slice(0, 4000)); } catch (e) { r = { error: "Couldn't reach RxNT. It wasn't sent." }; }
+  diag('portal', r.ok ? 'reply sent' : 'reply not sent', { status: r.status, shape: r.shape });   // never the text
+  if (r.ok) { activity.add('RxNT', 'portal-reply', {}); comms.markDone('p', String(id)); setTimeout(() => runPart('portal', 'after reply').catch(() => {}), 1500); }
+  return r;
+});
 ipcMain.handle('portal:refresh', async () => { const o = await runPart('portal', 'manual'); return o.kind === 'verified'; });
 ipcMain.handle('comms:laterCounts', () => comms.laterCounts());
 ipcMain.handle('comms:snooze', (_e, key, until) => { comms.snooze(String(key), Number(until)); return true; });
@@ -818,13 +827,24 @@ async function ghSendOnce(why = 'manual', note = '', screen = '', extra = {}) {
   const d = new Date(), stamp = `${ymd(d)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
   // Two folders, no subfolders; plain file names that sort by date: "Reports/2026-12-01 9.19 AM – Problem report – Almas PC.txt".
   const h12 = d.getHours() % 12 || 12, ampm = d.getHours() < 12 ? 'AM' : 'PM', dev = process.platform === 'darwin' ? 'Mac' : 'PC';
-  const nice = `${ymd(d)} ${h12}.${String(d.getMinutes()).padStart(2, '0')} ${ampm} – ${note ? 'Feedback' : why === 'weekly' ? 'Weekly check' : 'Diagnostics'} – ${who} ${dev}.txt`;
+  const nice = `${ymd(d)} ${h12}.${String(d.getMinutes()).padStart(2, '0')} ${ampm} – ${note ? 'Feedback' : why === 'daily' || why === 'weekly' ? 'Daily check' : 'Diagnostics'} – ${who} ${dev}.txt`;
   const file = `${note ? 'Reports' : 'Diagnostics'}/${nice}`;
   const shots = note ? (extra.shots || []).slice(0, 4) : [], base = nice.replace(/\.txt$/, '');
   const body = note ? reportText(note, screen, extra, shots.map((_, i) => `${base} – ${i + 1}.png`)) : diagText();
   let r; try { r = await gh(`/repos/${ghCfg().repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `${note ? 'Problem report' : 'Diagnostics'} ${stamp} (${who}, ${app.getVersion()}, ${why})`, content: Buffer.from(body, 'utf8').toString('base64') }) }); }
-  catch { return { error: "Couldn't reach GitHub." }; }
-  if (r.status !== 201 && r.status !== 200) { diag('diag', 'github not sent', { status: r.status }); return { error: `GitHub answered ${r.status}.` }; }
+  catch { r = { status: 0 }; }
+  // GitHub sometimes saves the file but times out answering (522 seen Dec 2): look before calling it failed,
+  // and try once more if it really isn't there.
+  if (r.status !== 201 && r.status !== 200) {
+    const url = `/repos/${ghCfg().repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}`;
+    const there = async () => { try { return (await gh(url)).status === 200; } catch { return false; } };
+    await new Promise((res) => setTimeout(res, 3000));
+    if (!(await there())) {
+      diag('diag', 'github retry', { status: r.status });
+      try { r = await gh(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `${note ? 'Problem report' : 'Diagnostics'} ${stamp} (${who}, ${app.getVersion()}, ${why})`, content: Buffer.from(body).toString('base64') }) }); } catch { r = { status: 0 }; }
+      if (r.status !== 201 && r.status !== 200) { await new Promise((res) => setTimeout(res, 3000)); if (!(await there())) { diag('diag', 'github not sent', { status: r.status }); return { error: r.status ? `GitHub answered ${r.status}. Try again in a minute.` : "Couldn't reach GitHub." }; } }
+    }
+  }
   // Screenshots go next to the report, same name + number.
   for (let i = 0; i < shots.length; i++) {
     const b64 = String(shots[i] || '').replace(/^data:image\/\w+;base64,/, ''); if (!b64 || b64.length > 9e6) continue;
@@ -846,8 +866,10 @@ ipcMain.handle('diag:gh:send', () => ghSend('manual'));
 ipcMain.handle('diag:gh:report', (_e, { note, screen, kind, expected, context, shots } = {}) => ghSend('report', String(note || '').trim() || '(no description)', screen, { kind, expected: String(expected || '').trim(), context, shots: Array.isArray(shots) ? shots : [] }));
 // "Capture the App": a picture of the main window (behind the report box) for Problem or Idea.
 ipcMain.handle('diag:capture', async () => { try { const img = await win.webContents.capturePage(); return img.resize({ width: Math.min(1600, img.getSize().width) }).toDataURL(); } catch { return ''; } });
-// Weekly: checked a few times a day; sends when the last upload is 7+ days old (and the key + repo are set).
-setInterval(() => { const c = ghCfg(); if (c.weekly === false || !c.repo || !ghToken()) return; if (c.lastAt && Date.now() - new Date(c.lastAt) < 7 * 864e5) return; ghSend('weekly').catch(() => {}); }, 6 * 3600e3);
+// Daily (Almas, Dec 1): checked every 2 hours; sends when the last upload is 20+ hours old (key + repo set). Turned on
+// once for computers set up before (the setting keeps its old name "weekly" = automatic). Old ones are tidied (last 3 kept).
+setTimeout(() => { const c = ghCfg(); if (!c.dailyOn360) store.settings.set({ ...store.settings.get(), ghDiag: { ...c, weekly: true, dailyOn360: true } }); }, 5000);
+setInterval(() => { const c = ghCfg(); if (c.weekly === false || !c.repo || !ghToken()) return; if (c.lastAt && Date.now() - new Date(c.lastAt) < 20 * 3600e3) return; ghSend('daily').catch(() => {}); }, 2 * 3600e3);
 ipcMain.handle('fax:read', (_e, id, read) => { try { const f = faxes.update(String(id), { readAt: read === false ? null : new Date().toISOString() }); send('sync', syncStatus()); return !!f; } catch { return false; } });
 ipcMain.handle('fax:mark', (_e, id, st) => { if (!['new', 'notpatient', 'spam', 'done'].includes(st)) return false; let f = null; try { f = faxes.update(String(id), { status: st, doneAt: st === 'new' ? null : new Date().toISOString() }); } catch { return false; } activity.add('Doximity', 'fax-marked', { fax: String(id).slice(0, 12), as: st }); send('sync', syncStatus()); return !!f; });
 ipcMain.handle('fax:signin', async () => {

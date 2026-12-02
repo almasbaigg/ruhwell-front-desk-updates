@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld('api', {
   portalList: () => ipcRenderer.invoke('portal:list'),
   portalDone: (id) => ipcRenderer.invoke('portal:done', id),
   portalRefresh: () => ipcRenderer.invoke('portal:refresh'),
+  portalThread: (id) => ipcRenderer.invoke('portal:thread', id),
+  portalSend: (id, text) => ipcRenderer.invoke('portal:send', id, text),
   snooze: (key, until) => ipcRenderer.invoke('comms:snooze', key, until),
   snoozes: () => ipcRenderer.invoke('comms:snoozes'),
   laterCounts: () => ipcRenderer.invoke('comms:laterCounts'),

@@ -1098,4 +1098,35 @@ async function readMessages(pid) {
   return { me: { id: me.id, name: (me.profile && me.profile.name) || '' }, conversations: out };
 }
 
-module.exports = { totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };
+/* RxNT Portal Messages (Maria's idea, Almas approved in-app replies Dec 2). Reading a thread uses the same messaging
+   API as the inbox read. Sending is the second RxNT write the app may do (after fax upload), only after the person
+   reviews and confirms. After sending, the thread is read again and the reply must be there; otherwise it says it
+   didn't go (never guesses). Statuses are logged, never message text. */
+async function msgThread(pid, id) {
+  const me = await msgGet(pid, 'api/users/me'); if (!me) return { error: 'RxNT messaging is signed out. Sign in to RxNT and try again.' };
+  const m = await msgGet(pid, `api/conversations/${encodeURIComponent(id)}/messages`);
+  if (!m || !Array.isArray(m.data)) return { error: "Couldn't open this conversation." };
+  const msgs = m.data.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+    .map((x) => ({ id: x.id, mine: x.created_by_id === me.id, text: strip(x.html || x.body || x.text || ''), at: x.created_at, by: (x.created_by && (x.created_by.name || (x.created_by.profile && x.created_by.profile.name))) || '' }));
+  return { messages: msgs };
+}
+async function msgSend(pid, id, text) {
+  const body = String(text || '').trim(); if (!body) return { error: 'Write a reply first.' };
+  const before = await msgThread(pid, id); if (before.error) return before;
+  const ses = session.fromPartition(partitionFor(pid));
+  let xsrf = ''; try { const ck = await ses.cookies.get({ url: MSG }); const t = ck.find((c) => /xsrf|csrf/i.test(c.name)); if (t) xsrf = decodeURIComponent(t.value); } catch {}
+  const html = body.split(/\n/).map((l) => l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')).join('<br>');
+  let status = 0, shape = '';
+  try {
+    const r = await ses.fetch(`${MSG}api/conversations/${encodeURIComponent(id)}/messages`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(xsrf ? { 'X-XSRF-TOKEN': xsrf, 'X-CSRF-TOKEN': xsrf } : {}) }, body: JSON.stringify({ html, body, text: body }), cache: 'no-store', signal: AbortSignal.timeout(30000) });
+    status = r.status; try { const j = await r.json(); shape = Object.keys(j || {}).slice(0, 8).join(','); } catch {}
+  } catch (e) { status = 0; }
+  // It counts as sent only when the thread now has this reply from us.
+  for (let i = 0; i < 3; i++) {
+    await sleep(1500);
+    const after = await msgThread(pid, id);
+    if (!after.error && after.messages.some((x) => x.mine && !before.messages.some((b) => b.id === x.id) && x.text.replace(/\s+/g, ' ').trim() === body.replace(/\s+/g, ' ').trim())) return { ok: true, status, messages: after.messages };
+  }
+  return { error: "RxNT didn't take the reply. It wasn't sent.", status, shape };
+}
+module.exports = { msgThread, msgSend, totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };

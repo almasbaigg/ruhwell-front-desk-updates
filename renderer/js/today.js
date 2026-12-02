@@ -36,7 +36,7 @@ function smartHello() {
   if (h < 12) return wd === 5 ? `Happy Friday${nm}` : wd === 1 ? pick([`Good morning${nm}`, `Fresh week${nm}`]) : pick([`Good morning${nm}`, `Morning${nm}`]);
   if (h < 17) return wd === 5 ? pick([`Happy Friday${nm}`, `Good afternoon${nm}`]) : `Good afternoon${nm}`;
   if (h < 21) return pick([`Good evening${nm}`, `Evening${nm}`]);
-  return pick([`Working late${nm}?`, `Evening, night owl`, `Good evening${nm}`]);
+  return pick([`Working late${nm}?`, `Night owl hours${nm}`, `Good evening${nm}`]);
 }
 const hello = () => smartHello();
 
@@ -85,7 +85,7 @@ async function gatherToday() {
         title: `${n} other email${n > 1 ? 's' : ''}`, sub: 'Updates, promotions, social · last 2 weeks', action: ['Look', look, 'mail'], open: look }); } }
   // RxNT portal messages from patients (the RxNT sidebar chat); replies happen in RxNT
   for (const c of (portal.conversations || []).filter((x) => x.needsReply && !x.done)) {
-    items.push({ key: 'p:' + c.id, lane: 'rxnt', sec: 'rx', at: c.at, kind: 'portal', icon: I.msg, title: c.title, tag: 'Portal message', sub: `“${clip(c.excerpt, 90)}” · ${ago(c.at)}`, action: ['Open in RxNT', () => window.api.openRxnt('messages'), 'link'], open: () => window.api.openRxnt('messages'), done: () => window.api.portalDone(c.id) });
+    items.push({ key: 'p:' + c.id, lane: 'rxnt', sec: 'rx', at: c.at, kind: 'portal', icon: I.msg, title: c.title, tag: 'Portal message', sub: `“${clip(c.excerpt, 90)}” · ${ago(c.at)}`, action: ['Reply', () => { go('portal'); setTimeout(() => openPortal(c.id), 150); }, 'msg'], open: () => { go('portal'); setTimeout(() => openPortal(c.id), 150); }, done: () => window.api.portalDone(c.id) });
   }
   // Prescriptions needing action in RxNT (pended for the prescriber, refill requests, failed sends)
   // Time-sensitive: they show how long they've waited; Schedule II ones say they need Dr. Baig.

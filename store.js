@@ -177,11 +177,12 @@ module.exports = {
       out.alertPrefs = Object.fromEntries(Object.entries(DEFAULT_SETTINGS.alertPrefs).map(([k, v]) => [k, { ...v, ...((saved.alertPrefs || {})[k] || {}) }]));
       // 3.4.3: alerts on by default (pop-up and text), once, for computers set up before; later choices are kept.
       if (!saved.alertsOn343) for (const v of Object.values(out.alertPrefs)) { v.desk = true; if ('text' in v) v.text = true; }
+      if (!saved.backupOn360) out.autoBackup = true;   // 3.6.0: daily backup on for every computer, once; later choices kept
       // 3.4.3: clearer template names, only where the old built-in name was never changed.
       if (Array.isArray(out.templates)) out.templates = out.templates.map((t) => (OLD_NAMES[t.id] && t.name === OLD_NAMES[t.id][0] ? { ...t, name: OLD_NAMES[t.id][1] } : t));
       return out;
     },
-    set: (s) => writePlain('settings.json', { ...s, alertsOn343: true }),
+    set: (s) => writePlain('settings.json', { ...s, alertsOn343: true, backupOn360: true }),
   },
   // Email templates (HTML). The Welcome one matches the practice's Gmail welcome email.
   emailTemplates: {
