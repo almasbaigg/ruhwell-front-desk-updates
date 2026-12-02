@@ -67,7 +67,7 @@ function rxRowHTML(r, id) {
   return `<div class="rx-row u-${r.urg}" data-title="${esc(String(r.title || '').toLowerCase())}"><span class="ic">${r.icon}</span>
     <div class="body"><p class="t">${esc(r.title)}${r.tag ? `<span class="pill ${r.urg === 'red' ? 'red' : r.urg === 'amber' ? 'amber' : ''}">${esc(r.tag)}</span>` : ''}${r.c2 ? '<span class="pill c2">Schedule II · needs Dr. Baig, see patient first</span>' : ''}</p><p class="d">${esc(r.sub)}</p></div>
     ${r.wait ? `<span class="wait u-${r.urg}">waiting ${esc(waitLabel(r.wait))}</span>` : '<span></span>'}
-    <div class="row-gap"><button class="btn soft" data-open="${r.open}">Open in RxNT</button>${r.done || r.doneHere ? `<button class="icon-btn" title="${r.done ? 'Mark as done' : 'Done here (stays in RxNT)'}" data-done="${id}">${I.check}</button>` : ''}</div></div>`;
+    <div class="row-gap"><button class="btn soft" data-open="${r.open}">Open in RxNT</button>${r.done || r.doneHere ? `<button class="btn soft" title="${r.done ? 'Mark done' : 'Dismiss here (still open in RxNT)'}" data-done="${id}">${I.check}${r.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
 }
 
 function renderWork(rx, portal) {
@@ -89,7 +89,7 @@ function renderWork(rx, portal) {
     return `<section class="rx-group">${head}${g.rows.length ? `<div class="list">${g.rows.map((r) => { if (r.done || r.doneHere) done.push(r.done || rxDoneHere(r.key)); return rxRowHTML(r, done.length - 1); }).join('')}</div>` : ''}${g.key === 'rx' ? histHTML : ''}</section>`;
   }).join('');
   $('rx-groups').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => window.api.openRxnt(b.dataset.open)));
-  $('rx-groups').querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => { b.disabled = true; b.closest('.rx-row').classList.add('leaving'); const r = await done[+b.dataset.done]().catch(() => ({ error: true })); toast(r && r.error ? "Couldn't mark that done." : b.title.startsWith('Done here') ? 'Done here. It stays in RxNT.' : 'Marked done', null, r && r.error ? 'bad' : 'ok'); setTimeout(loadRx, 280); }));
+  $('rx-groups').querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => { b.disabled = true; b.closest('.rx-row').classList.add('leaving'); const r = await done[+b.dataset.done]().catch(() => ({ error: true })); toast(r && r.error ? "Couldn't mark that done." : b.title.startsWith('Dismiss') ? 'Dismissed here. Still open in RxNT.' : 'Marked done', null, r && r.error ? 'bad' : 'ok'); setTimeout(loadRx, 280); }));
   $('rx-history').classList.add('hidden');   // now inside the Prescriptions group
 }
 $('rx-open').onclick = () => window.api.openRxnt();

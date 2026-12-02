@@ -1,7 +1,7 @@
 /* Sending: message window, one-step send with timer, live progress. */
 // Message any visit / patient / alert subject in a modal (optionally pre-filled with a template).
 function messageModal(src, preset) {
-  const p = { ...src, text: '', templateId: null };
+  const p = { ...src, text: src.draftText || '', templateId: src.draftTpl || null };
   p.rec = src.rec || recordFor(src) || null;
   p.greet = greetName(p, p.rec || src);
   if (p.rec && p.rec.dnt) return toast(`${fullName(p)} is marked do not text.`);
@@ -9,9 +9,10 @@ function messageModal(src, preset) {
     openModal(`${channelTabs('text', p)}<div class="compose-top"><div class="avatar">${esc(initials(p))}</div><div><h2>${esc(fullName(p))}</h2><p class="muted small">${esc(fmtPhone(p.phone) || 'No phone')}${p.start ? ' · ' + esc(fmtDateShort(p.start)) + ', ' + esc(fmtTime(p.start)) : ''}${p.cat ? ' · ' + esc(CAT[p.cat]) : ''}</p></div></div>
       <div class="meta">${phoneBadge(p, p.rec)}${minorBadge(p, p.rec, false)}</div>
       <div id="mm-comp">${composerHTML(p)}</div>
-      ${welcomeRow(p)}
+      <div id="mm-wel">${welcomeRow(p)}</div>
       <div class="actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><button class="btn" id="mm-cancel">Cancel</button><button class="btn" id="mm-later">${I.clock}Send Later</button><button class="btn primary" id="mm-send">${I.send}Send</button></div>`);
-    const rebind = () => { $('mm-comp').innerHTML = composerHTML(p); bindComposer($('mm-comp'), p, rebind); };
+    // The welcome-packet line follows the chosen template (it was left behind, still ticked, after switching away).
+    const rebind = () => { $('mm-comp').innerHTML = composerHTML(p); bindComposer($('mm-comp'), p, rebind); if ($('mm-wel')) $('mm-wel').innerHTML = welcomeRow(p); };
     bindComposer($('mm-comp'), p, rebind);
     $('mm-cancel').onclick = closeModal;
     bindChannelTabs(p);
@@ -81,6 +82,11 @@ async function scheduleTexts(items, when, respectQuiet = true, subId) {
 /* ---------- Confirm → countdown ring → live progress → summary ---------- */
 const RING_C = 2 * Math.PI * 40;
 const ring = (offset, inner, cls = '', style = '') => `<div class="ring-wrap"><div class="ring ${cls}"><svg viewBox="0 0 92 92"><circle class="bg" cx="46" cy="46" r="40"/><circle class="fg" id="m-arc" cx="46" cy="46" r="40" stroke-dasharray="${RING_C}" stroke-dashoffset="${offset}" style="${style}"/></svg><b id="m-count">${inner}</b></div></div>`;
+// Several texts: the actual words each person gets, people with identical words grouped under one bubble.
+function groupsHTML(items) {
+  const g = new Map(); for (const i of items) { if (!g.has(i.message)) g.set(i.message, []); g.get(i.message).push(i); }
+  return `<div class="send-groups">${[...g].map(([msg, list]) => `<div class="sg"><div class="msg-preview"><div class="mp-bubble">${esc(msg)}</div></div><div class="lines">${list.map((i) => `<div class="line"><div><strong>${esc(i.name)}</strong>${i.warn.length ? `<div class="warnline">${esc(i.warn.join(' · '))}</div>` : ''}</div><span class="r">${esc(fmtPhone(i.phone))}</span></div>`).join('')}</div></div>`).join('')}</div>`;
+}
 // Review, then an explicit Send. Nothing goes out on its own.
 async function confirmAndSend(items, after) {
   const blocked = items.find((i) => i.blocked);
@@ -90,13 +96,14 @@ async function confirmAndSend(items, after) {
   let stop = false;
   openModal(`<div class="send-head"><h2>${single ? esc(items[0].name) : `Send ${items.length} texts`}</h2><button class="icon-btn" id="m-x" aria-label="Cancel">${I.x}</button></div>
     <p class="muted small">${single ? `To ${esc(fmtPhone(items[0].phone))} · ${esc(items[0].templateName)}` : esc([...new Set(items.map((i) => i.templateName))].join(', '))}${sendFrom ? ` · from ${esc(fmtPhone(sendFrom))}` : ''}</p>
-    ${single ? `<div class="msg-preview"><div class="mp-bubble" id="m-bubble">${esc(items[0].message)}</div><div class="mp-meta">${items[0].message.length} characters${items[0].message.length > 160 ? ` · sent as ${Math.ceil(items[0].message.length / 153)} parts` : ''}</div></div>` : `<div class="lines">${items.map((i) => `<div class="line"><div><strong>${esc(i.name)}</strong>${i.warn.length ? `<div class="warnline">${esc(i.warn.join(' · '))}</div>` : ''}</div><span class="r">${esc(fmtPhone(i.phone))}</span></div>`).join('')}</div>`}
+    ${single ? `<div class="msg-preview"><div class="mp-bubble" id="m-bubble">${esc(items[0].message)}</div><div class="mp-meta">${items[0].message.length} characters${items[0].message.length > 160 ? ` · sent as ${Math.ceil(items[0].message.length / 153)} parts` : ''}</div></div>` : groupsHTML(items)}
     ${flagged.length ? `<div class="warnbox">${I.bell}<span>${single ? esc(items[0].warn.join(' · ')) : `Check ${flagged.length === 1 ? 'the flagged patient' : `the ${flagged.length} flagged patients`} first.`}</span></div>` : ''}
     ${single ? `<label class="follow-row">${I.bell}<span>Remind Me If No Reply</span><select id="m-follow"><option value="">Off</option><option value="4">In 4 Hours</option><option value="t">Tomorrow 9 AM</option><option value="48">In 2 Days</option></select></label>` : ''}
+    ${items.some((i) => i.welcomeEmail) ? `<div class="quiet-line">${I.mail}<span>Also emails the welcome packet${single ? ` to ${esc(items[0].welcomeEmail.to)}` : ''}.</span></div>` : ''}
     ${quietNow ? `<div class="quiet-line">${I.moon}<span>It's ${esc(fmtTime(new Date()))}, outside sending hours. It can wait until ${esc(fmtWhen(q.next))}.</span></div>` : ''}
     <div class="send-foot"><button class="btn ghost" id="m-cancel">Cancel</button><span style="flex:1"></span>
-      ${quietNow ? `<button class="btn" id="m-now">Send Now</button><button class="btn primary" id="m-wait">${I.clock}Send ${esc(fmtWhen(q.next))}</button>`
-        : `<button class="btn" id="m-later">${I.clock}Send Later</button><button class="btn primary" id="m-now">${I.send}${flagged.length ? 'Send Anyway' : 'Send'}</button>`}</div>`);
+      ${quietNow ? `<button class="btn" id="m-now">Send Now Anyway</button><button class="btn primary" id="m-wait">${I.clock}Schedule for ${esc(fmtWhen(q.next))}</button>`
+        : `<button class="btn" id="m-later">${I.clock}Send Later</button><button class="btn primary" id="m-now">${I.send}${flagged.length ? 'Send Anyway' : single ? 'Send Now' : `Send ${items.length} Texts`}</button>`}</div>`);
   const cancel = () => { stop = true; closeModal(); toast('Cancelled. Nothing was sent.'); };
   if ($('m-follow')) $('m-follow').onchange = (e) => { items[0].follow = e.target.value; };
   $('m-x').onclick = $('m-cancel').onclick = cancel;
@@ -106,7 +113,7 @@ async function confirmAndSend(items, after) {
   const later = async (when, rq) => { if (scheduling) return; scheduling = true; stop = true; const r = await scheduleTexts(items, when, rq, subId); closeModal(); toast(`Scheduled for ${fmtWhen(r.sendAt)}`); if (after) after([], 'scheduled'); };
   if ($('m-later')) $('m-later').onclick = async () => { const d = await pickSendTime(); if (d) later(d, true); };
   if ($('m-wait')) $('m-wait').onclick = () => later(q.next, true);
-  setTimeout(() => $('m-now') && !quietNow && $('m-now').focus(), 50);
+  setTimeout(() => { const h = $('modal').querySelector('.send-head h2'); if (h) { h.tabIndex = -1; h.focus(); } }, 50);   // review starts at its heading, not on Send
 }
 async function doSend(items, after) {
   if (doSend.busy) return; doSend.busy = true; setTimeout(() => { doSend.busy = false; }, 3000);   // one confirmed send = one operation

@@ -200,7 +200,14 @@ document.addEventListener('keydown', (e) => {
     const box = { texts: 'tx-search', calls: 'ca-search', emails: 'em-search' }[view];
     if (box) $(box).focus(); else { if (view !== 'patients') go('patients'); setTimeout(() => $('p-search').focus(), 30); }
   }
-  if (e.key === 'Escape') { if ($('sync-veil').classList.contains('show')) syncSmall(); hidePopover(); if (!$('overlay').classList.contains('hidden') && !modalLocked()) closeModal(); }
+  // Escape closes only the top layer: a menu first, then the sync card, then the box (an email asks first).
+  if (e.key === 'Escape') {
+    if (document.querySelector('.ask-overlay')) return;   // the app's own question box handles its own Escape
+    if (!$('popover').classList.contains('hidden')) { hidePopover(); return; }
+    if (document.querySelector('.more-menu:not(.hidden)')) return;   // closed by core.js
+    if ($('sync-veil').classList.contains('show')) { syncSmall(); return; }
+    if (!$('overlay').classList.contains('hidden')) { if ($('ec-x') && $('modal').querySelector('.em-compose')) $('ec-x').click(); else if (!modalLocked()) closeModal(); }
+  }
 });
 
 /* ---------- Status: one quiet line; details on click ---------- */

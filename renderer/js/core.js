@@ -23,8 +23,6 @@ const dayLabel = (iso) => { const d = new Date(iso), t = new Date(); t.setHours(
 const waitLabel = (iso) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 && m < 600 ? ` ${m % 60} m` : ''}` : `${Math.floor(m / 1440)} d`; };
 const ago = (iso) => { if (!iso) return 'never'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
 const isMac = navigator.platform.toLowerCase().includes('mac');
-// Quick task works from anywhere on the computer: say so where tasks are added.
-document.addEventListener('DOMContentLoaded', () => { const i = document.getElementById('cl-input'); if (i) i.placeholder = `Add a task…  (${isMac ? '⌘⇧Space' : 'Ctrl+Shift+Space'} from anywhere)`; });
 // Small remembered choices (filters), kept on this computer only.
 const remember = (k, v) => { try { localStorage.setItem('rfd-' + k, v); } catch {} };
 const recall = (k, d) => { try { return localStorage.getItem('rfd-' + k) || d; } catch { return d; } };
@@ -217,7 +215,7 @@ function rankTemplates(tpls, p) {
 function composerHTML(p, { rows = 6, placeholder = 'Write a message…' } = {}) {
   const tpls = rankTemplates(templatesFor(ctxFor(p)), p), top = tpls.slice(0, 3), rest = tpls.slice(3);
   return `<div class="composer">
-    ${tpls.length || p.text ? `<div class="tpl-bar"><span>Templates</span>${top.map((t) => `<button type="button" class="tpl-chip" data-tpl="${esc(t.id)}">${I.plus}${esc(t.name)}</button>`).join('')}${rest.length ? `<button type="button" class="tpl-chip more" data-more="1">More<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}${p.text ? `<button type="button" class="tpl-chip clear" data-clear="1">${I.x || '×'}Clear</button>` : ''}</div>` : ''}
+    ${tpls.length || p.text ? `<div class="tpl-bar"><span>Templates</span>${top.map((t) => `<button type="button" class="tpl-chip" data-tpl="${esc(t.id)}">${I.plus}${esc(t.name)}</button>`).join('')}${rest.length ? `<button type="button" class="tpl-chip more" data-more="1">All Templates<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>` : ''}${p.text ? `<button type="button" class="tpl-chip clear" data-clear="1">${I.x || '×'}Clear</button>` : ''}</div>` : ''}
     <textarea rows="${rows}" placeholder="${esc(placeholder)}">${esc(p.text || '')}</textarea>
     <div class="seg">${segments(finalMessage(p))}</div></div>`;
 }
@@ -470,7 +468,7 @@ function askBox(inner, onReady) {
 }
 function askConfirm(message, opts = {}) {
   return askBox(`<p class="ask-msg">${esc(message)}</p><div class="ask-acts"><button class="btn ask-no">${esc(opts.cancel || 'Cancel')}</button><button class="btn ${opts.danger ? 'danger-solid' : 'primary'} ask-ok">${esc(opts.ok || 'OK')}</button></div>`,
-    (o, done) => { o.querySelector('.ask-no').onclick = () => done(false); o.querySelector('.ask-ok').onclick = () => done(true); setTimeout(() => o.querySelector(opts.danger ? '.ask-no' : '.ask-ok').focus(), 30); }).then((v) => !!v);   // risky ones start on Cancel
+    (o, done) => { o.querySelector('.ask-no').onclick = () => done(false); o.querySelector('.ask-ok').onclick = () => done(true); setTimeout(() => o.querySelector(opts.danger || opts.safe ? '.ask-no' : '.ask-ok').focus(), 30); }).then((v) => !!v);   // risky ones start on Cancel
 }
 function askText(label, value = '', opts = {}) {
   return askBox(`<label class="ask-msg">${esc(label)}<input class="ask-in" value="${esc(value)}" placeholder="${esc(opts.placeholder || '')}"></label><div class="ask-acts"><button class="btn ask-no">Cancel</button><button class="btn primary ask-ok">${esc(opts.ok || 'OK')}</button></div>`,

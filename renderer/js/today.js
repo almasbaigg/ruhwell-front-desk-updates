@@ -276,7 +276,9 @@ function paintFocus(d, counts, total, doneN) {
   const done = doneN || 0, all = done + total, pct = all ? done / all : 1;
   const C = 2 * Math.PI * 18; $('fm-fg').style.strokeDasharray = `${C}`; $('fm-fg').style.strokeDashoffset = `${C * (1 - pct)}`;
   $('fm-n').textContent = all ? `${done}/${all}` : '✓';
-  $('fm-left').textContent = total ? `${total} thing${total > 1 ? 's' : ''} left · ${aboutMins(mins)}` : 'All caught up';
+  // Never "All caught up" while a source is out of date or still being checked (same words as the lanes).
+  const stl = staleSources(todaySync), chk = Object.values((todaySync || {}).accounts || {}).some((a) => a && ['checking', 'retrying'].includes(a.state));
+  $('fm-left').textContent = total ? `${total} thing${total > 1 ? 's' : ''} left` : stl.length ? `${stl.map((x) => x.name).join(', ')} not updated` : chk ? 'Checking…' : 'All caught up';
   const putOff = d.items.filter((i) => (i.laterN || 0) >= 2).length;
   if (putOff) $('fm-left').textContent += ` · ${putOff} put off twice`;
   const td = ((d.range[ymd()] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
@@ -294,7 +296,7 @@ function paintNext(d) {
   const quick = MINS[top.kind] && MINS[top.kind] <= 2 ? 'about 2 min' : '';
   const waited = top.at && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
   el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(top.sub.replace(/ · \d+\s?\w+ ago$/, ''))}</span></div>
-    <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}Done</button>` : ''}</div></div>`;
+    <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}${top.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
   if (top.action) el.querySelector('.act').onclick = top.action[1];
   if (top.key) el.querySelector('.later').onclick = (e) => laterMenu(e.currentTarget, top);
   if (top.done || top.doneHere) el.querySelector('.done').onclick = (e) => markTodayDone(top, e.currentTarget, el.firstElementChild);
@@ -309,7 +311,7 @@ function paintLanes(d, counts) {
   const checking = Object.entries((todaySync || {}).accounts || {}).filter(([, a]) => a && ['checking', 'retrying'].includes(a.state)).length;
   if (!busy.length) {
     el.className = 'lanes all-clear-mode';
-    if (stale.length || checking) { el.innerHTML = `<div class="caught partial"><div class="cu-ic">${I.check}</div><div class="cu-t"><b>Nothing waiting so far</b><p>${stale.length ? `Couldn't check ${esc(stale.map((x) => x.name).join(', '))} yet. The app keeps trying.` : 'Still checking a few places.'}</p></div></div>`; return; }
+    if (stale.length || checking) { el.innerHTML = `<div class="caught partial"><div class="cu-ic">${I.clock || I.bell}</div><div class="cu-t"><b>Nothing waiting so far</b><p>${stale.length ? `Couldn't check ${esc(stale.map((x) => x.name).join(', '))} yet. The app keeps trying.` : 'Still checking a few places.'}</p></div></div>`; return; }
     paintCaughtUp(el, d);
     return;
   }
@@ -322,7 +324,7 @@ function paintLanes(d, counts) {
     return `<section class="lane ln-${L.k}" style="--i:${li}"><button class="ln-head" data-view="${L.view}"><span class="ln-ic">${L.ic()}</span><b>${esc(L.name)}</b><em>${n}</em></button>
       <div class="ln-items">${list.map((it) => `<div class="ln-item u-${it.urg} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
         <div class="lni-t"><b>${esc(it.title)}</b>${it.tag ? `<i class="lni-tag">${esc(it.tag)}</i>` : ''}</div><p>${esc(it.sub)}</p>
-        <div class="lni-acts">${it.key ? `<button class="icon-btn later" title="Later">${I.clock || I.bell}</button>` : ''}${it.done || it.doneHere ? `<button class="icon-btn done" title="${it.done ? 'Done' : 'Done here (stays in RxNT)'}">${I.check}</button>` : ''}</div></div>`).join('')}</div>
+        <div class="lni-acts">${it.key ? `<button class="icon-btn later" title="Later">${I.clock || I.bell}</button>` : ''}${it.done || it.doneHere ? `<button class="icon-btn done" title="${it.done ? 'Mark done' : 'Dismiss here (still open in RxNT)'}">${I.check}</button>` : ''}</div></div>`).join('')}</div>
       <button class="ln-more" data-view="${L.view}">See all ${n} →</button></section>`;
   }));
   requestAnimationFrame(fitLanes);

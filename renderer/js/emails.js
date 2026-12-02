@@ -52,12 +52,16 @@ async function pickSendTime(title = 'Send Later') {
   return new Promise((resolve) => {
     let w = null; const done = (v) => { w.remove(); resolve(v); };
     w = subDialog(`<div class="send-head"><h2>${esc(title)}</h2><button class="icon-btn" id="pk-x">${I.x}</button></div>
-      <div class="pick-grid">${picks.map(([l, d], i) => `<button class="pick" data-i="${i}"><b>${esc(l)}</b><span>${esc(fmtWhen(picks[i][2]))}${picks[i][2] - d > 60000 ? ' · sending hours' : ''}</span></button>`).join('')}</div>
+      <div class="pick-grid">${picks.map(([l, d], i) => `<button class="pick" data-i="${i}">${picks[i][2] - d > 60000 ? `<b>${esc(fmtWhen(picks[i][2]))}</b><span>${esc(l)} · adjusted for sending hours</span>` : `<b>${esc(l)}</b><span>${esc(fmtWhen(picks[i][2]))}</span>`}</button>`).join('')}</div>
       <label class="pick-custom">${I.cal}<span>Pick a date and time</span><input type="datetime-local" id="pk-dt" min="${local(new Date())}" value="${local(at(1, 9))}"></label>
       <p class="muted small" id="pk-note">Sending hours: ${esc(hrs(q.start))}–${esc(hrs(q.end))}, ${esc(q.days.length === 6 && !q.days.includes(0) ? 'Mon–Sat' : q.days.length === 5 && !q.days.includes(0) && !q.days.includes(6) ? 'Mon–Fri' : 'set in Settings')}. Anything outside them waits for the next allowed time.</p>
       <div class="actions"><button class="btn" id="pk-cancel">Back</button><button class="btn primary" id="pk-ok">${I.clock}Schedule</button></div>`);
     let chosen = null;
-    const note = async (d) => { const n = new Date(await window.api.outboxNextAllowed(d.toISOString())); $('pk-ok').innerHTML = `${I.clock}Schedule for ${esc(fmtWhen(n))}`; chosen = n; };
+    // Only the newest choice counts: an older lookup finishing late can't replace it; Schedule waits for it.
+    let pickSeq = 0;
+    const note = async (d) => { const my = ++pickSeq; $('pk-ok').disabled = true;
+      const n = new Date(await window.api.outboxNextAllowed(d.toISOString())); if (my !== pickSeq) return;
+      $('pk-ok').innerHTML = `${I.clock}Schedule for ${esc(fmtWhen(n))}`; chosen = n; $('pk-ok').disabled = false; };
     document.querySelectorAll('.pick').forEach((b) => (b.onclick = () => { document.querySelectorAll('.pick').forEach((x) => x.classList.toggle('on', x === b)); note(picks[b.dataset.i][1]); }));
     $('pk-dt').onchange = () => { document.querySelectorAll('.pick').forEach((x) => x.classList.remove('on')); const d = new Date($('pk-dt').value); if (!isNaN(d)) note(d); };
     note(picks[1][1]); document.querySelector('.pick[data-i="1"]').classList.add('on');
@@ -120,9 +124,9 @@ async function scheduledModal(e) {
       <span class="sk">${x.kind === 'email' ? I.mail : I.msg}</span>
       <div class="sb"><b>${esc(x.to || x.label)}</b><span class="muted small">${esc(x.label)}${x.preview && x.preview !== x.label ? ' · ' + esc(String(x.preview).replace(/<[^>]+>/g, '').slice(0, 70)) : ''}</span>
         <span class="small ${ST[x.status][1]}">${esc(ST[x.status][0])} · ${esc(x.status === 'scheduled' ? fmtWhen(x.sendAt) : fmtWhen(x.doneAt || x.sendAt))}${x.error ? ' · ' + esc(x.error) : ''}</span></div>
-      <div class="row-gap">${x.status === 'scheduled' ? '<button class="btn small sc-now">Send Now</button><button class="btn small sc-time">Change Time</button><button class="icon-btn sc-cancel" title="Cancel">' + I.x + '</button>' : x.status === 'uncertain' || x.status === 'failed' ? '<button class="btn small sc-ok">Got it</button>' : ''}</div>
+      <div class="row-gap">${x.status === 'scheduled' ? '<button class="btn small sc-now">Send Now</button><button class="btn small sc-time">Change Time</button><button class="icon-btn sc-cancel" title="Cancel scheduled send" aria-label="Cancel scheduled send">' + I.x + '</button>' : x.status === 'uncertain' || x.status === 'failed' ? '<button class="btn small sc-ok">Dismiss Notice</button>' : ''}</div>
     </div>`).join('')}</div>` : '<p class="muted" style="padding:16px 4px">Nothing scheduled. Use <b>Send Later</b> on any text or email.</p>'}
-    <div class="actions"><button class="btn primary" id="sc-done">Done</button></div>`);
+    <div class="actions"><button class="btn primary" id="sc-done">Close</button></div>`);
   $('sc-x').onclick = $('sc-done').onclick = closeModal;
   // Refresh only if this Scheduled window is still the one open (never over a composer opened since).
   const mine = document.querySelector('.sched-list') || $('sc-done');
@@ -131,7 +135,7 @@ async function scheduledModal(e) {
     const id = el.dataset.id, q = (c) => el.querySelector(c);
     // Each action reports what actually happened (it may already be sending), then the list shows the real state.
     const gone = "Too late: it's already being sent. See its status below.";
-    if (q('.sc-now')) q('.sc-now').onclick = async () => { const ok = await window.api.outboxSendNow(id); toast(ok ? 'Sending now' : gone); again(ok ? 1500 : 0); };
+    if (q('.sc-now')) q('.sc-now').onclick = async () => { if (!(await askConfirm(`Send to ${q('.sb b').textContent} now instead of ${q('.sb .small:last-child').textContent.split(' · ')[1] || 'its scheduled time'}?`, { ok: 'Send Now' }))) return; const ok = await window.api.outboxSendNow(id); toast(ok ? 'Sending now' : gone); again(ok ? 1500 : 0); };
     if (q('.sc-time')) q('.sc-time').onclick = async () => { const d = await pickSendTime('Change Time'); if (d) { const ok = await window.api.outboxReschedule(id, d.toISOString()); toast(ok ? `Moved to ${fmtWhen(d)}` : gone); } scheduledModal(); };
     if (q('.sc-cancel')) q('.sc-cancel').onclick = async () => { const ok = await window.api.outboxCancel(id); toast(ok ? 'Cancelled. It will not be sent.' : gone); again(0); };
     if (q('.sc-ok')) q('.sc-ok').onclick = async () => { await window.api.outboxDismiss(id); scheduledModal(); };
@@ -264,7 +268,10 @@ async function emailCompose(o = {}) {
   };
   $('ec-send').onclick = async () => { if (!collect()) return; const q = await quietCheck(); if (!q) return; go2(q.when, q.respectQuiet); };
   $('ec-later').onclick = async () => { if (!collect()) return; const d = await pickSendTime(); if (d) go2(d, true); };
-  $('ec-x').onclick = async () => { if (body.innerText.trim().length > 20 && !(await askConfirm('Close without sending? The draft will be lost.', { ok: 'Discard Draft', cancel: 'Keep Writing', danger: true }))) return; closeModal(); };
+  // Anything changed since the box opened (recipient, subject, text, attachments) counts as a draft worth asking about.
+  const snapOf = () => JSON.stringify([$('ec-to').value, $('ec-cc') ? $('ec-cc').value : '', $('ec-subject').value, body.innerHTML, (c.files || []).length, (c.saved || []).length, !!c.packet]);
+  const snap0 = snapOf();
+  $('ec-x').onclick = async () => { if (snapOf() !== snap0 && !(await askConfirm('Close without sending? The draft will be lost.', { ok: 'Discard Draft', cancel: 'Keep Writing', danger: true }))) return; closeModal(); };
   setTimeout(() => (c.to ? body : $('ec-to')).focus(), 50);
 }
 // Welcome email for a patient (from Today / the visit card / the text window).
@@ -393,7 +400,7 @@ async function openEmail(id) {
   const canDone = row && row.inbox !== false && emFolder !== 'sent' && emFolder !== 'spam';
   $('em-pane').innerHTML = `<div class="em-read-head">
       <h2>${esc(decodeEnt(msgs[0].subject) || '(no subject)')}</h2>
-      <div class="row-gap">${emFolder === 'spam' ? '<button class="btn small" id="em-notspam">Not Spam</button>' : `${canDone ? `<button class="icon-btn em-done" id="em-archive" title="Done (archives it in Gmail)">${I.check}</button>` : ''}<div class="more-wrap"><button class="icon-btn row-more" id="em-more" title="More">⋯</button><div class="more-menu hidden" id="em-menu"><button id="em-unread">Mark Unread</button><button id="em-spam">Report Spam</button></div></div>`}<button class="btn primary small" id="em-reply">${I.msg}Reply</button></div></div>
+      <div class="row-gap">${emFolder === 'spam' ? '<button class="btn small" id="em-notspam">Not Spam</button>' : `${canDone ? `<button class="btn small soft em-done" id="em-archive" title="Archives it in Gmail">${I.check}Archive</button>` : ''}<div class="more-wrap"><button class="icon-btn row-more" id="em-more" title="More">⋯</button><div class="more-menu hidden" id="em-menu"><button id="em-unread">Mark Unread</button><button id="em-spam">Report Spam</button></div></div>`}<button class="btn primary small" id="em-reply">${I.msg}Reply</button></div></div>
     <div class="em-thread">${msgs.map((m, i) => `<article class="em-msg ${i < msgs.length - 1 ? 'old' : ''}" data-i="${i}">
       <button type="button" class="em-mh" aria-expanded="${i < msgs.length - 1 ? 'false' : 'true'}"><span class="em-av">${esc(initialsOf(m.from.name || m.from.email))}</span><span class="em-from"><b>${esc(m.from.name || m.from.email)}</b><span class="muted small">${esc(m.from.email)}</span></span><span class="t muted small" title="${emReadAt[rk] && i === msgs.length - 1 ? 'Read ' + esc(fmtWhen(new Date(emReadAt[rk]))) : ''}">${esc(fmtWhen(m.at))}</span></button>
       <iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" class="em-frame" title="Email"></iframe>
@@ -422,7 +429,7 @@ async function openEmail(id) {
   if ($('em-spam')) $('em-spam').onclick = async () => { const r = await window.api.emailSpam(id, true); if (r && r.error) return toast(r.error); emData.items = emData.items.filter((x) => x.id !== id); emOpen = null; renderEmailList(); $('em-pane').innerHTML = ''; toast('Moved to Spam', async () => { await window.api.emailSpam(id, false); loadEmails(); }); };
   if ($('em-notspam')) $('em-notspam').onclick = async () => { const r = await window.api.emailSpam(id, false); if (r && r.error) return toast(r.error); emOpen = null; toast('Moved to Inbox'); loadEmails(); };
   if ($('em-unread')) $('em-unread').onclick = async () => { const r = await window.api.emailRead(id, false); if (r && r.error) return toast(r.error); delete emReadAt[rk]; saveReadAt(); if (row) row.unread = true; emOpen = null; renderEmailList(); $('em-pane').innerHTML = ''; toast('Marked unread'); };
-  if ($('em-archive')) $('em-archive').onclick = async () => { const r = await window.api.emailArchive(id); if (r && r.error) return toast(r.error); emData.items = emData.items.filter((x) => x.id !== id); emOpen = null; renderEmailList(); $('em-pane').innerHTML = ''; toast('Done · archived in Gmail', async () => { await window.api.emailArchive(id, true); loadEmails(); }); };
+  if ($('em-archive')) $('em-archive').onclick = async () => { const r = await window.api.emailArchive(id); if (r && r.error) return toast(r.error); emData.items = emData.items.filter((x) => x.id !== id); emOpen = null; renderEmailList(); $('em-pane').innerHTML = ''; toast('Archived in Gmail', async () => { await window.api.emailArchive(id, true); loadEmails(); }); };
   $('em-reply').onclick = () => {
     const to = lastIn.sent ? (lastIn.to || '') : lastIn.from.email, subj = /^re:/i.test(msgs[0].subject) ? msgs[0].subject : `Re: ${msgs[0].subject}`;
     const p = onlyPatient(to);

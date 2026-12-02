@@ -96,7 +96,7 @@
       <div id="visit-list" class="list"></div>
       <div class="actionbar" id="actionbar">
         <span id="sel-count"></span>
-        <div class="row-gap"><button class="btn ghost-light" id="sel-clear">Clear</button><button class="btn white" id="bulk-send"></button></div>
+        <div class="row-gap"><button class="btn ghost-light" id="sel-clear">Clear Selection</button><button class="btn white" id="bulk-send"></button></div>
       </div>
     </section>
 
@@ -121,9 +121,9 @@
     <!-- Activity Log: every action, searchable, for bookkeeping -->
     <section class="view hidden" id="view-history">
       <header class="hero"><div><p class="eyebrow">Everything done in the app</p><h1>Activity Log</h1></div>
-        <div class="row-gap"><div class="seg-toggle" id="hi-days"><button data-d="1">Today</button><button data-d="7" class="on">7 Days</button><button data-d="30">30 Days</button><button data-d="0">All</button></div><button class="btn" id="hi-export">Export</button></div></header>
+        <div class="row-gap"><div class="seg-toggle" id="hi-days"><button data-d="1">Today</button><button data-d="7" class="on">7 Days</button><button data-d="30">30 Days</button><button data-d="0">All</button></div><button class="btn" id="hi-export">Export Entries</button></div></header>
       <label class="search-box hi-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hi-q" placeholder="Search name, number, text or action" autocomplete="off"></label>
-      <div class="hi-filters"><div class="cat-chips" id="hi-cats"></div><div class="seg-toggle small" id="hi-who"><button data-w="people" class="on" title="What you and Maria did">People</button><button data-w="app" title="What the app did by itself: syncs, sign-ins, read receipts">App</button></div></div>
+      <div class="hi-filters"><div class="cat-chips" id="hi-cats"></div><div class="seg-toggle small" id="hi-who"><button data-w="people" class="on" title="What you and Maria did">Staff Actions</button><button data-w="app" title="What the app did by itself: syncs, sign-ins, read receipts">App</button></div></div>
       <div class="hi-list vscroll" id="hi-list"></div>
     </section>
     <section class="view hidden" id="view-patients">
@@ -131,7 +131,7 @@
         <div><p class="eyebrow" id="p-sub"></p><h1>Patient Contacts</h1></div>
         <div class="head-actions">
           <div class="seg-toggle" id="p-tabs"><button data-tab="contacts" class="on">All</button><button data-tab="dnt">Do Not Text</button></div>
-          <button class="btn" id="add-patient"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New Patient</button>
+          <button class="btn" id="add-patient"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add Patient Contact</button>
         </div>
       </header>
       <div class="split">
@@ -174,7 +174,7 @@
               <div class="nt-nav"><span class="nt-date"><button class="icon-btn" id="nt-prev" title="Earlier day"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button class="nt-day" id="nt-day">Today</button><button class="icon-btn" id="nt-next" title="Later day"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></span><button class="nt-back hidden" id="nt-back">Today</button><span class="nt-sp"></span><button class="icon-btn" id="nt-find" title="Search notes"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="icon-btn" id="nt-pin" title="Pin this page"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/></svg></button></div></div>
             <div class="nt-pins" id="nt-pins"></div>
             <textarea id="nt-text" placeholder="Jot anything down. Type @ to link a patient."></textarea>
-            <div class="nt-foot"><span id="nt-links"></span><span class="muted small" id="nt-state"></span><button class="nt-task-btn" id="nt-task" title="Put the cursor on a line, then press this: that line becomes a checklist task"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="4"/></svg>Make Line a Task</button></div>
+            <div class="nt-foot"><span id="nt-links"></span><span class="muted small" id="nt-state"></span><button class="nt-task-btn" id="nt-task" title="Put the cursor on a line, then press this: that line becomes a checklist task"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="4"/></svg>Add Line to Checklist</button></div>
           </section>
         </div>
       </div>
@@ -230,7 +230,7 @@
           <select id="ca-range"><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
         </div>
       </header>
-      <div class="ca-tools"><label class="search-box ca-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ca-search" placeholder="Search name or number"></label><span style="flex:1"></span><button class="btn hidden" id="ca-textall"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Text Back All</button></div>
+      <div class="ca-tools"><label class="search-box ca-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ca-search" placeholder="Search name or number"></label><span style="flex:1"></span><button class="btn hidden" id="ca-textall"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Review Text Replies</button></div>
       <div class="vscroll" data-scroll="view-calls">
       <div id="ca-due"></div>
       <div id="ca-list" class="list"></div>
@@ -263,7 +263,7 @@
 
     <!-- Settings -->
     <section class="view hidden" id="view-settings">
-      <header class="head"><div><p class="eyebrow">Preferences</p><h1>Settings</h1></div><div class="head-actions"><div class="seg-toggle" id="set-tabs"><button data-t="connections">Accounts</button><button data-t="alerts">You &amp; Alerts</button><button data-t="messages">Communication</button><button data-t="app">App</button></div><span class="muted small" id="s-saved"></span><button class="btn primary" id="s-save">Save</button></div></header>
+      <header class="head"><div><p class="eyebrow">Preferences</p><h1>Settings</h1></div><div class="head-actions"><div class="seg-toggle" id="set-tabs"><button data-t="connections">Accounts</button><button data-t="alerts">You &amp; Alerts</button><button data-t="messages">Communication</button><button data-t="app">App</button></div><span class="muted small" id="s-saved"></span><button class="btn primary" id="s-save">Save Changes</button></div></header>
       <div class="vscroll" data-scroll="view-settings">
 
       <div class="card conn-card" data-tab="connections">
@@ -291,7 +291,7 @@
       </div>
       <div class="card" data-tab="alerts">
         <h3>Alerts</h3>
-        <div class="al-cell2"><span>Alert texts go to</span><input id="s-cell" placeholder="Practice number if empty"><button class="btn small" id="s-cell-test">Send Test</button><span class="muted small">Never includes patient names.</span></div>
+        <div class="al-cell2"><span>Alert texts go to</span><input id="s-cell" placeholder="Practice number if empty"><button class="btn small" id="s-cell-test">Send Test Text</button><span class="muted small">Never includes patient names.</span></div>
         <table class="al-table"><thead><tr><th></th><th>Pop-up</th><th>Text me</th></tr></thead><tbody>
           <tr title="Texts and emails from patients"><td>Patient messages</td><td><label class="al-ck"><input type="checkbox" data-k="reply" data-c="desk"><span></span></label></td><td><label class="al-ck"><input type="checkbox" data-k="reply" data-c="text"><span></span></label></td></tr>
           <tr title="Someone signs up in RxNT"><td>New patient</td><td><label class="al-ck"><input type="checkbox" data-k="newpatient" data-c="desk"><span></span></label></td><td><label class="al-ck"><input type="checkbox" data-k="newpatient" data-c="text"><span></span></label></td></tr>
@@ -329,7 +329,7 @@
       </div>
 
       <div class="card" data-tab="app">
-        <div class="card-head"><h3>Updates</h3><button class="btn small" id="up-check">Check</button></div>
+        <div class="card-head"><h3>Updates</h3><button class="btn small" id="up-check">Check for Updates</button></div>
         <div class="row-line first"><div><strong id="up-ver"></strong><span class="muted small" id="up-msg"></span></div><button class="btn primary hidden" id="up-restart">Restart to Update</button></div>
       </div>
       <div class="card" data-tab="app">
@@ -342,9 +342,9 @@
       </div>
       <div class="card" data-tab="app">
         <h3>Data <i class="info" tabindex="0" data-tip="Everything is saved encrypted on this computer.">i</i></h3>
-        <div class="row-line first"><div><strong>Backup <i class="info" tabindex="0" data-tip="Made automatically every day (last 14 kept, encrypted, in the data folder). Export makes one password-protected file you can move to another computer.">i</i></strong><span class="muted small" id="b-auto-line"></span></div><div class="row-gap"><button class="btn small" id="b-now">Back Up Now</button><button class="btn small" id="b-export">Export</button><button class="btn small" id="b-auto-restore">Restore…</button><label class="switch" title="Daily backup"><input type="checkbox" id="s-autobackup"><span></span></label></div></div>
-        <div class="row-line"><div><strong>Diagnostics <i class="info" tabindex="0" data-tip="A technical log with no patient details. Goes to your private GitHub repository every week, with Send Now, or with Report a Problem.">i</i></strong><span class="muted small" id="gh-line">Not set up</span></div><div class="row-gap"><button class="btn small" id="gh-send">Send Now</button><button class="btn small" id="s-diag">Export</button><button class="btn small" id="gh-setup">Set Up</button></div></div>
-        <div class="row-line"><div><strong>Contacts <i class="info" tabindex="0" data-tip="A spreadsheet of patients and RingRx contacts. Not password-protected.">i</i></strong><span class="muted small" id="b-contacts-line"></span></div><button class="btn small" id="b-contacts">Export</button></div>
+        <div class="row-line first"><div><strong>Backup <i class="info" tabindex="0" data-tip="Made automatically every day (last 14 kept, encrypted, in the data folder). Export makes one password-protected file you can move to another computer.">i</i></strong><span class="muted small" id="b-auto-line"></span></div><div class="row-gap"><button class="btn small" id="b-now">Back Up Now</button><button class="btn small" id="b-export">Export Backup</button><button class="btn small" id="b-auto-restore">Restore Backup…</button><label class="switch" title="Daily backup"><input type="checkbox" id="s-autobackup"><span></span></label></div></div>
+        <div class="row-line"><div><strong>Diagnostics <i class="info" tabindex="0" data-tip="A technical log with no patient details. Goes to your private GitHub repository every week, with Send Now, or with Report a Problem.">i</i></strong><span class="muted small" id="gh-line">Not set up</span></div><div class="row-gap"><button class="btn small" id="gh-send">Send Diagnostics</button><button class="btn small" id="s-diag">Save Diagnostics File</button><button class="btn small" id="gh-setup">Set Up</button></div></div>
+        <div class="row-line"><div><strong>Contacts <i class="info" tabindex="0" data-tip="A spreadsheet of patients and RingRx contacts. Not password-protected.">i</i></strong><span class="muted small" id="b-contacts-line"></span></div><button class="btn small" id="b-contacts">Export Contacts</button></div>
         <div class="row-line"><div><strong>Keep Sent History</strong></div><select id="s-keep"><option value="forever">Forever</option><option value="2y">2 years</option><option value="1y">1 year</option></select></div>
         <div class="row-line"><div><strong>Spam Numbers</strong><span class="muted small" id="s-spam-line"></span></div><button class="btn small" id="s-spam">Manage</button></div>
         <div class="row-line"><div><strong>Data Folder</strong><span class="muted small mono" id="data-path"></span></div><button class="btn small" id="open-data">Open</button></div>

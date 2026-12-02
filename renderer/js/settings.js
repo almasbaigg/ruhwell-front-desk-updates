@@ -31,7 +31,8 @@ async function loadSettings() {
   $('s-greet').checked = draft.greetings !== false;
   $('s-sum-on').checked = !!draft.summary.on; $('s-sum-time').value = draft.summary.time;
   $('s-nudge-on').checked = !!draft.nudge.on; $('s-nudge-time').value = draft.nudge.time;
-  $('s-login').checked = true; $('s-close').checked = true;   // always on (no longer a choice) $('s-min').checked = !!draft.minimizeToTray; $('s-sound').checked = draft.sound !== false;
+  $('s-login').checked = true; $('s-close').checked = true;   // always on (no longer a choice)
+  $('s-min').checked = !!draft.minimizeToTray; $('s-sound').checked = draft.sound !== false;   // were inside the comment above, so never loaded (UI review)
   $('s-keep').value = draft.historyKeep || 'forever';
   $('s-autobackup').checked = draft.autoBackup !== false;
   Promise.all([window.api.backupList(), window.api.syncStatus()]).then(([l, st]) => {
@@ -229,11 +230,13 @@ const restoreFromFile = () => passwordModal('Restore backup', false, async (pw) 
 $('b-auto-restore').onclick = async () => {
   const list = await window.api.backupList();
   openModal(`<h2>Restore an automatic backup</h2><p class="muted small">Adds back patients, history and settings from that day. Nothing you have now is deleted.</p>
-    ${list.length ? `<div class="lines">${list.map((b) => `<div class="line"><strong>${esc(new Date(b.date + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</strong><button class="btn" data-f="${esc(b.file)}">Restore</button></div>`).join('')}</div>` : '<div class="empty-state" style="padding:20px">No automatic backups yet. The first one is made a minute after the app opens.</div>'}
+    ${list.length ? `<div class="lines">${list.map((b) => `<div class="line"><strong>${esc(new Date(b.date + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</strong><button class="btn" data-f="${esc(b.file)}">Review Restore</button></div>`).join('')}</div>` : '<div class="empty-state" style="padding:20px">No automatic backups yet. The first one is made a minute after the app opens.</div>'}
     <div class="actions"><button class="btn" id="ab-file">From an Exported File…</button><span style="flex:1"></span><button class="btn" id="ab-close">Close</button></div>`);
   $('ab-close').onclick = closeModal;
   $('ab-file').onclick = () => { closeModal(); setTimeout(restoreFromFile, 250); };
   $('modal').querySelectorAll('button[data-f]').forEach((b) => (b.onclick = async () => {
+    const day = b.closest('.line').querySelector('strong').textContent;
+    if (!(await askConfirm(`Restore the backup from ${day}?\n\nPatients, message history and settings from that day are added back. Nothing you have now is deleted.`, { ok: 'Restore Backup', safe: true }))) return;
     b.disabled = true; const r = await window.api.backupRestoreAuto(b.dataset.f);
     closeModal(); toast(r.ok ? `Restored ${r.patients} patients and ${r.history} messages` : r.error);
   }));
@@ -244,9 +247,9 @@ $('s-gmail-out').onclick = async () => { closeMenus(); if (!(await askConfirm('S
 $('s-cell-test').onclick = async () => {
   const d = digits($('s-cell').value);
   if (d && d.length !== 10) return toast('Enter a 10-digit number, or leave it empty to use the RingRx number.');
-  await window.api.setSettings({ alertCells: { ...(settings.alertCells || {}), [settings.currentProfile]: d } });
-  settings = await window.api.getSettings();
-  const r = await window.api.testAlertText(); toast(r.ok ? 'Test text sent' : (r.error || 'Couldn\'t send'));
+  const b = $('s-cell-test'); b.disabled = true; b.textContent = 'Sending…';
+  const r = await window.api.testAlertText(d); b.disabled = false; b.textContent = 'Send Test Text';
+  toast(r.ok ? `Test text sent${d ? '' : ' to the practice number'}` : (r.error || 'Couldn\'t send'), null, r.ok ? 'ok' : 'bad');
 };
 
 /* Last real read per account, shown on each Connections row. */
@@ -345,7 +348,7 @@ function reportProblem() {
     <div class="seg-toggle rp-kind"><button data-k="problem" class="on">Problem</button><button data-k="idea">Idea</button></div>
     <label class="rp-l">What happened?<textarea id="rp-note" rows="4" maxlength="4000" placeholder="What you did and what went wrong"></textarea></label>
     <label class="rp-l" id="rp-exp-l">What did you expect? <em>(optional)</em><textarea id="rp-exp" rows="2" maxlength="1000" placeholder="What should have happened"></textarea></label>
-    <div class="rp-shots" id="rp-shots"><button class="btn small" id="rp-cap">${I.eye || ''}Capture the App</button><button class="btn small" id="rp-file">Add Picture</button><span class="muted small">or paste / drop a screenshot</span></div>
+    <div class="rp-shots" id="rp-shots"><button class="btn small" id="rp-cap">${I.eye || ''}Capture Screenshot</button><button class="btn small" id="rp-file">Attach Image</button><span class="muted small">or paste / drop a screenshot</span></div>
     <div class="rp-thumbs" id="rp-thumbs"></div>
     <p class="muted small">The app adds the screen, your last clicks and any recent errors. No patient names in the text. Screenshots can show patient details and go to your private repository.</p>
     <div class="modal-actions"><button class="btn" id="rp-cancel">Cancel</button><button class="btn primary" id="rp-send">Send</button></div>`);

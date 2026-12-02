@@ -2,6 +2,19 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
+UI review (ChatGPT, Dec 1, checked against code by Claude) — A (bugs/safety) and C (wording) shipped in 3.4.4; B next as 3.5.0:
+ Build B · look and feel (one system):
+ - Colour meanings: terracotta = overdue/blocked, ivory + clock = waiting/scheduled, sage = done/healthy, teal = action/selection, ink = info. Lanes stop using colour for channel (icons do that); selected filters always teal.
+ - Surfaces: ivory canvas, porcelain (#fbf8f3) cards/inputs/dialogs, one warm 1px border, one soft shadow; no pure white.
+ - Motion: 80–120 ms hover/press, menus 120/90 ms, dialogs 160/120 ms, no bouncing badges, staggered rows or pulsing; Reduce Motion respected; nothing under the pointer moves on refresh.
+ - Today: Patients Today (approved plan), lane cards with one always-visible ⋯ (Snooze / Mark done) instead of hover buttons covering text, "View N more" only when rows are hidden, refresh updates in place (keeps scroll/focus/open groups), drop the minutes estimate.
+ - Schedule: day rows don't stretch on sparse days; counts exclude cancelled; week view closure labels behind visits, cancelled visits readable.
+ - Template menu fits (no tag past the edge), "More" → "All templates"; Notes date picker; faxes list shows one status, timestamps move into the reader.
+ Not taken: renaming "Problem or Idea" (Almas's name; only "Capture screenshot"/"Attach image" adopted); removing the startup sync card entirely (kept for startup, made lighter); a plain "Today" heading instead of the greeting (greeting kept, smaller).
+- Notes (Dec 1): only ‹ Today › arrows; add a date picker (tap the date to open a small calendar, days with notes marked) to jump to any day.
+- Today lanes (Dec 1): the red left stripe + red title marks "overdue" (urg red: waiting past its limit, e.g. texts >24 h, faxes >72 h); others have none, which reads inconsistent and cheap. Replace with one calm signal for every card: a small "waiting 2d" pill (terracotta when overdue, muted otherwise), same card style for all.
+- No pure white anywhere (Dec 1): every card, box, menu and input uses porcelain (warm off-white) or a soft gradient; one token used app-wide.
+- Your Day → "Patients Today" (Almas OK'd Dec 1). Two parts only: (1) one "To send" line — "4 welcomes, 2 reminders, 1 review request" + Send button (replaces the groups: new bookings, new RxNT patients, ready to send); (2) today's visits in time order, each row time · name · at most two small tags (in waiting room, first visit, no phone on file, not checked in). Seen visits fold into "2 seen"; cancelled/moved fold into "1 cancelled"; missing info is a tag on the visit (otherwise Contacts). After office hours: tomorrow's patients ("Patients Tomorrow"). No new lane; nothing shown twice; Next Up still picks the single most urgent item.
 - Mac (Maria's logs, 3.2.1–3.3.0, Dec 1): every screen scrolled 28px at 1376×846 (Today, Calls, Texts, RxNT, Faxes, Emails); schedule read repeatedly held back "fewer visits than before" (10× per run, tries 1–2); quiet RxNT sign-in failed at start-up 7×. Check each on 3.4.2 with a fresh Mac diagnostics.
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (access works since Dec 1).
 - Mac pass of the whole UI on Maria's Mac (needs her screenshots or Problem or Idea reports; can't be run here).
@@ -376,6 +389,23 @@ Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-v
 - Optionally: a one-time "copy sign-ins from my other computer" step.
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
+
+## 3.4.4 (Windows + Mac)
+- Task box no longer shows the quick-task shortcut text (Almas: remove it).
+- Settings: Minimize to Tray and Alert Sound now load their saved values (the line was inside a comment, so Save could switch them off).
+- Restore backup asks first ("Review Restore" → date and what's added back; Cancel focused).
+- Send Later: the newest choice always wins (an older lookup can't replace it); Schedule waits until it's worked out; quick picks moved by sending hours show the real send time first with "adjusted for sending hours".
+- Welcome packet email line follows the template (no longer left ticked after switching templates) and is listed in the review.
+- Bulk text review shows the actual words each person gets (identical ones grouped); the button says "Send N Texts"; outside sending hours the main button is "Schedule for [time]" and the other "Send Now Anyway"; review opens on its heading, not on Send.
+- Email box: closing (× or Escape) asks before discarding any change (recipient, subject, text, attachments), not only text over 20 characters.
+- Scheduled list: Send Now asks first (who, instead of when); × is "Cancel scheduled send"; "Got it" → "Dismiss Notice"; "Done" → "Close".
+- New Text: picking a patient keeps what you wrote; "Save to contacts after sending" is off by default and saves only after the text was really sent or scheduled; the button is "Review Text".
+- Faxes: a name read from the fax with no match says "No verified patient match" and puts you in search; New Referral stays in the ⋯ menu.
+- Alert test uses the typed number once; saving the number stays with Save Changes.
+- Escape closes only the top layer (menu, then sync card, then box; an email asks first).
+- RxNT and Next Up: "Mark Done" vs "Dismiss Here" (still open in RxNT) as words, not one checkmark; Emails: a visible "Archive" button ("Archived in Gmail").
+- Today never says "All caught up" while a source is out of date or being checked; the header shows "N things left" (no minutes guess).
+- Wording: Review Text Replies, Awaiting Response, Identify Number, Review Reply, Choose Template, Clear Selection, All Templates, Add Patient Contact / Save Contact (Front Desk, not RxNT), Staff Actions, Export Entries, Export Backup, Restore Backup…, Send Diagnostics, Save Diagnostics File, Export Contacts, Check for Updates, Save Changes, Start Custom Timer, Add Line to Checklist, Send Test Text, Capture Screenshot, Attach Image.
 
 ## 3.4.3 (Windows + Mac)
 - Problem or Idea, better reports: Problem / Idea switch; "What happened?" plus "What did you expect?" for problems; screenshots (Capture the App, Add Picture, paste or drop; up to 4, thumbnails with remove) uploaded next to the report as "… – 1.png". The app adds on its own: screen and its selected tabs/filters, the last clicks of the past 30 minutes (button names only), account states, log lines of the past 30 minutes, OS, window size and zoom. Text still scrubbed of patient names, emails and numbers; the box says screenshots can show patient details and go to the private repository.

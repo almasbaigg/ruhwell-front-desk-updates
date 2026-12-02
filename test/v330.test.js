@@ -47,7 +47,7 @@ assert.ok(/<span class="nl">Contacts<\/span>/.test(html));
 const fax = read('renderer/js/faxes.js');
 assert.ok(/for \(let n = 1; n <= doc\.numPages; n\+\+\)[\s\S]{0,400}srcs\.push/.test(fax) && /srcs\.length !== doc\.numPages/.test(fax));
 assert.ok(/Opening fax…/.test(fax));
-assert.ok(/opts\.danger \? '\.ask-no' : '\.ask-ok'/.test(core) && /document\.activeElement/.test(core));
+assert.ok(/opts\.danger \|\| opts\.safe \? '\.ask-no' : '\.ask-ok'/.test(core) && /document\.activeElement/.test(core));
 assert.ok(/function goTodo/.test(today) && /data-f="needs"/.test(today));
 assert.ok(/MutationObserver\(\(\) => requestAnimationFrame\(fit\)\)/.test(core));
 console.log('v330 ok');

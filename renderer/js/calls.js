@@ -31,7 +31,7 @@ const kindCls = (c) => c.voicemail ? 'k-vm' : c.missed ? 'k-missed' : c.inbound 
 function callStatus(c) {
   if (c.spam) return '<span class="rstat">Spam</span>';
   if (c.voicemail && !c.heardAt) return '<span class="rstat new">New voicemail</span>';
-  if (c.inbound && (c.missed || c.voicemail)) return c.answer ? `<span class="rstat ok">${esc(c.answer.how.charAt(0).toUpperCase() + c.answer.how.slice(1) + " " + fmtTime(new Date(c.answer.at)))}</span>` : '<span class="rstat wait">Not Called Back</span>';
+  if (c.inbound && (c.missed || c.voicemail)) return c.answer ? `<span class="rstat ok">${esc(c.answer.how.charAt(0).toUpperCase() + c.answer.how.slice(1) + " " + fmtTime(new Date(c.answer.at)))}</span>` : '<span class="rstat wait">Awaiting Response</span>';
   return '';
 }
 // Back-and-forth with the same number within an hour (missed → voicemail → you call back) is one card.

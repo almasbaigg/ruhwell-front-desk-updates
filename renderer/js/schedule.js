@@ -157,7 +157,7 @@ function renderVisits() {
             // A suggested message: the main button sends exactly that; the arrow offers the others.
             ? `<div class="send-split"><button class="btn send-btn act-send" title="Review and send">${I.send}<span>${esc(v.templateId ? 'Send ' + ((tplById(v.templateId) || {}).name || 'Message') : 'Send Message')}</span></button><button class="type-btn act-type" title="Send a different message">${I.down}</button></div>`
             // Nothing suggested yet: one plain button that opens the list (no second arrow doing the same thing).
-            : `<button class="btn choose-btn act-type">${I.send}<span>Choose Message</span>${I.down}</button>`}</div>
+            : `<button class="btn choose-btn act-type">${I.send}<span>Choose Template</span>${I.down}</button>`}</div>
       </div>`;
     const q = (x) => wrap.querySelector(x);
     const cb = q('input[type=checkbox]'); if (cb) cb.onchange = (e) => { v.selected = e.target.checked; q('.item').classList.toggle('selected', v.selected); updateBar(); };

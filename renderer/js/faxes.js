@@ -196,7 +196,8 @@ function pickPatientStep(f, pane = fxPane) {
   $('fx-side').innerHTML = `<h3 class="fx-q">Which patient is this for?</h3>
     ${fd ? `<div class="fx-found"><span class="eyebrow">From the fax</span><b>${esc(fd.name || 'Name not readable')}</b><span>${fd.dob ? 'DOB ' + esc(dobText(fd.dob)) : 'No DOB found'}</span></div>` : ''}
     ${sug.length ? `<div class="fx-sugs"><p class="sec-label">Suggestions</p>${sug.map((x) => `<button class="fx-pt sug s-${x.s}" data-k="${esc(x.p.key)}"><span class="fp-main"><b>${esc(fullName(x.p))}</b><span>DOB ${esc(dobText(x.p.dob) || '—')}</span></span><em class="match ${LBL[x.s][1]}">${LBL[x.s][0]}</em></button>`).join('')}</div>`
-      : fd && fd.name ? `<div class="fx-referral"><b>Not in your patient list yet</b><span>Likely a new referral. Mark it, add the patient in RxNT, and the app will tell you when the fax can be saved.</span>
+      : fd && fd.name && !ref ? `<div class="fx-nomatch"><b>No verified patient match</b><span>The name read from the fax may be wrong. Search by name or date of birth below. A new patient? ⋯ → Mark as New Referral.</span></div>`
+      : fd && fd.name ? `<div class="fx-referral"><b>Marked as a new referral</b><span>Add the patient in RxNT; the app will tell you when the fax can be saved.</span>
         ${ref ? `<span class="ref-state">${ref.status === 'ready' ? 'Patient found in RxNT' : 'Marked as new referral · checking RxNT'}</span><div class="row-gap"><button class="btn small" id="fx-ref-check">Check RxNT Now</button><button class="link-btn" id="fx-ref-undo">Not a Referral</button></div>` : `<button class="btn primary small" id="fx-ref">Mark as New Referral</button>`}</div>` : ''}
     <p class="sec-label">Everyone</p>
     <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="fx-q" placeholder="Type a name or date of birth" autocomplete="off"></label>

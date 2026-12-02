@@ -92,7 +92,7 @@ contextBridge.exposeInMainWorld('api', {
   activityExport: (f) => ipcRenderer.invoke('activity:export', f),
   onComms: (cb) => ipcRenderer.on('comms-updated', () => cb()),
   openRingrx: (page) => ipcRenderer.invoke('ringrx:openPortal', page),
-  testAlertText: () => ipcRenderer.invoke('alerts:test'),
+  testAlertText: (n) => ipcRenderer.invoke('alerts:test', n),
   gmailSignIn: () => ipcRenderer.invoke('gmail:signin'),
   gmailSignOut: () => ipcRenderer.invoke('gmail:signout'),
   updateStatus: () => ipcRenderer.invoke('update:status'),

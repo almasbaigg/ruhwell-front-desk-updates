@@ -1008,8 +1008,9 @@ ipcMain.handle('activity:export', async (_e, f) => {
   require('fs').writeFileSync(r.filePath, activity.csv(rows)); return { ok: true, n: rows.length };
 });
 ipcMain.handle('ringrx:openPortal', (_e, page) => shell.openExternal('https://portal.ringrx.com/' + ({ contacts: 'contacts', block: 'my-phone' }[page] || '')));
-ipcMain.handle('alerts:test', async () => {
-  const to = await ringrx.alertNumber(pid());
+ipcMain.handle('alerts:test', async (_e, typed) => {
+  // A typed number is used for this one test only; saving it stays with Save.
+  const d = String(typed || '').replace(/\D/g, ''), to = d.length === 10 ? d : await ringrx.alertNumber(pid());
   if (!to) return { error: 'Add a number first.' };
   try { await ringrx.sendSms(pid(), to, 'Ruhwell Front Desk: alert texts are working.'); return { ok: true }; } catch (e) { return { error: e.message }; }
 });

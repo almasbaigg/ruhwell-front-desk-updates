@@ -112,12 +112,12 @@ function renderCompose() {
   }
 }
 function patientForm(onSave, preset = {}) {
-  openModal(`<h2>New Patient</h2>${preset.pending ? '<p class="muted small">Saved here until they\'re registered in RxNT, then linked automatically by phone.</p>' : ''}
+  openModal(`<h2>Add Patient Contact</h2><p class="muted small">Saves contact information in Front Desk (not RxNT).</p>${preset.pending ? '<p class="muted small">Saved here until they\'re registered in RxNT, then linked automatically by phone.</p>' : ''}
     <div class="field-grid"><label class="field"><span>First name</span><input id="n-first"></label><label class="field"><span>Last name</span><input id="n-last"></label></div>
     <label class="field"><span>Phone</span><input id="n-phone" placeholder="(555) 555-5555" value="${esc(preset.phone ? fmtPhone(preset.phone) : '')}"></label>
     <div class="field-grid"><label class="field"><span>Date of birth (optional)</span><input id="n-dob" type="date"></label><label class="field"><span>Texts go to</span><select id="n-to"><option value="patient">Patient</option><option value="parent">Parent / guardian</option></select></label></div>
     <p class="form-err" id="n-err"></p>
-    <div class="actions"><button class="btn" id="n-cancel">Cancel</button><button class="btn primary" id="n-save">Save patient</button></div>`);
+    <div class="actions"><button class="btn" id="n-cancel">Cancel</button><button class="btn primary" id="n-save">Save Contact</button></div>`);
   $('n-cancel').onclick = closeModal;
   $('n-save').onclick = async () => {
     const first = $('n-first').value.trim(), last = $('n-last').value.trim(), phone = digits($('n-phone').value);
@@ -145,13 +145,14 @@ const newText = async () => {
     <div id="q-suggest"></div>
     <div class="field-grid" id="q-names"><label class="field"><span>First name</span><input id="q-first"></label><label class="field"><span>Last name</span><input id="q-last"></label></div>
     <div id="q-comp">${composerHTML(p)}</div>
-    <label class="check" id="q-save-wrap"><input type="checkbox" id="q-save" checked><span></span>Save to Patients</label>
+    <label class="check" id="q-save-wrap"><input type="checkbox" id="q-save"><span></span>Save to contacts after sending</label>
     <p class="form-err" id="q-err"></p>
-    <div class="actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><button class="btn" id="q-cancel">Cancel</button><button class="btn primary" id="q-next">${I.send}Send</button></div>`);
+    <div class="actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><button class="btn" id="q-cancel">Cancel</button><button class="btn primary" id="q-next">${I.send}Review Text</button></div>`);
   const rebind = () => { p.greet = picked ? greetName(p, picked) : (p.first || p.last); $('q-comp').innerHTML = composerHTML(p); bindComposer($('q-comp'), p, rebind); };
   rebind();
   // Picking a patient opens the same Message window used everywhere (Text | Email, Send / Send later).
-  const choose = (rec) => { closeModal(); messageModal({ ...rec, rec }); };
+  // The message written so far comes along (it was lost when a recipient was picked).
+  const choose = (rec) => { closeModal(); messageModal({ ...rec, rec, draftText: p.text, draftTpl: p.templateId }); };
   $('q-to').oninput = () => {
     picked = null; $('q-names').classList.remove('hidden'); $('q-save-wrap').classList.remove('hidden'); $('q-err').textContent = '';
     const q = $('q-to').value.trim().toLowerCase(), qd = digits(q);
@@ -167,10 +168,11 @@ const newText = async () => {
       if (p.phone.length !== 10) return ($('q-err').textContent = 'Pick a patient or enter a 10-digit phone number.');
       if (!p.first && !p.last) return ($('q-err').textContent = 'Enter a first or last name.');
       if (patients.find((x) => x.phone === p.phone && x.dnt)) return ($('q-err').textContent = 'This number is marked do not text.');
-      if ($('q-save').checked) await window.api.addPatient({ first: p.first, last: p.last, phone: p.phone, phoneSource: 'Typed' });
     }
     if (!finalMessage(p)) return ($('q-err').textContent = 'Write a message first.');
-    confirmAndSend([itemFor(p)]);
+    // A typed number becomes a contact only when asked, and only once the text was really sent or scheduled.
+    const save = !picked && $('q-save').checked ? { first: p.first, last: p.last, phone: p.phone, phoneSource: 'Typed' } : null;
+    confirmAndSend([itemFor(p)], (res, how) => { if (save && (how === 'scheduled' || (res || []).some((r) => r.ok))) window.api.addPatient(save); });
   };
   setTimeout(() => $('q-to').focus(), 50);
 };
