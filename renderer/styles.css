@@ -3116,3 +3116,48 @@ body.timeup-glow::after { content: ''; position: fixed; left: 0; right: 0; top: 
 .lni-tag svg, .lni-age svg { width: 11px; height: 11px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .comm-filter .later-tab.on, .seg-toggle .later-tab.on { color: var(--terra-ink) !important; background: #fffaf5 !important; box-shadow: 0 1px 4px rgba(120,60,30,.12) !important; }
 .comm-filter .later-tab.on::before { background: var(--terra) !important; }
+/* ===== 3.8.1 Room for the bottom row: compact Next Up, pill in the header, less space above the greeting ===== */
+#today-next .next-strip { flex-wrap: nowrap !important; padding: 6px 8px 6px 12px !important; gap: 10px !important; margin-bottom: 10px !important; border-radius: 14px !important; min-height: 0 !important; }
+#today-next .ns-tag { padding: 4px 8px; font-size: 10px; }
+#today-next .ns-ic { width: 26px !important; height: 26px !important; border-radius: 8px !important; }
+#today-next .ns-ic svg { width: 15px; height: 15px; }
+#today-next .ns-w { display: flex !important; align-items: baseline; gap: 10px; min-width: 0; }
+#today-next .ns-top { flex: none; max-width: 45%; }
+#today-next .ns-top b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#today-next .ns-w > span { flex: 1; min-width: 0; display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+#today-next .ns-acts { flex: none; flex-wrap: nowrap !important; gap: 6px; }
+#today-next .ns-acts .btn { height: 30px !important; padding: 0 11px !important; font-size: 12.5px; border-radius: 10px; }
+#today-next .ns-acts .btn svg { width: 14px !important; height: 14px !important; }
+/* The activity pill sits in each page's header (on Today, beside "things left") instead of a bar of its own. */
+.act-pill.docked { position: static !important; flex: none; }
+.act-pill.docked #jobs-dot .status-line, .act-pill.docked #jobs-dot .jd-t { max-width: 190px; }
+.today-hero .act-pill.docked { margin-left: auto; margin-right: 6px; }
+body.mac .content { margin-top: 14px !important; height: calc(100vh - 14px) !important; }
+body.mac #view-today .hero { margin-bottom: 10px !important; }
+body.mac .dragbar, body.mac:has(#shell:not(.hidden)) .dragbar { height: 14px; background: transparent !important; }
+body.mac .view > header { -webkit-app-region: drag; }
+body.mac .view > header button, body.mac .view > header input, body.mac .view > header select, body.mac .view > header label, body.mac .view > header .seg-toggle, body.mac .view > header a, .act-pill { -webkit-app-region: no-drag; }
+body.mac #view-today:not(.hidden) { height: calc(100vh - 50px) !important; }
+body.mac .split.comms { height: calc(100vh - 114px); }
+/* Bottom row a little taller than the inbox (42/58); Checklist and Notes wider (Almas, Dec 2) */
+#view-today .lanes:not(.all-clear-mode) { flex: 42 1 0 !important; }
+#view-today .board.board3.board4 { flex: 58 1 0 !important; grid-template-columns: minmax(0, 27fr) minmax(0, 23fr) minmax(0, 25fr) minmax(0, 25fr) !important; }
+@media (max-width: 1250px) { #view-today .board.board3.board4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; } }
+#view-today .yourday .panel-head { min-width: 0; flex-wrap: nowrap; }
+#view-today .yourday .panel-head .ph { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#view-today .yourday .panel-head .ph-link { flex: none; }
+@container (max-width: 380px) { #fresh-visits { font-size: 0 !important; gap: 0 !important; } }
+@container (max-width: 380px) { #tv-open { font-size: 0 !important; gap: 0 !important; padding: 0 8px !important; } #tv-open svg { width: 14px; height: 14px; } }
+/* ===== 3.8.1 Same layout on Mac and Windows: the page starts near the top on both; on Windows the header row
+   keeps clear of the window buttons (minimise / maximise / close) on the right. ===== */
+.content { margin-top: 14px !important; height: calc(100vh - 14px) !important; }
+.dragbar, body:has(#shell:not(.hidden)) .dragbar { height: 14px !important; background: transparent !important; }
+.view > header { -webkit-app-region: drag; }
+.view > header button, .view > header input, .view > header select, .view > header label, .view > header .seg-toggle, .view > header a, .view > header .focus-meter, .act-pill { -webkit-app-region: no-drag; }
+#view-today:not(.hidden) { height: calc(100vh - 50px) !important; }
+#view-today .hero { margin-bottom: 10px !important; }
+.split.comms { height: calc(100vh - 114px); }
+body:not(.mac) .view > header { padding-right: 150px; box-sizing: border-box; }
+/* The pill: always the last thing on the right of the page header. */
+.today-hero .act-pill.docked { margin-left: 14px; margin-right: 0; }
+.today-hero #today-focus { margin-left: auto; }

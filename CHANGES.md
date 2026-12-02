@@ -1305,3 +1305,8 @@ Logged for later (not done yet):
 - **Sidebar:** the New Text / New Email buttons are gone (each section has its own).
 - From the last few days (in code since 3.7.0): Messages lane Texts tab opens again (and says "No texts waiting" when empty); one "Messages" entry in the sidebar with a Texts | Patient Portal switch; Notes header strip removed.
 
+## 3.8.1 (Windows + Mac)
+- More room for the bottom row (Almas, Dec 2, Maria's Mac): the activity pill now sits at the right end of every page's header (on Today, right of "things left") instead of a strip of its own; the space above the greeting is about 26px smaller; the bottom row gets that height.
+- Bottom row a little taller than the inbox lanes (about 42/58 of the space), and Checklist and Notes wider (Patients Today 27%, RxNT Tasks 23%, Checklist 25%, Notes 25%). When Patients Today is narrow, its Schedule link becomes just the arrow and "Updating…" just the spinner.
+- Next Up is one slim line (name, wait tag and the message on one row; smaller buttons) instead of wrapping to two lines.
+- Mac and Windows match: the page starts near the top on both (Windows used to keep a 40px strip); on Windows the header row leaves room on the right for the window buttons, and the header itself is where you drag the window.

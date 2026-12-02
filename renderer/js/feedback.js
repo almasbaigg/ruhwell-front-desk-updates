@@ -136,3 +136,19 @@ window.addEventListener('load', () => { try { paintJobs(); } catch {} });
 function heartbeat(el) { if (!el) return; el.classList.remove('beat'); void el.getBoundingClientRect(); el.classList.add('beat'); setTimeout(() => el.classList.remove('beat'), 1100); }
 // Back from Later: Today refreshes, the returning cards beat twice with their "Back" tag, the Today count beats once.
 if (window.api.onBackFromLater) window.api.onBackFromLater(() => { window.beatWokeAt = Date.now(); try { if (view === 'today') { laneForce = true; loadToday(); } else refreshTodayBadge(); } catch {} setTimeout(() => heartbeat($('nb-today')), 600); });
+// The pill lives in the open page's header (on Today, just left of "things left"), so no strip of the window is
+// spent on it. Cards and the jobs list open just under wherever it sits.
+function dockPill() {
+  const pill = $('act-pill'), v = document.querySelector('.view:not(.hidden)'); if (!pill || !v) return;
+  const focus = v.querySelector('#today-focus'), host = focus ? focus.parentElement : v.querySelector('header .head-actions, header .row-gap');
+  if (host) { if (host.lastElementChild !== pill) host.appendChild(pill); pill.classList.add('docked'); }
+  else { $('shell').prepend(pill); pill.classList.remove('docked'); }
+  requestAnimationFrame(placeUnderPill);
+}
+function placeUnderPill() {
+  const r = $('act-pill').getBoundingClientRect(), right = Math.max(12, innerWidth - r.right), top = r.bottom + 8;
+  for (const el of [$('ap-cards'), $('jobs-pane')]) if (el) { el.style.setProperty('top', top + 'px', 'important'); el.style.setProperty('right', right + 'px', 'important'); }
+}
+addEventListener('load', () => { const go1 = go; go = function (...a) { const r = go1(...a); dockPill(); return r; }; dockPill(); });
+addEventListener('resize', () => requestAnimationFrame(placeUnderPill));
+new MutationObserver(() => { if ($('jobs-pane')) placeUnderPill(); }).observe(document.body, { childList: true });
