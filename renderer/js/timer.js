@@ -42,11 +42,21 @@ $('tm-add').onclick = async () => paintTimer(await window.api.timerAdd(5));
 $('tm-stop').onclick = async () => paintTimer(await window.api.timerStop());
 window.api.onTimer(paintTimer);
 window.api.timerGet().then(paintTimer);
-// Time's up: a calm card in the app with the two things she'd want next.
-window.api.onTimerEnd((label) => {
-  openModal(`<div class="center-text timeup"><div class="disc done"><b>${I.check}</b></div>
-    <h2>Time's up${label ? `: ${esc(label)}` : ''}</h2><p class="muted">Need a little longer?</p>
-    <div class="actions center"><button class="btn" id="tu-more">+5 min</button><button class="btn primary" id="tu-done">Done</button></div></div>`);
-  $('tu-more').onclick = async () => { closeModal(); paintTimer(await window.api.timerStart(5, label)); };
-  $('tu-done').onclick = () => { closeModal(); bumpDone(); };
-});
+// Time's up (Dec 2): no window over your work. The dial stays terracotta and says "Time's up", with +5 min and
+// Done under it; it beats softly every 4 s (and a thin glow runs along the top of the window) until you choose.
+// Ignored for 5 minutes: one last beat, then it stays still (still saying Time's up).
+let tmUp = null;
+window.api.onTimerEnd((label) => { tmUp = { label, at: Date.now() }; paintTimeUp(); });
+function paintTimeUp() {
+  const c = $('clock'); if (!c) return;
+  c.classList.toggle('timeup', !!tmUp); document.body.classList.toggle('timeup-glow', !!tmUp);
+  clearInterval(paintTimeUp.t); clearTimeout(paintTimeUp.q);
+  if (!tmUp) { $('dl-left').textContent = ''; if (typeof paintZones === 'function') paintZones(); return; }
+  $('clock').classList.add('timing'); $('dl-wedge').setAttribute('d', ''); $('dl-left').textContent = "Time's up";
+  $('dc-row').innerHTML = `<button class="dc-btn" id="tu-more">+5 min</button><button class="dc-btn done" id="tu-done">Done</button>`;
+  $('tu-more').onclick = async () => { const l = tmUp && tmUp.label; tmUp = null; paintTimeUp(); paintTimer(await window.api.timerStart(5, l)); };
+  $('tu-done').onclick = () => { tmUp = null; paintTimeUp(); bumpDone(); toast('Timer done'); };
+  const beat = () => heartbeat($('dial'));
+  beat(); paintTimeUp.t = setInterval(beat, 4000);
+  paintTimeUp.q = setTimeout(() => { clearInterval(paintTimeUp.t); beat(); document.body.classList.remove('timeup-glow'); }, 5 * 60000);
+}

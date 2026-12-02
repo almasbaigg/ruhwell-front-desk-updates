@@ -92,13 +92,8 @@ function hud(kind) {
 // Toasts say clearly whether something worked: a green tick for done, a red mark for didn't work (tone is
 // given, or read from the words: "Couldn't…", "Failed…", "didn't…" are problems).
 function toast(msg, undo, tone) {
-  try { const k = Object.keys(HUD).find((x) => HUD[x].re.test(String(msg))); if (k) hud(k); } catch {}
-  tone = tone || (/^(couldn'?t|could not|failed|not sent|error)|didn'?t work|can'?t /i.test(String(msg)) ? 'bad' : /\b(sent|saved|filed|exported|backed up|done|added|removed|moved|restored|copied|deleted|updated|marked)\b/i.test(String(msg)) ? 'ok' : '');
-  const t = $('toast'); t.innerHTML = ''; t.className = 'toast' + (tone ? ' t-' + tone : '');
-  if (tone) { const i = document.createElement('span'); i.className = 'toast-ic'; i.innerHTML = tone === 'bad' ? '<svg viewBox="0 0 24 24"><path d="M12 7v6M12 16.5v.5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'; t.append(i); }
-  t.append(document.createTextNode(msg));
-  if (undo) { const b = document.createElement('button'); b.className = 'toast-undo'; b.textContent = 'Undo'; b.onclick = async () => { t.classList.add('hidden'); await undo(); }; t.append(b); }
-  t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), undo ? 6000 : tone === 'bad' ? 7000 : 3600);
+  tone = tone || (/^(couldn'?t|could not|failed|not sent|error)|didn'?t work|didn'?t |can'?t /i.test(String(msg)) ? 'bad' : /\b(sent|saved|filed|exported|backed up|done|added|removed|moved|restored|copied|deleted|updated|marked|scheduled|archived|dismissed|cancel+ed|connected|signed)\b/i.test(String(msg)) ? 'ok' : '');
+  if (typeof fbCard === 'function') return fbCard(String(msg), { undo, tone });
 }
 // Windows open with a spring and close by shrinking and fading (instant with Reduce Motion).
 function openModal(html) { clearTimeout(closeModal.t); $('overlay').classList.remove('ov-closing'); $('modal').innerHTML = html; $('modal').style.animation = 'none'; void $('modal').offsetWidth; $('modal').style.animation = ''; $('overlay').classList.remove('hidden'); }
@@ -399,22 +394,23 @@ window.addEventListener('resize', () => { clearTimeout(layoutT); layoutT = setTi
 // ---- Background work: a small spinning Ruhwell mark in the corner while anything long runs, and an Activity list
 // (like a downloads list) with each job's step, result and what to do next. Kept for this session. ----
 const JOBS = [];
-function jobStart(kind, label, open) { const j = { id: 'j' + Date.now() + Math.random().toString(36).slice(2, 5), kind, label, step: 'Starting…', state: 'running', at: Date.now(), open }; JOBS.unshift(j); if (JOBS.length > 30) JOBS.length = 30; paintJobs(true); return j; }
+function jobStart(kind, label, open) { jobStart.at = Date.now(); const j = { id: 'j' + Date.now() + Math.random().toString(36).slice(2, 5), kind, label, step: 'Starting…', state: 'running', at: Date.now(), open }; JOBS.unshift(j); if (JOBS.length > 30) JOBS.length = 30; paintJobs(true); return j; }
 function jobStep(j, step) { if (!j || j.state !== 'running') return; j.step = step; paintJobs(); }
 function jobEnd(j, state, msg, action) { if (!j) return; j.state = state; j.step = msg || (state === 'ok' ? 'Done' : 'Stopped'); j.end = Date.now(); j.action = action || null; paintJobs(true); }
 // The activity mark sits in the top bar next to Timer and appears only while something is working (spinning, with
 // what it's doing), then shows the result for a few seconds (longer if something failed) and goes away.
+// The activity pill (top-right) is always there: idle it shows the sync status; while anything runs it widens to
+// say what, with the Ruhwell mark filling; then it shows the result for a few seconds and settles back.
 function paintJobs(pop) {
-  let dot = $('jobs-dot');
-  if (!dot) { dot = document.createElement('button'); dot.id = 'jobs-dot'; dot.title = 'Activity'; dot.innerHTML = '<img src="../assets/mark.png" alt=""><span class="jd-t"></span><b></b>'; dot.onclick = (e) => { e.stopPropagation(); toggleJobs(); };
-    const host = $('top-timer'); if (host) host.prepend(dot); else document.body.appendChild(dot); }
-  const run = JOBS.filter((j) => j.state === 'running'), last = JOBS.find((j) => j.state !== 'running' && Date.now() - (j.end || 0) < (['failed', 'uncertain', 'needs'].includes(j.state) ? 15000 : 4500));
-  const show = run.length > 0 || !!last;
-  dot.classList.toggle('show', show); dot.classList.toggle('busy', run.length > 0);
-  dot.classList.toggle('bad', !run.length && !!last && ['failed', 'uncertain', 'needs'].includes(last.state));
+  const dot = $('jobs-dot'); if (!dot) return;
+  if (!dot.dataset.m && typeof MARK !== 'undefined') { dot.dataset.m = 1; dot.querySelector('.jd-mark').innerHTML = `<svg viewBox="-4 -4 142.5 138.5" aria-hidden="true"><defs><clipPath id="jd-clip">${MARK}</clipPath></defs><g class="jd-base">${MARK}</g><g clip-path="url(#jd-clip)"><rect class="jd-fill" x="-10" y="0" width="160" height="150"/></g></svg>`; dot.onclick = (e) => { e.stopPropagation(); toggleJobs(); }; }
+  const bad = (j) => ['failed', 'uncertain', 'needs'].includes(j.state);
+  const run = JOBS.filter((j) => j.state === 'running'), last = JOBS.find((j) => j.state !== 'running' && Date.now() - (j.end || 0) < (bad(j) ? 15000 : 4500));
+  dot.classList.add('show'); dot.classList.toggle('busy', run.length > 0);
+  dot.classList.toggle('bad', !run.length && !!last && bad(last));
   dot.classList.toggle('ok', !run.length && !!last && last.state === 'ok');
-  dot.querySelector('.jd-t').textContent = run.length ? `${run[0].label}${run.length > 1 ? ` +${run.length - 1}` : ''}…` : last ? last.step : '';
-  dot.querySelector('b').textContent = '';
+  dot.classList.toggle('job', run.length > 0 || !!last);
+  dot.querySelector('.jd-t').textContent = run.length ? `${run[0].step && run[0].step !== 'Starting…' ? run[0].step : run[0].label + '…'}${run.length > 1 ? ` · +${run.length - 1} more` : ''}` : last ? last.step : '';
   if (pop && !run.length) { dot.classList.remove('bump'); void dot.offsetWidth; dot.classList.add('bump'); }
   clearTimeout(paintJobs.t); if (last && !run.length) paintJobs.t = setTimeout(() => paintJobs(), 4600);
   if ($('jobs-pane')) renderJobsPane();
@@ -428,7 +424,9 @@ function renderJobsPane() {
   const p = $('jobs-pane'); if (!p) return;
   const ic = { running: '<span class="spin"></span>', ok: I.check, failed: I.x || '×', uncertain: I.bell, needs: I.bell };
   p.innerHTML = `<div class="jp-head"><b>Activity</b><span class="muted small">${JOBS.filter((j) => j.state === 'running').length} running</span></div>
-    <div class="jp-list">${JOBS.length ? JOBS.map((j) => `<div class="jp-item s-${j.state}" data-id="${j.id}"><span class="jp-ic">${ic[j.state] || ''}</span><div class="jp-t"><b>${esc(j.label)}</b><span>${esc(j.step)}</span></div><span class="jp-time">${esc(fmtTime(new Date(j.end || j.at)))}</span>${j.action ? `<button class="btn small jp-act">${esc(j.action[0])}</button>` : j.open ? '<button class="btn small link jp-open">Open</button>' : ''}</div>`).join('') : '<p class="muted small jp-empty">Nothing running. Faxes being filed and texts being sent show up here.</p>'}</div>`;
+    <div class="jp-list">${JOBS.length ? JOBS.map((j) => `<div class="jp-item s-${j.state}" data-id="${j.id}"><span class="jp-ic">${ic[j.state] || ''}</span><div class="jp-t"><b>${esc(j.label)}</b><span>${esc(j.step)}</span></div><span class="jp-time">${esc(fmtTime(new Date(j.end || j.at)))}</span>${j.action ? `<button class="btn small jp-act">${esc(j.action[0])}</button>` : j.open ? '<button class="btn small link jp-open">Open</button>' : ''}</div>`).join('') : '<p class="muted small jp-empty">Nothing yet. Everything you send, file or save shows up here.</p>'}</div>
+    <div class="jp-foot"><button class="btn small" id="jp-sync">Sync Now</button><button class="btn small link" id="jp-log">Open Activity Log</button></div>`;
+  $('jp-sync').onclick = () => { p.remove(); $('side-sync').click(); }; $('jp-log').onclick = () => { p.remove(); go('history'); };
   p.querySelectorAll('.jp-item').forEach((el) => { const j = JOBS.find((x) => x.id === el.dataset.id); const a = el.querySelector('.jp-act'), o = el.querySelector('.jp-open'); if (a) a.onclick = () => { p.remove(); j.action[1](); }; if (o) o.onclick = () => { p.remove(); j.open(); }; });
   JOBS.forEach((j) => { if (j.state !== 'running') j.seen = true; });
 }

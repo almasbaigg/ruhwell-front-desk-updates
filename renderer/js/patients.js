@@ -134,7 +134,7 @@ $('add-patient').onclick = () => patientForm(async (p) => {
 });
 
 /* ---------- New text ---------- */
-$('new-email-side').onclick = () => emailCompose();
+if ($('new-email-side')) $('new-email-side').onclick = () => emailCompose();
 document.querySelectorAll('.tpl-open').forEach((b) => (b.onclick = () => { go('settings'); setTimeout(() => typeof showSettingsTab === 'function' && showSettingsTab(b.dataset.tab), 50); }));
 const newText = async () => {
   [patients, history] = await Promise.all([window.api.patients(), window.api.history()]); indexPatients(patients);
@@ -176,7 +176,7 @@ const newText = async () => {
   };
   setTimeout(() => $('q-to').focus(), 50);
 };
-$('new-msg').onclick = newText; $('tx-new').onclick = newText;
+$('tx-new').onclick = newText;
 
 
 // Open a patient's page from anywhere (Today, Texts, Calls).

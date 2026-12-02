@@ -232,20 +232,22 @@ const FILTER_OF = { calls: 'ca-filter', texts: 'tx-filter', emails: 'em-filter',
 function goTodo(v) { go(v); const f = FILTER_OF[v]; if (!f) return; const b = document.querySelector(`#${f} [data-f="needs"]`); if (b && !b.classList.contains('on')) setTimeout(() => b.click(), 30); }
 function focusCall(phone) { goTodo('calls'); let n = 0; const t = setInterval(() => { const r = document.querySelector(`#view-calls .call-row[data-phone="${phone}"]`); if (r || ++n > 20) { clearInterval(t); if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } } }, 150); }
 // Same order as the sidebar (Almas, Dec 2): Calls, Messages (Texts | Patient Portal), Faxes, Emails, RxNT Tasks.
-const LANES = [
+const LANES_ALL = [
   { k: 'calls', name: 'Calls', ic: () => I.phone, view: 'calls' },
   { k: 'texts', name: 'Messages', ic: () => I.msg, view: 'texts' },
   { k: 'faxes', name: 'Faxes', ic: () => FAX_IC, view: 'faxes' },
   { k: 'emails', name: 'Emails', ic: () => I.mail, view: 'emails' },
   { k: 'rxnt', name: 'RxNT Tasks', ic: () => I.pill, view: 'rx' },
 ];
+// Top row = the inbox (what came in). RxNT Tasks is our own work, so it sits in the bottom row with Patients Today.
+const LANES = LANES_ALL.filter((L) => L.k !== 'rxnt');
 let msgTab = null;   // Messages lane: 'text' or 'portal' (null = whichever has the longest wait)
 const LANE_BADGE = { calls: 'nb-calls', texts: 'nb-texts', faxes: 'nb-faxes', rxnt: 'nb-rx', emails: 'nb-emails' };
 // Rough minutes each kind of item takes, for "about 15 min to catch up" (rounded so it feels doable).
 const MINS = { call: 3, text: 2, email: 3, fax: 1.5, rx: 2, portal: 2, change: 2, batch: 3, fix: 2 };
 let laneForce = false, laneCounts = null, todayLater = [], laneHold = null, lanePending = null;
 function laneCountsFrom(d) {
-  const by = {}; for (const L of LANES) by[L.k] = d.items.filter((i) => i.lane === L.k && !i.info).length;   // info lines (spam count, other emails) never count
+  const by = {}; for (const L of LANES_ALL) by[L.k] = d.items.filter((i) => i.lane === L.k && !i.info).length;   // info lines (spam count, other emails) never count
   // Emails: everything in the inbox (not only the newest few shown), less what's on Later.
   const G = (d.st || {}).gmail || {};
   if (G.connected && G.todo != null) by.emails = Math.max(by.emails, G.todo - d.later.filter((i) => i.lane === 'emails').length);
@@ -255,13 +257,14 @@ function laneCountsFrom(d) {
 const aboutMins = (m) => (m <= 0 ? '' : m < 5 ? 'a few minutes' : m < 60 ? `about ${Math.round(m / 5) * 5} min` : `about ${Math.floor(m / 60)} h${Math.round((m % 60) / 15) * 15 ? ` ${Math.round((m % 60) / 15) * 15} min` : ''}`);
 function paintToday(d, doneN) {
   const counts = laneCountsFrom(d); laneCounts = { at: Date.now(), ...counts };
-  for (const L of LANES) navBadge(LANE_BADGE[L.k], L.k === 'texts' ? counts.textsOnly : counts[L.k]); navBadge('nb-portal', counts.portal);
+  for (const L of LANES_ALL) navBadge(LANE_BADGE[L.k], counts[L.k]); msgCounts.texts = counts.textsOnly; msgCounts.portal = counts.portal; paintMsgSwitch();
   const dayItems = d.items.filter((i) => i.lane === 'day');   // fixes count only as tags on the visit (not in the totals)
-  const total = LANES.reduce((n, L) => n + counts[L.k], 0) + dayItems.filter((i) => i.sec !== 'fix').length;
+  const total = LANES_ALL.reduce((n, L) => n + counts[L.k], 0) + dayItems.filter((i) => i.sec !== 'fix').length;
   navBadge('nb-today', total);
   paintFocus(d, counts, total, doneN);
   // Lanes repaint only when the mouse isn't over them (nothing moves under your cursor); a waiting repaint runs on leave.
   const lanesEl = $('today-lanes');
+  try { paintRxPanel(d, counts); } catch (e) { console.error(e); }
   if (lanesEl.matches(':hover') && lanesEl.dataset.ready && !laneForce) { lanePending = () => paintLanes(d, counts); clearTimeout(laneHold); laneHold = setTimeout(() => { if (lanePending) { const f = lanePending; lanePending = null; f(); } }, 20000); }
   else paintLanes(d, counts);
   laneForce = false;
@@ -327,22 +330,31 @@ function paintLanes(d, counts) {
     // Messages: texts and portal messages never mixed; a switch shows one kind (opens on the longest wait).
     if (L.k === 'texts') { const tx = all.filter((i) => i.chan !== 'portal'), pm = all.filter((i) => i.chan === 'portal');
       const oldest = (a) => Math.min(...a.filter((i) => !i.info).map((i) => +new Date(i.at || Date.now())), Infinity);
-      const tab = msgTab && (msgTab === 'portal' ? pm.length : tx.length) ? msgTab : pm.length && (!tx.length || oldest(pm) < oldest(tx)) ? 'portal' : 'text';
+      const tab = msgTab || (pm.length && (!tx.length || oldest(pm) < oldest(tx)) ? 'portal' : 'text');
       all = tab === 'portal' ? pm : tx; view = tab === 'portal' ? 'portal' : 'texts';
       sw = `<div class="ln-switch" role="tablist"><button data-tab="text" class="${tab === 'text' ? 'on' : ''}">Texts <i>${tx.filter((i) => !i.info).length}</i></button><button data-tab="portal" class="${tab === 'portal' ? 'on' : ''}">Portal <i>${pm.length}</i></button></div>`; }
-    const list = all.sort((a, b) => (a.info ? 1 : 0) - (b.info ? 1 : 0)).slice(0, 10);   // trimmed to what fits after drawing (fitLanes)
+    const list = all.sort((a, b) => (a.info ? 1 : 0) - (b.info ? 1 : 0)).slice(0, 10);
+    const emptyTab = L.k === 'texts' && !list.length ? `<div class="ln-empty">${I.check}<span>${view === 'portal' ? 'No portal messages waiting' : 'No texts waiting'}</span></div>` : '';   // trimmed to what fits after drawing (fitLanes)
     const shown = all.filter((i) => !i.info).length;
     return `<section class="lane ln-${L.k}" style="--i:${li}"><button class="ln-head" data-view="${view}"><span class="ln-ic">${L.ic()}</span><b>${esc(L.name)}</b><em>${n}</em></button>${sw}
-      <div class="ln-items">${list.map((it) => `<div class="ln-item u-${it.urg} ${it.info ? 'info' : ''} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
-        <div class="lni-t"><b>${esc(it.title)}</b>${it.tag ? `<i class="lni-tag">${esc(it.tag)}</i>` : ''}${ageTag(it)}</div><p>${esc(ageTag(it) ? String(it.sub).replace(/\s*·\s*(\d+\s?(m|min|h|d|w)|just now|yesterday)( ago)?$/i, '') : it.sub)}</p>
-        ${it.key || it.done || it.doneHere ? `<button class="lni-more" title="More" aria-label="More options">⋯</button>` : ''}</div>`).join('')}</div>
+      <div class="ln-items">${emptyTab}${list.map((it) => laneItemHTML(it, prevKeys)).join('')}</div>
       <button class="ln-more" data-view="${view}" data-n="${shown}">View all ${shown} →</button></section>`;
   }));
   requestAnimationFrame(fitLanes);
   if (first && !reduce) el.classList.add('enter');
   el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => goTodo(b.dataset.view)));
   el.querySelectorAll('.ln-switch [data-tab]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); msgTab = b.dataset.tab; laneForce = true; paintLanes(d, counts); }));
-  el.querySelectorAll('.ln-item').forEach((row) => {
+  bindLaneItems(el, d);
+}
+
+// One card look for every lane (and the RxNT Tasks panel): name, one tag, how long it waited, a one-line preview.
+function laneItemHTML(it, prevKeys) {
+  return `<div class="ln-item ${it.woke && Date.now() - (window.beatWokeAt || 0) < 20000 ? 'beat2' : ''} u-${it.urg} ${it.info ? 'info' : ''} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
+        <div class="lni-t"><b>${esc(it.title)}</b>${it.tag ? `<i class="lni-tag">${tagIcon(it.tag)}${esc(it.tag)}</i>` : ''}${ageTag(it)}</div><p>${esc(ageTag(it) ? String(it.sub).replace(/\s*·\s*(\d+\s?(m|min|h|d|w)|just now|yesterday)( ago)?$/i, '') : it.sub)}</p>
+        ${it.key || it.done || it.doneHere ? `<button class="lni-more" title="More" aria-label="More options">⋯</button>` : ''}</div>`;
+}
+function bindLaneItems(scope, d) {
+  scope.querySelectorAll('.ln-item').forEach((row) => {
     const it = d.items.find((x) => x.key === row.dataset.key); if (!it) return;
     row.onclick = (e) => { if (e.target.closest('.lni-more')) return; (it.open || (it.action && it.action[1]) || (() => {}))(it); };
     row.onkeydown = (e) => { if (e.key === 'Enter') row.onclick(e); };
@@ -354,12 +366,22 @@ function paintLanes(d, counts) {
         if (a === 'later') setTimeout(() => laterMenu(btn, it), 30); else if (a === 'done') markTodayDone(it, btn, row); else it.action[1](it); })); };
   });
 }
+// RxNT Tasks (bottom row): the same calm cards; overdue ones still go to Next Up.
+function paintRxPanel(d, counts) {
+  const box = $('today-rx'); if (!box) return;
+  const all = d.items.filter((i) => i.lane === 'rxnt'), n = counts.rxnt || 0;
+  $('rxp-n').textContent = n ? `${n} waiting` : '';
+  $('rxp-all').onclick = () => goTodo('rx');
+  const prevKeys = new Set([...box.querySelectorAll('.ln-item')].map((x) => x.dataset.key));
+  box.innerHTML = all.length ? all.slice(0, 12).map((it) => laneItemHTML(it, prevKeys)).join('') : `<div class="rxp-empty">${I.check}<b>RxNT Tasks clear</b><span>Refill requests and RxNT to-dos show up here.</span></div>`;
+  bindLaneItems(box, d);
+}
 
 // How long it has waited, as a small tag: terracotta only when overdue (the card itself stays the same).
 function ageTag(it) {
   if (it.info || !it.at) return ''; const m = (Date.now() - new Date(it.at)) / 60000; if (m < 30 || it.kind === 'rx') return '';
   const t = m < 60 ? `${Math.round(m)}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
-  return `<i class="lni-age a-${it.urg || 'green'}">waiting ${t}</i>`;
+  return `<i class="lni-age a-${it.urg || 'green'}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>${t}</i>`;
 }
 // Each lane shows as many items as fit in its half of the page (no empty gaps, nothing cut off); the rest are behind "See all".
 function fitLanes() {
@@ -566,7 +588,7 @@ $('today-refresh').onclick = async () => {
 };
 async function refreshTodayBadge() {
   try { const d = await gatherToday(); todayLater = d.later || []; const c = laneCountsFrom(d); laneCounts = { at: Date.now(), ...c };
-    for (const L of LANES) navBadge(LANE_BADGE[L.k], L.k === 'texts' ? c.textsOnly : c[L.k]); navBadge('nb-portal', c.portal); navBadge('nb-today', LANES.reduce((n, L) => n + c[L.k], 0) + d.items.filter((i) => i.lane === 'day').length); } catch {}
+    for (const L of LANES_ALL) navBadge(LANE_BADGE[L.k], c[L.k]); msgCounts.texts = c.textsOnly; msgCounts.portal = c.portal; paintMsgSwitch(); navBadge('nb-today', LANES_ALL.reduce((n, L) => n + c[L.k], 0) + d.items.filter((i) => i.lane === 'day').length); } catch {}
 }
 setInterval(() => { if (view === 'today') loadToday(); else if (!$('shell').classList.contains('hidden')) refreshTodayBadge(); }, 3 * 60000);
 window.api.onWatch((ev) => {
@@ -669,3 +691,9 @@ function pickLaterTime(it) {
   $('lt-cancel').onclick = closeModal;
   $('lt-ok').onclick = async () => { const t = new Date($('lt-when').value).getTime(); if (!(t > Date.now())) { toast('Pick a time in the future.'); return; } await window.api.snooze(it.key, t); closeModal(); toast(`Back ${new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtTime(new Date(t))}`, async () => { await window.api.snooze(it.key, 0); (laneForce = true, loadToday()); }); (laneForce = true, loadToday()); };
 }
+
+// Small line icons inside tags, only where they speed up recognising something.
+const TAG_IC = [[/lab/i, '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>'], [/pharm|refill|rx|prescri/i, '<rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-45 12 12.5)"/><path d="M9.5 10l5 5"/>'],
+  [/insur|prior auth|auth/i, '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'], [/bill|pay|\$|balance|invoice/i, '<path d="M12 3v18M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.5 0-4 1.3-4 3s1.5 2.6 4 3.2 4.5 1.4 4.5 3.3-1.8 3.2-4.5 3.2c-2.2 0-3.9-.9-4.7-2.3"/>'],
+  [/referr/i, '<path d="M5 12h12M13 7l5 5-5 5"/>'], [/record|chart|form|doc/i, '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'], [/back|later/i, '<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/>'], [/new/i, '<path d="M12 5v14M5 12h14"/>']];
+function tagIcon(tag) { const m = TAG_IC.find(([re]) => re.test(tag)); return m ? `<svg viewBox="0 0 24 24">${m[1]}</svg>` : ''; }

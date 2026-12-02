@@ -122,6 +122,9 @@ function createWindow() {
   }
   if (store.settings.get().windowMax) win.maximize();
 }
+// "This needs you now" while the app is in the background: the Dock icon bounces once (Mac) or the taskbar
+// button flashes until the window is opened (Windows). Nothing when the window is already in front.
+function attention() { try { if (!win || win.isDestroyed() || (win.isFocused() && win.isVisible())) return; if (isMac && app.dock) app.dock.bounce('informational'); else { win.flashFrame(true); win.once('focus', () => { try { win.flashFrame(false); } catch {} }); } } catch {} }
 function showWindow() { if (!win || win.isDestroyed()) createWindow(); win.show(); win.focus(); }
 
 // Links leave the app only if they're https and go to a site we expect.
@@ -586,7 +589,7 @@ setInterval(() => { try {
   const n = comms.snoozeTick(); if (!n) return;
   diag('snooze', 'back from later', { n });
   notify(n === 1 ? 'Back from Later' : `${n} items back from Later`, 'Something you postponed is due now. Open Today to see it.', () => { showWindow(); send('nav', 'today'); });
-  send('comms-updated');
+  send('comms-updated'); send('back-from-later', n); attention();
 } catch {} }, 60000);
 ipcMain.handle('comms:ignore', (_e, phone, on) => { comms.ignore(String(phone || '').replace(/\D/g, '').slice(-10), on !== false); send('sync', syncStatus()); return true; });
 ipcMain.handle('comms:done', (_e, kind, phone) => { comms.markDone(kind, phone); try { const p = Object.values(store.patients.all()).find((x) => x.phone === String(phone).replace(/\D/g, '').slice(-10)); activity.add(kind === 'c' ? 'RingRx' : 'RingRx', kind === 'c' ? 'call-done' : 'text-done', { who_contact: p ? `${p.first || ''} ${p.last || ''}`.trim() : phone }); } catch {} send('sync', syncStatus()); return true; });
@@ -1522,7 +1525,7 @@ app.whenReady().then(() => timer.init({
       n.on('click', () => { showWindow(); send('timer-end', label); });
       n.show();
     }
-    send('timer-end', label);
+    send('timer-end', label); attention();
   },
 }));
 // Quick capture from anywhere: Cmd/Ctrl+Shift+Space opens a small box over any app; Return adds the task.

@@ -50,21 +50,21 @@
           <div class="timer-btns"><button class="tbtn" id="tm-pause" title="Pause"></button><button class="tbtn" id="tm-add" title="Add 5 minutes">+5</button><button class="tbtn" id="tm-stop" title="Stop the timer"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button></div></div>
       </div>
     </div></div>
+  <div class="act-pill" id="act-pill"><button id="jobs-dot" type="button" title="Activity"><span class="jd-mark"><svg viewBox="0 0 132 131"><use href="#rw-mark"/></svg></span><span class="jd-idle"><span class="status-line" id="status-line"><span class="dot"></span><span id="status-text">Starting…</span></span></span><span class="jd-t"></span><b></b></button><button class="side-sync" id="side-sync" type="button" title="Sync everything now"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+  <div class="ap-cards" id="ap-cards"></div>
   <aside class="sidebar">
     <div class="clock dial-clock" id="clock">
-      <svg class="dial" id="dial" viewBox="0 0 100 100" role="img" aria-label="Clock"><circle class="dl-face" cx="50" cy="50" r="48"/><circle class="dl-ring" cx="50" cy="50" r="45.6"/><circle class="dl-timer" id="dl-timer" cx="50" cy="50" r="46.8" transform="rotate(-90 50 50)"/><g id="dl-ticks"></g><g class="dl-num"><text x="50" y="20.5">12</text><text x="81.5" y="52.8">3</text><text x="50" y="85.5">6</text><text x="18.5" y="52.8">9</text></g><text class="dl-left" id="dl-left" x="50" y="71"></text><line class="dl-h" id="dl-h" x1="50" y1="50" x2="50" y2="31"/><line class="dl-m" id="dl-m" x1="50" y1="50" x2="50" y2="19"/><line class="dl-s" id="dl-s" x1="50" y1="57" x2="50" y2="16"/><circle class="dl-pin" cx="50" cy="50" r="2.4"/></svg>
+      <svg class="dial" id="dial" viewBox="0 0 100 100" role="img" aria-label="Clock"><circle class="dl-face" cx="50" cy="50" r="48"/><path class="dl-wedge" id="dl-wedge" d=""/><circle class="dl-timer" id="dl-timer" cx="50" cy="50" r="46.8" transform="rotate(-90 50 50)"/><g id="dl-ticks"></g><text class="dl-left" id="dl-left" x="50" y="73"></text><line class="dl-h" id="dl-h" x1="50" y1="50" x2="50" y2="31"/><line class="dl-m" id="dl-m" x1="50" y1="50" x2="50" y2="19"/><line class="dl-s" id="dl-s" x1="50" y1="57" x2="50" y2="16"/><circle class="dl-pin" cx="50" cy="50" r="2.4"/></svg>
       <button class="dc-city" id="dc-city" title="Change the home city name"></button>
       <span class="dc-date" id="clock-date"></span>
       <div class="dc-row" id="dc-row"></div>
       <em id="clock-next"></em>
     </div>
-    <div class="new-split"><button class="btn primary" id="new-msg"><svg viewBox="0 0 24 24"><path d="M4 6h16v10H8l-4 4z"/></svg>New Text</button><button class="btn primary" id="new-email-side"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>New Email</button></div>
     <nav>
       <button class="nav" data-view="today"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="nl">Today</span><span class="badge hidden" id="nb-today"></span></button>
       <p class="nav-label">Inbox</p>
       <button class="nav" data-view="calls"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span class="nl">Calls</span><span class="badge hidden" id="nb-calls"></span></button>
-      <button class="nav" data-view="texts"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4A8 8 0 1 1 8 19z"/></svg><span class="nl">Texts</span><span class="badge hidden" id="nb-texts"></span></button>
-      <button class="nav" data-view="portal"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="nl">Patient Portal</span><span class="badge hidden" id="nb-portal"></span></button>
+      <button class="nav" data-view="texts"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4A8 8 0 1 1 8 19z"/></svg><span class="nl">Messages</span><span class="badge hidden" id="nb-texts"></span></button>
       <button class="nav" data-view="faxes"><svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v6H7z"/></svg><span class="nl">Faxes</span><span class="badge hidden" id="nb-faxes"></span></button>
       <button class="nav" data-view="emails"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span class="nl">Emails</span><span class="badge hidden" id="nb-emails"></span></button>
       <button class="nav" data-view="rx"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-45 12 12.5)"/><path d="M9.5 10l5 5"/></svg><span class="nl">RxNT Tasks</span><span class="badge hidden" id="nb-rx"></span></button>
@@ -76,7 +76,6 @@
     <div class="side-foot">
       <button class="nav nav-report" id="report-btn" type="button"><svg viewBox="0 0 24 24"><path d="M4 21V4h11l-1 4h6v9h-9l1-4H4"/></svg><span class="nl">Problem or Idea</span></button>
       <button class="nav nav-settings" data-view="settings"><svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="nl">Settings</span></button>
-      <div class="side-sync-row"><div class="status-line" id="status-line"><span class="dot"></span><span id="status-text">Starting…</span></div><button class="side-sync" id="side-sync" title="Sync everything now"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Sync Now</button></div>
       <button class="update-ready hidden" id="update-ready"></button>
       <div class="brand-foot"><img src="../assets/logo.svg" alt="Ruhwell Med"><p class="version" id="app-version"></p></div>
     </div>
@@ -130,7 +129,7 @@
       <header class="hero"><div><p class="eyebrow">Everything done in the app</p><h1>Activity Log</h1></div>
         <div class="row-gap"><div class="seg-toggle" id="hi-days"><button data-d="1">Today</button><button data-d="7" class="on">7 Days</button><button data-d="30">30 Days</button><button data-d="0">All</button></div><button class="btn" id="hi-export">Export Entries</button></div></header>
       <label class="search-box hi-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hi-q" placeholder="Search name, number, text or action" autocomplete="off"></label>
-      <div class="hi-filters"><div class="cat-chips" id="hi-cats"></div><div class="seg-toggle small" id="hi-who"><button data-w="people" class="on" title="What you and Maria did">Staff Actions</button><button data-w="app" title="What the app did by itself: syncs, sign-ins, read receipts">App</button></div></div>
+      <div class="hi-filters"><div class="cat-chips" id="hi-cats"></div><div class="seg-toggle small" id="hi-who"><button data-w="people" class="on" title="What you and Maria did">By Staff</button><button data-w="app" title="What the app did by itself: syncs, sign-ins, read receipts">By the App</button></div></div>
       <div class="hi-list vscroll" id="hi-list"></div>
     </section>
     <section class="view hidden" id="view-patients">
@@ -163,11 +162,16 @@
       <div id="today-next"></div>
       <div class="lanes" id="today-lanes"></div>
       <div class="later-line hidden" id="today-later"></div>
-      <div class="board board3">
+      <div class="today-div" aria-hidden="true"></div>
+      <div class="board board3 board4">
         <section class="panel pad yourday">
           <div class="panel-head"><h2 class="ph"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Patients Today</h2><span class="fresh" id="fresh-visits"></span><button class="ph-link" id="tv-open" title="Open the Schedule">Schedule <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
           <div id="today-visits" class="scroll"></div>
           <details class="changes-today" id="today-changes"></details>
+        </section>
+        <section class="panel pad rxpanel">
+          <div class="panel-head"><h2 class="ph"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-45 12 12.5)"/><path d="M9.5 10l5 5"/></svg>RxNT Tasks</h2><span class="count" id="rxp-n"></span><button class="ph-link" id="rxp-all">View All</button></div>
+          <div id="today-rx" class="scroll rxp-list"></div>
         </section>
         <div class="board-col">
           <section class="panel pad checklist">
@@ -190,9 +194,9 @@
     <!-- Texts -->
     <section class="view hidden" id="view-texts">
       <header class="head">
-        <div><p class="eyebrow" id="tx-range-label"></p><h1>Texts</h1></div>
+        <div><p class="eyebrow" id="tx-range-label"></p><h1>Messages</h1><div class="seg-toggle msg-switch" id="tx-msgsw"></div></div>
         <div class="head-actions">
-          <div class="seg-toggle comm-filter" id="tx-filter"><button data-f="needs" class="on">To Do</button><button data-f="all">All</button><button data-f="sent">Sent</button><button data-f="spam">Spam</button></div>
+          <div class="seg-toggle comm-filter" id="tx-filter"><button data-f="needs" class="on">To Do</button><button data-f="all">All</button><button data-f="sent">Sent</button><button data-f="spam">Spam</button><button data-f="later" class="later-tab">Later <i></i></button></div>
           <button class="btn sched-count" data-kind="text">Scheduled texts</button>
           
           <button class="btn primary" id="tx-new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New Text</button>
@@ -210,8 +214,8 @@
     <!-- RxNT Portal Messages (Maria's idea): patient messages to the admin account, read and replied here -->
     <section class="view hidden" id="view-portal">
       <header class="head">
-        <div><p class="eyebrow">RxNT · admin account</p><h1>RxNT Portal Messages</h1></div>
-        <div class="head-actions"><div class="seg-toggle comm-filter" id="pm-filter"><button data-f="needs" class="on">To Do</button><button data-f="all">All</button></div></div>
+        <div><p class="eyebrow">RxNT portal · admin account</p><h1>Messages</h1><div class="seg-toggle msg-switch" id="pm-msgsw"></div></div>
+        <div class="head-actions"><div class="seg-toggle comm-filter" id="pm-filter"><button data-f="needs" class="on">To Do</button><button data-f="all">All</button><button data-f="later" class="later-tab">Later <i></i></button></div></div>
       </header>
       <div class="split comms">
         <div class="pane list-pane">
@@ -227,7 +231,7 @@
       <header class="head">
         <div><p class="eyebrow" id="em-sub">Gmail</p><h1>Emails</h1></div>
         <div class="head-actions">
-          <div class="seg-toggle comm-filter" id="em-filter"><button data-f="needs" class="on">To Do</button><button data-f="all" title="Everything in the inbox, newest first">Inbox</button><button data-f="sent">Sent</button><button data-f="spam">Spam</button></div>
+          <div class="seg-toggle comm-filter" id="em-filter"><button data-f="needs" class="on">To Do</button><button data-f="all" title="Everything in the inbox, newest first">Inbox</button><button data-f="sent">Sent</button><button data-f="spam">Spam</button><button data-f="later" class="later-tab">Later <i></i></button></div>
           <button class="btn sched-count" data-kind="email">Scheduled emails</button>
           
           <button class="btn primary" id="em-new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New Email</button>
@@ -248,7 +252,7 @@
       <header class="head">
         <div><p class="eyebrow" id="cl-range-label"></p><h1>Calls</h1></div>
         <div class="head-actions">
-          <div class="seg-toggle comm-filter" id="ca-filter"><button data-f="needs" class="on">To Do</button><button data-f="all">All</button><button data-f="sent">Outgoing</button><button data-f="spam">Spam</button></div>
+          <div class="seg-toggle comm-filter" id="ca-filter"><button data-f="needs" class="on">To Do</button><button data-f="all">All</button><button data-f="sent">Outgoing</button><button data-f="spam">Spam</button><button data-f="later" class="later-tab">Later <i></i></button></div>
           <select id="ca-range"><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
         </div>
       </header>
@@ -264,7 +268,7 @@
       <header class="head">
         <div><p class="eyebrow" id="fx-sub">From Doximity</p><h1>Faxes</h1></div>
         <div class="head-actions">
-          <div class="seg-toggle comm-filter" id="fx-filter"><button data-f="needs" class="on">To Do</button><button data-f="all">All</button><button data-f="done">Done</button><button data-f="spam">Spam</button></div>
+          <div class="seg-toggle comm-filter" id="fx-filter"><button data-f="needs" class="on">To Do</button><button data-f="all">All</button><button data-f="done">Done</button><button data-f="spam">Spam</button><button data-f="later" class="later-tab">Later <i></i></button></div>
           <button class="icon-btn" id="fx-refresh" title="Check for new faxes"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
         </div>
       </header>
@@ -275,7 +279,7 @@
     <section class="view hidden" id="view-rx">
       <header class="head">
         <div><p class="eyebrow" id="rx-sub"></p><h1>RxNT Tasks</h1></div>
-        <div class="head-actions"><button class="btn" id="rx-open"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Open RxNT</button></div>
+        <div class="head-actions"><div class="seg-toggle comm-filter" id="rx-filter"><button data-f="needs" class="on">To Do</button><button data-f="later" class="later-tab">Later <i></i></button></div><button class="btn" id="rx-open"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Open RxNT</button></div>
       </header>
       <div class="vscroll" data-scroll="view-rx">
       <div id="rx-groups"></div>
@@ -382,6 +386,7 @@
 <div class="sync-veil" id="sync-veil"></div>
 <div class="sync-card" id="sync-card" role="status" aria-live="polite"></div>
 <script src="js/core.js"></script>
+<script src="js/feedback.js"></script>
 <script src="js/send.js"></script>
 <script src="js/shell.js"></script>
 <script src="js/schedule.js"></script>
@@ -400,6 +405,7 @@
 <script src="js/history.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/emailsettings.js"></script>
+<script src="js/later.js"></script>
 <script src="js/start.js"></script>
 </body>
 </html>

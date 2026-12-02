@@ -2,15 +2,11 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
-- RxNT Portal reply: confirm on the first real reply that RxNT accepts it (the log records RxNT's answer code, never the text); adjust if it says it wasn't sent.
-UI review (ChatGPT, Dec 1): A + C shipped in 3.4.4, B in 3.5.0. Left from it: Today refresh updates rows in place (keeps scroll/focus while a lane is hovered); keyboard focus trap and arrow keys in menus.
- Not taken: renaming "Problem or Idea" (Almas's name; only "Capture screenshot"/"Attach image" adopted); removing the startup sync card entirely (kept for startup, made lighter); a plain "Today" heading instead of the greeting (greeting kept).
-- Mac (Maria's logs, 3.2.1–3.3.0, Dec 1): every screen scrolled 28px at 1376×846 (Today, Calls, Texts, RxNT, Faxes, Emails); schedule read repeatedly held back "fewer visits than before" (10× per run, tries 1–2); quiet RxNT sign-in failed at start-up 7×. Check each on 3.4.2 with a fresh Mac diagnostics.
-- After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (access works since Dec 1).
-- Mac pass of the whole UI on Maria's Mac (needs her screenshots or Problem or Idea reports; can't be run here).
-Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts.
-Deferred by Almas: "Wants a call back" flag; AI email sorting (later; Gmail categories + free local rules for now).
-Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-visit readiness line; refill follow-through; a "waiting on" queue; end-of-day handoff to tomorrow.
+- RxNT Portal reply: confirm on the first real reply that RxNT accepts it (the log records RxNT's answer code, never the text); adjust if it says it wasn't sent. Then: start a new portal message to any patient (patient picker → write → Review → Send), once RxNT's "new conversation" call is found the same way.
+- Today refresh updates rows in place (keeps scroll/focus while a lane is hovered) — left from the ChatGPT UI review. Keyboard focus trap / arrow keys in menus dropped (Almas, Dec 2: not wanted).
+- Schedule page scrolls a few pixels inside its content at every window size (seen in the layout sweep; was there before 3.8.0).
+- After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed.
+Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
 ## 1.0.1
 - New look in the Ruhwell Med palette (teal, sage, terracotta on ivory) with the website's fonts (DM Serif Display, Plus Jakarta Sans); one clean stylesheet.
@@ -1291,3 +1287,21 @@ Logged for later (not done yet):
 - Small polish: "Quick task · Ctrl+Shift+Space" hint next to the checklist; "Line → task" becomes "Add this line to checklist"; fall back to another shortcut if that one is taken; time strip after hours says "Today's visits have ended" / "First visit at …"; keep "Needs callback" separate from "Unheard".
 - Bigger ideas, ranked by time saved: one follow-up per patient across calls/texts/portal; pre-visit readiness line; refill follow-through; a "waiting on" queue; end-of-day handoff to tomorrow.
 - Startup entry count: Windows blocked ChatGPT from reading it; check by hand in Task Manager.
+
+## 3.8.0 (Windows + Mac)
+- **Feedback for every action.** Every button that sends, saves, files, marks done, archives, backs up, signs in or syncs now shows it right where you clicked: it can't be pressed twice, fills while it works ("Sending…", "Filing…", "Saving…"), then says "✓ Sent 2:14 PM" (sage) or "Didn't send · Try again" (terracotta). It works through the app's bridge, so no button is missed (a test checks the list of actions).
+- **Activity pill (top-right).** Always there: idle it shows the sync status ("Synced 2 min ago", or what needs you); while something runs it says what, with the Ruhwell mark filling with teal; then the result for a few seconds. Click for recent jobs, Sync Now and Open Activity Log. A small sync button sits next to it. The sidebar's status line and Sync Now are gone.
+- **Confirmation cards** under the pill replace the bottom pop-ups and the centre animation: done cards tuck into the pill after a few seconds; problems stay until dismissed. A failed action always gets a card with the reason.
+- **Activity Log clearer:** one line per action (what, the patient or item), who did it, and the result (✓ Done, or ✗ with the reason); days are labelled Today / Yesterday with how many actions; filter chips have icons; "By Staff" / "By the App".
+- **Today layout:** top row is the inbox only (Calls, Messages, Faxes, Emails); bottom row is our work: Patients Today, RxNT Tasks (same calm cards), Checklist, Notes. A soft divider between the two rows, no labels. Two by two on small windows.
+- **Checklist** looks like a to-do pad (fine dotted lines between tasks).
+- **Clock v2:** more delicate (no numerals, hairline marks, thin deep-teal hands, fine terracotta second hand). A running timer inverts the dial: terracotta face with a darker wedge shrinking as time runs out, the time left inside the dial only, and +5 min / Pause / Stop as small buttons under it (city and date hide meanwhile). A little more space under the dial for "College Station". Clicking the dial pauses/resumes.
+- **Time's up** no longer opens a window over your work: the dial says "Time's up" with +5 min and Done, beats softly every 4 s with a thin terracotta glow along the top of the window, and goes still after 5 minutes if ignored.
+- **Heartbeat** (the one "needs you now" signal): two soft beats with a terracotta glow. Back from Later: Today refreshes, the returning cards beat twice with their "Back" tag, the Today count beats once. With the app in the background, the Dock icon bounces once (Mac) or the taskbar button flashes until opened (Windows).
+- **Later tab** in Calls, Messages, Patient Portal, Faxes, Emails and RxNT Tasks (with its count): what was put off there, when it comes back, how many times it was put off, with Bring Back Now and Mark Done / Dismiss Here.
+- **Patient Portal:** opens on All when nothing is waiting; the empty To Do says "Earlier conversations are under All" with Show All.
+- **Schedule send button** is compact and quiet: porcelain with teal text, an icon for the kind of message and a short word (Review request, Reminder, Welcome, New time); the full template name is in the hover hint.
+- **Small icons** in tags (clock for how long it waited, flask for labs, pill for pharmacy, shield for insurance, $ for billing, arrow for referrals, page for records).
+- **Sidebar:** the New Text / New Email buttons are gone (each section has its own).
+- From the last few days (in code since 3.7.0): Messages lane Texts tab opens again (and says "No texts waiting" when empty); one "Messages" entry in the sidebar with a Texts | Patient Portal switch; Notes header strip removed.
+

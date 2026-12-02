@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('api', {
+const API = {
   info: () => ipcRenderer.invoke('app:info'),
   openDataFolder: () => ipcRenderer.invoke('app:openData'),
   accounts: () => ipcRenderer.invoke('accounts:status'),
@@ -110,6 +110,7 @@ contextBridge.exposeInMainWorld('api', {
   captureClose: (added) => ipcRenderer.invoke('capture:close', added),
   onTimer: (cb) => ipcRenderer.on('timer', (_e, v) => cb(v)),
   onTimerEnd: (cb) => ipcRenderer.on('timer-end', (_e, v) => cb(v)),
+  onBackFromLater: (cb) => ipcRenderer.on('back-from-later', (_e, n) => cb(n)),
   doneBump: (n) => ipcRenderer.invoke('done:bump', n),
   onUpdate: (cb) => ipcRenderer.on('update', (_e, st) => cb(st)),
   openGmail: (id) => ipcRenderer.invoke('gmail:open', id),
@@ -173,4 +174,30 @@ contextBridge.exposeInMainWorld('api', {
   outboxQuiet: () => ipcRenderer.invoke('outbox:quiet'),
   outboxNextAllowed: (when) => ipcRenderer.invoke('outbox:nextAllowed', when),
   onOutbox: (cb) => ipcRenderer.on('outbox', (_e, d) => cb(d)),
-});
+};
+// Feedback for every action: each call that changes something (not reads, not subscriptions) tells the page when it
+// starts and how it ended, so the button pressed, the activity pill and the confirmation card can all show it.
+// Only the call's name and an outcome cross over: never its arguments or any message text.
+const READS = /^(on[A-Z]|get)|List$|Status$|^(info|accounts|patients|history|historyAll|thread|textThreads|callList|portalList|portalThread|snoozes|laterCounts|spamList|vmAudio|vmPlayFailed|usage|usageInventory|faxPdf|faxRead|faxLoginState|faxTitleFor|faxFindChart|doneGet|timerGet|checklist|checklistParse|patientTimeline|optOutStatus|rxntHasLogin|rxntTotpHas|notes|notesSearch|emailLoadKey|emailThread|emailRead|emailTemplates|emailPacketInfo|outboxNextAllowed|outboxQuiet|openDataFolder|openRingrx|openGmail|openRxnt|faxOpen|emailPacketOpen|emailPickFiles|captureApp|captureClose|diagUi|markSeen|ringrxFrom|rxntDay|rxntRange|watchCheck|watchAlerts|watchRead|syncStatus|notesSave|woke|doneBump|confirmed)$/;
+let seq = 0;
+const emit = (d) => { try { window.dispatchEvent(new CustomEvent('rw-act', { detail: JSON.stringify(d) })); } catch {} };
+function outcome(r) {
+  if (r === false) return { ok: false };
+  if (Array.isArray(r)) { const bad = r.filter((x) => x && x.ok === false && !x.held); return { ok: bad.length === 0 ? true : bad.length < r.length ? 'some' : false, why: bad.length ? String((bad[0] && bad[0].error) || '').slice(0, 120) : '', n: r.length }; }
+  if (r && typeof r === 'object') {
+    if (r.canceled) return { ok: 'cancel' };
+    if (r.error) return { ok: false, why: String(r.error).slice(0, 120) };
+    if (r.ok === false || r.status === 'failed') return { ok: false, why: String(r.why || r.reason || '').slice(0, 120) };
+  }
+  return { ok: true };
+}
+const wrapped = {};
+for (const [name, fn] of Object.entries(API)) {
+  wrapped[name] = READS.test(name) ? fn : (...a) => {
+    const id = ++seq; emit({ id, name, ph: 'start' });
+    let p; try { p = fn(...a); } catch (e) { emit({ id, name, ph: 'end', ok: false, why: String(e.message || e).slice(0, 120) }); throw e; }
+    Promise.resolve(p).then((r) => emit({ id, name, ph: 'end', ...outcome(r) }), (e) => emit({ id, name, ph: 'end', ok: false, why: String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '').slice(0, 120) }));
+    return p;
+  };
+}
+contextBridge.exposeInMainWorld('api', wrapped);

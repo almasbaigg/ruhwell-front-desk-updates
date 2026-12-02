@@ -39,16 +39,21 @@ const hiDet = (x) => Object.entries(x.detail || {}).filter(([, v]) => v !== '' &
 function renderHistory() {
   const q = $('hi-q').value.trim().toLowerCase();
   const counts = {}; for (const x of hiAll) { const g = hiGroupOf(x); counts[g] = (counts[g] || 0) + 1; }
-  $('hi-cats').innerHTML = (hiSys ? ['All'] : HI_CATS.filter((c) => c === 'All' || (counts[c] && c !== 'App'))).map((c) => `<button class="cat-chip ${hiCat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}${c !== 'All' ? ` <b>${counts[c]}</b>` : ''}</button>`).join('');
+  $('hi-cats').innerHTML = (hiSys ? ['All'] : HI_CATS.filter((c) => c === 'All' || (counts[c] && c !== 'App'))).map((c) => `<button class="cat-chip ${hiCat === c ? 'on' : ''}" data-c="${esc(c)}">${c === 'All' ? '' : `<span class="hc-ic">${(HI_IC[{ 'Texts & Calls': 'Texts', 'Patients & Tasks': 'Tasks', 'Settings & Sign-ins': 'Sign-ins' }[c] || c] || HI_IC.App)()}</span>`}${esc(c)}${c !== 'All' ? ` <b>${counts[c]}</b>` : ''}</button>`).join('');
   $('hi-cats').querySelectorAll('.cat-chip').forEach((b) => (b.onclick = () => { hiCat = b.dataset.c; hiOpen = null; renderHistory(); }));
   const rows = hiAll.filter((x) => hiMatches(x, q));
   hiRows = rows;
   const groups = hiGroupRows(rows);
   let last = '';
+  const dayName = (d) => { const t = new Date(); const y = new Date(Date.now() - 864e5); return d.toDateString() === t.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }); };
+  const perDay = {}; for (const g of groups) { const k = dayName(new Date(g.items[0].at)); perDay[k] = (perDay[k] || 0) + g.items.length; }
   $('hi-list').innerHTML = groups.length ? groups.slice(0, 600).map((g, i) => {
     const d = new Date(g.items[0].at), d2 = new Date(g.items[g.items.length - 1].at);
-    const day = d.toDateString() === new Date().toDateString() ? 'Today' : d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
-    const head = day !== last ? `<div class="hi-day">${esc(day)}</div>` : ''; last = day;
+    const day = dayName(d);
+    const head = day !== last ? `<div class="hi-day">${esc(day)}<span>${perDay[day]} ${perDay[day] === 1 ? 'action' : 'actions'}</span></div>` : ''; last = day;
+    const why = !g.ok ? String(((g.items[0].detail || {}).error) || '').slice(0, 90) : '';
+    const res = g.ok ? `<span class="hi-res ok">${I.check}Done</span>` : `<span class="hi-res bad" title="${esc(why)}"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 16.5v.5"/></svg>${why ? esc(why) : "Didn't work"}</span>`;
+    const who = g.who ? `<span class="hi-who" title="${esc(g.who)}"><i>${esc(g.who.trim().slice(0, 1).toUpperCase())}</i>${esc(g.who)}</span>` : '';
     const n = g.items.length, open = hiOpen === i;
     const time = fmtTime(d);   // the latest; each time is listed when the group is opened
     const det = !open ? '' : n === 1 ? `<dl class="hi-det">${hiDet(g.items[0]) || '<dd class="muted">No more details.</dd>'}</dl>`
@@ -57,7 +62,7 @@ function renderHistory() {
       <span class="hi-time">${esc(time)}</span>
       <span class="hi-ic c-${esc(g.cat.replace(/\W/g, ''))}">${(HI_IC[g.cat] || HI_IC.App)()}</span>
       <div class="hi-t"><b>${esc(g.title)}${n > 1 ? ` <em class="hi-n">× ${n}</em>` : ''}</b>${g.main ? `<span>${esc(g.main)}</span>` : ''}</div>
-      <span class="hi-who">${g.who ? esc(g.who) : ''}</span>
+      <span class="hi-end">${who}${res}</span>
       ${det}
     </div>`; }).join('') : `<div class="empty-state"><b>Nothing here</b><span>${q ? 'No actions match that search.' : 'Nothing recorded in this period yet.'}</span></div>`;
   $('hi-list').querySelectorAll('.hi-row').forEach((el) => (el.onclick = (e) => { if (e.target.closest('.hi-det, .hi-sub')) return; const i = +el.dataset.i; hiOpen = hiOpen === i ? null : i; renderHistory(); }));

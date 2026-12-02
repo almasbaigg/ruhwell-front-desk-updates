@@ -156,7 +156,7 @@ function renderVisits() {
           ? `<span class="sent-note">${I.check}${esc((tplById(v.templateId) || {}).name || 'Message')} sent ${esc(fmtTime(sentThis.at))}</span><button class="type-btn act-type" title="Send something else">${I.down}</button>`
           : v.templateId || v.text
             // A suggested message: the main button sends exactly that; the arrow offers the others.
-            ? `<div class="send-split"><button class="btn send-btn act-send" title="Review and send">${I.send}<span>${esc(v.templateId ? 'Review: ' + ((tplById(v.templateId) || {}).name || 'Message') : 'Review Message')}</span></button><button class="type-btn act-type" title="Send a different message">${I.down}</button></div>`
+            ? `<div class="send-split quiet"><button class="btn send-btn act-send" title="Review and send: ${esc(v.templateId ? ((tplById(v.templateId) || {}).name || 'Message') : 'your message')}">${tplIcon(v.templateId)}<span>${esc(tplShort(v.templateId))}</span></button><button class="type-btn act-type" title="Send a different message">${I.down}</button></div>`
             // Nothing suggested yet: one plain button that opens the list (no second arrow doing the same thing).
             : `<button class="btn choose-btn act-type">${I.send}<span>Choose Template</span>${I.down}</button>`}</div>
       </div>`;
@@ -300,3 +300,9 @@ document.addEventListener('keydown', (e) => {
   if (view === 'visits') { e.preventDefault(); loadDay(addDays(currentDate, step)); }
   else if (view === 'calendar') { e.preventDefault(); loadWeek(addDays(weekStart, step * 7)); }
 });
+
+// Compact send button (Dec 2): an icon for the kind of message and a short word; the full name is in the hover hint.
+const TPL_SHORT = { review: 'Review request', reminder: 'Reminder', welcome: 'Welcome', reschedule: 'New time', 'missed-call': 'Missed call', 'voicemail-text': 'Voicemail reply', 'referral-outreach': 'Referral', 'waiting-room': 'Waiting room' };
+const TPL_IC = { review: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>', reminder: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.6M9 3h6"/>', welcome: '<path d="M3.5 12.5 12 5l8.5 7.5M6 10.5V19h12v-8.5"/><path d="M10 19v-4.5h4V19"/>', reschedule: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M10 15h4m-2-2 2 2-2 2"/>', 'waiting-room': '<path d="M4 7h11v10H4zM15 10l5-3v10l-5-3"/>' };
+function tplShort(id) { if (!id) return 'Review message'; const t = tplById(id) || {}; return TPL_SHORT[id] || (String(t.name || 'Message').split(/[,:]/)[0].slice(0, 22)); }
+function tplIcon(id) { return TPL_IC[id] ? `<svg viewBox="0 0 24 24">${TPL_IC[id]}</svg>` : I.send; }

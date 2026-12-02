@@ -184,7 +184,8 @@ function go(v) {
   // Lists slide in one after another when a screen opens (skipped with Reduce Motion).
   try { const el = document.getElementById('view-' + v); if (el) { el.classList.remove('entering'); void el.offsetWidth; el.classList.add('entering'); clearTimeout(go._en); go._en = setTimeout(() => el.classList.remove('entering'), 900); } } catch {}
   if (v === 'visits' || v === 'calendar') schedMode = v;
-  const navKey = v === 'visits' || v === 'calendar' ? 'schedule' : v;
+  const navKey = v === 'visits' || v === 'calendar' ? 'schedule' : v === 'portal' ? 'texts' : v;   // Messages = Texts + Patient Portal
+  paintMsgSwitch(v);
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === navKey));
   document.querySelectorAll('.sched-toggle button').forEach((b) => b.classList.toggle('on', b.dataset.mode === v));
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('hidden', x.id !== 'view-' + v));
@@ -213,7 +214,7 @@ document.addEventListener('keydown', (e) => {
 /* ---------- Status: one quiet line; details on click ---------- */
 const minsAgo = (iso) => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} d ago`; };
 // Badges: a small roll when the number changes (not on first paint).
-function navBadge(id, n) { const el = $(id), was = el.textContent; el.textContent = n || ''; el.classList.toggle('hidden', !n); if (was && String(n || '') !== was) { el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll'); } }
+function navBadge(id, n) { const el = $(id); if (!el) return; const was = el.textContent; el.textContent = n || ''; el.classList.toggle('hidden', !n); if (was && String(n || '') !== was) { el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll'); } }
 // Emails waiting = inbox emails from the last 14 days that aren't ours or promotions (same as Emails → To Do and Today's Emails lane).
 const emailTodo = (st) => { const G = (st && st.gmail) || {}; return G.connected && G.hasKey ? (G.todo != null ? G.todo : G.unread || 0) : 0; };
 function paintSync(st) {
@@ -221,7 +222,7 @@ function paintSync(st) {
   const N = st.needs || {};
   // While Today's numbers are fresh, the sidebar shows exactly those (same counts as the lanes); otherwise the sync's.
   if (!(typeof laneCounts !== 'undefined' && laneCounts && Date.now() - laneCounts.at < 5 * 60000)) {
-    navBadge('nb-texts', N.texts); navBadge('nb-calls', N.calls); navBadge('nb-rx', ((st.rx || {}).count || 0) + ((st.rx || {}).work || 0)); navBadge('nb-faxes', (st.faxes || {}).count || 0); navBadge('nb-emails', emailTodo(st)); navBadge('nb-portal', (st.portal || {}).waiting || 0);
+    navBadge('nb-calls', N.calls); navBadge('nb-rx', ((st.rx || {}).count || 0) + ((st.rx || {}).work || 0)); navBadge('nb-faxes', (st.faxes || {}).count || 0); navBadge('nb-emails', emailTodo(st)); msgCounts.portal = (st.portal || {}).waiting || 0; msgCounts.texts = N.texts || 0; navBadge('nb-texts', msgCounts.texts + msgCounts.portal); paintMsgSwitch();
   }
   paintSchedCount({ email: st.outboxEmail, text: st.outboxText });
   window.__lastSync = st;
@@ -367,21 +368,24 @@ const CITIES = [['Las Vegas', 'America/Los_Angeles'], ['Los Angeles', 'America/L
 const HOURGLASS = '<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>';
 const clockCfg = () => { const c = (typeof settings !== 'undefined' && settings && settings.clock) || {}; return { home: c.home || 'College Station', zones: Array.isArray(c.zones) ? c.zones.slice(0, 2) : [['Las Vegas', 'America/Los_Angeles']] }; };
 async function saveClock(c) { await window.api.setSettings({ clock: c }); settings = await window.api.getSettings(); paintClock(); }
-(() => { let t = ''; for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, q = i % 15 === 0, hr = i % 5 === 0, r1 = q || hr ? 40.5 : 42.6;
-  t += `<line class="${q ? 'tq' : hr ? 'th' : 'tm'}" x1="${(50 + r1 * Math.sin(a)).toFixed(2)}" y1="${(50 - r1 * Math.cos(a)).toFixed(2)}" x2="${(50 + 44 * Math.sin(a)).toFixed(2)}" y2="${(50 - 44 * Math.cos(a)).toFixed(2)}"/>`; }
+(() => { let t = ''; for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, q = false, hr = i % 5 === 0, r1 = hr ? 40.2 : 42.4;
+  t += `<line class="${q ? 'tq' : hr ? 'th' : 'tm'}" x1="${(50 + r1 * Math.sin(a)).toFixed(2)}" y1="${(50 - r1 * Math.cos(a)).toFixed(2)}" x2="${(50 + 44.6 * Math.sin(a)).toFixed(2)}" y2="${(50 - 44.6 * Math.cos(a)).toFixed(2)}"/>`; }
   $('dl-ticks').innerHTML = t; const C = 2 * Math.PI * 46.8; $('dl-timer').style.strokeDasharray = C; $('dl-timer').dataset.c = C; })();
 const zoneNow = (tz) => { const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false }).formatToParts(new Date()); return +p.find((x) => x.type === 'hour').value % 24; };
 function paintZones() {
+  if (typeof tmUp !== 'undefined' && tmUp) return;   // "Time's up" owns the dial until +5 min or Done
   const c = clockCfg(), st = typeof tmLast !== 'undefined' ? tmLast : { running: false };
   const s = st.running ? Math.ceil(st.left / 1000) : 0, tleft = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  const html = c.zones.map(([n, tz], i) => { const h = zoneNow(tz), late = h >= 18 || h < 8;
-    return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
-    + `<button class="dc-timer ${st.running ? 'on' : ''} ${st.paused ? 'paused' : ''}" id="dc-timer" title="${st.running ? 'Timer: pause, add time or stop' : 'Start a timer'}">${HOURGLASS}${st.running ? `<span><b>${tleft}</b><small>${st.paused ? 'paused' : 'left'}</small></span>` : '<span class="lbl">Timer</span>'}</button>`;
-  const html2 = html + (st.running ? '<button class="dc-add" id="dc-add" title="Add 5 minutes">+5</button>' : '');
+  // While a timer runs, the row under the dial is three small buttons (the time left is inside the dial only).
+  const html2 = st.running ? `<button class="dc-btn" id="dc-add" title="Add 5 minutes">+5 min</button><button class="dc-btn" id="dc-pause">${st.paused ? 'Resume' : 'Pause'}</button><button class="dc-btn stop" id="dc-stop">Stop</button>`
+    : c.zones.map(([n, tz], i) => { const h = zoneNow(tz), late = h >= 18 || h < 8;
+      return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
+      + `<button class="dc-timer" id="dc-timer" title="Start a timer">${HOURGLASS}<span class="lbl">Timer</span></button>`;
+  $('clock').classList.toggle('timing', !!st.running); $('clock').classList.toggle('paused', !!(st.running && st.paused));
   if ($('dc-row').innerHTML !== html2) { $('dc-row').innerHTML = html2;
-    if ($('dc-add')) $('dc-add').onclick = () => $('tm-add').click();
+    if ($('dc-add')) { $('dc-add').onclick = () => $('tm-add').click(); $('dc-pause').onclick = () => $('tm-pause').click(); $('dc-stop').onclick = () => $('tm-stop').click(); }
     $('dc-row').querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => zoneMenu(b, +b.dataset.z)));
-    $('dc-timer').onclick = (e) => timerMenu(e.currentTarget); }
+    if ($('dc-timer')) $('dc-timer').onclick = (e) => timerMenu(e.currentTarget); }
 }
 function zoneMenu(btn, i) {
   const c = clockCfg(), P = $('popover'), r = btn.getBoundingClientRect();
@@ -401,14 +405,17 @@ function timerMenu(btn) {
   P.style.width = '180px'; P.style.left = `${Math.max(8, r.left)}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
   P.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; ({ p: $('tm-pause'), add: $('tm-add'), stop: $('tm-stop') })[b.dataset.a].click(); }));
 }
-$('dial').onclick = () => { if (typeof tmLast !== 'undefined' && tmLast.running) timerMenu($('dc-timer')); };
+$('dial').onclick = () => { if (typeof tmLast !== 'undefined' && tmLast.running) $('tm-pause').click(); };
 $('dc-city').onclick = async () => { const c = clockCfg(); const n = await askText('Home city name (shown under the clock)', c.home, { ok: 'Save' }); if (n && n.trim()) { c.home = n.trim().slice(0, 24); saveClock(c); } };
 // The timer on the dial: a terracotta ring for the time left and the minutes in the lower half (bouncing in the last minute).
+// Timer on: the dial inverts — terracotta face, a darker wedge for the time left shrinking clockwise, porcelain hands.
 function paintDialTimer() {
-  const st = typeof tmLast !== 'undefined' ? tmLast : { running: false }, ring = $('dl-timer'), C = +ring.dataset.c;
-  if (!st.running) { ring.classList.remove('on'); $('dl-left').textContent = ''; $('dl-left').classList.remove('last'); return; }
-  const frac = Math.max(0, Math.min(1, st.left / st.total)), s = Math.ceil(st.left / 1000);
-  ring.classList.add('on'); ring.style.strokeDashoffset = String(C * (1 - frac));
+  if (typeof tmUp !== 'undefined' && tmUp) return;
+  const st = typeof tmLast !== 'undefined' ? tmLast : { running: false }, w = $('dl-wedge');
+  if (!st.running) { w.setAttribute('d', ''); $('dl-left').textContent = ''; $('dl-left').classList.remove('last'); return; }
+  const frac = Math.max(0, Math.min(1, st.left / st.total)), s = Math.ceil(st.left / 1000), r = 47.2, a = frac * 2 * Math.PI;
+  const x = (50 + r * Math.sin(a)).toFixed(2), y = (50 - r * Math.cos(a)).toFixed(2);
+  w.setAttribute('d', frac >= .9999 ? `M50 ${50 - r}A${r} ${r} 0 1 1 49.99 ${50 - r}Z` : frac <= 0 ? '' : `M50 50L50 ${50 - r}A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x} ${y}Z`);
   $('dl-left').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('dl-left').classList.toggle('last', s <= 60 && !st.paused);
 }
 function paintClock() {
@@ -447,3 +454,13 @@ document.querySelectorAll('.sidebar .nav').forEach((b) => { const n = (b.querySe
 new MutationObserver(() => { const t = $('status-text'); if (t) $('status-line').title = t.textContent; }).observe($('status-text'), { childList: true, characterData: true, subtree: true });
 
 setInterval(() => window.api.updateStatus().then(updateCard).catch(() => {}), 36e5);
+
+/* Messages (Almas, Dec 2): one sidebar entry; a switch at the top of the page moves between Texts and Patient Portal,
+   each with its own count. */
+const msgCounts = { texts: 0, portal: 0 };
+function paintMsgSwitch(v) {
+  v = v || (typeof view !== 'undefined' ? view : '');
+  for (const id of ['tx-msgsw', 'pm-msgsw']) { const el = $(id); if (!el) continue;
+    el.innerHTML = `<button data-v="texts" class="${v === 'texts' ? 'on' : ''}">Texts${msgCounts.texts ? ` <i>${msgCounts.texts}</i>` : ''}</button><button data-v="portal" class="${v === 'portal' ? 'on' : ''}">Patient Portal${msgCounts.portal ? ` <i>${msgCounts.portal}</i>` : ''}</button>`;
+    el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { if (b.dataset.v !== view) go(b.dataset.v); })); }
+}

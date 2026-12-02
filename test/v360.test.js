@@ -6,7 +6,7 @@ assert.ok(/GitHub sometimes saves the file but times out/.test(main) && /const t
 assert.ok(/It counts as sent only when the thread now has this reply from us/.test(rx), 'portal reply verified by re-reading');
 assert.ok(/'reply not sent', \{ status: r\.status, shape: r\.shape \}/.test(main), 'logs status only, never the text');
 assert.ok(/reviewPortal/.test(portal) && /Send Reply/.test(portal), 'reply goes through a review step');
-assert.ok(/dl-timer/.test(shell) && /dc-timer/.test(shell) && /'left'/.test(shell), 'timer on the dial, labelled "left"');
+assert.ok(/dl-wedge/.test(shell) && /dc-btn/.test(shell) && /\+5 min/.test(shell), 'timer inverts the dial, small buttons under it (3.8.0)');
 assert.ok(/!saved\.backupOn360\) out\.autoBackup = true/.test(store) && /20 \* 3600e3/.test(main), 'daily backup + daily diagnostics');
 assert.ok(/setInterval\(check, 36e5\)/.test(read('updater.js')), 'hourly update checks');
 console.log('v360 ok');

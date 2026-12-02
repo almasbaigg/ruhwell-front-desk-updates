@@ -1,12 +1,15 @@
 /* RxNT Portal Messages (Maria's idea, Dec 2): patient messages that come to the admin account in RxNT, in their own
    place, laid out and worded like Texts. Read the whole conversation here and reply: write → Review Reply → Send.
    The reply goes into RxNT only after that confirmation, and only counts as sent once RxNT shows it in the thread. */
-let pmFilter = 'needs', pmOpen = null, pmData = { conversations: [] };
-$('pm-filter').querySelectorAll('button').forEach((b) => (b.onclick = () => { pmFilter = b.dataset.f; $('pm-filter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderPortal(); }));
+let pmFilter = 'needs', pmOpen = null, pmData = { conversations: [] }, pmTouched = false;
+$('pm-filter').querySelectorAll('button').forEach((b) => (b.onclick = () => { pmTouched = true; pmFilter = b.dataset.f; $('pm-filter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderPortal(); }));
 $('pm-search').oninput = () => renderPortal();
 async function loadPortal(force) {
   if (force) await window.api.portalRefresh().catch(() => {});
   pmData = await window.api.portalList().catch(() => ({ conversations: [] }));
+  // Nothing waiting: open on All so earlier conversations are right there (until you pick a tab yourself).
+  const cs = pmData.conversations || [];
+  if (!pmTouched && cs.length && !cs.some((c) => c.needsReply && !c.done) && pmFilter === 'needs') { pmFilter = 'all'; $('pm-filter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.f === 'all')); }
   renderPortal();
   if (pmOpen && !force) openPortal(pmOpen, true);
 }
@@ -21,7 +24,9 @@ function renderPortal() {
       return `${sep}<button class="trow-btn ${String(pmOpen) === String(c.id) ? 'active' : ''} ${c.unread ? 'unread' : ''}" data-id="${esc(c.id)}"><span class="avatar">${esc(pmInitials(c.title))}</span>
         <span class="mid"><b class="nm-line"><span class="nm">${esc(c.title)}</span>${c.unread ? '<i class="dot-new"></i>' : ''}${c.needsReply && !c.done ? '<span class="rstat wait">Needs Reply</span>' : ''}</b><span class="prev">${esc(String(c.excerpt || '').slice(0, 70))}</span></span>${wait}</button>`; }).join('')
     : q ? `<div class="all-clear small-clear no-match"><b>No matches for “${esc(q)}”</b><span>Try part of the name or message.</span></div>`
+    : pmFilter === 'needs' && all.length ? `<div class="all-clear small-clear">${I.check}<b>Nothing waiting for a reply</b><span>Earlier conversations are under All.</span><button class="btn soft small" id="pm-see-all">Show All</button></div>`
     : `<div class="all-clear small-clear">${I.check}<b>${pmFilter === 'needs' ? 'Nothing waiting for a reply' : 'No portal messages yet'}</b></div>`;
+  if ($('pm-see-all')) $('pm-see-all').onclick = () => document.querySelector('#pm-filter [data-f="all"]').click();
   $('pm-list').querySelectorAll('.trow-btn').forEach((b) => (b.onclick = () => openPortal(b.dataset.id)));
   if (!pmOpen) $('pm-pane').innerHTML = `<div class="empty-state">${I.msg}<h3>Pick a conversation</h3><p>Messages patients send through the RxNT portal to the admin account. Read and reply here.</p></div>`;
 }
