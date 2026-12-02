@@ -42,7 +42,7 @@ require(APP + '/migrations').run();
 let s = store.settings.get();
 assert(s.schemaVersion === 9 && s.watch.minutes === undefined && s.sync.busyStart === '08:00', 'migrated');
 assert(s.alertCells && s.alertCells.almas === '9795550100', 'alert cell moved to user');
-assert(s.templates.find((t) => t.id === 'review').name === 'Google Review Request' && s.templates.find((t) => t.id === 'review').audience === 'after' && !s.templates.find((t) => t.id === 'voicemail') && s.templates.find((t) => t.id === 'reminder'), 'templates migrated');
+assert(s.templates.find((t) => t.id === 'review').name === 'Ask for a Google Review' && s.templates.find((t) => t.id === 'review').audience === 'after' && !s.templates.find((t) => t.id === 'voicemail') && s.templates.find((t) => t.id === 'reminder'), 'templates migrated');
 assert(s.alertPrefs.schedule.text === true && !s.alertPrefs.new && s.alertPrefs.soon.minutes === 15, 'alert prefs migrated');
 require(APP + '/migrations').run(); assert(store.settings.get().templates.length === s.templates.length, 'migrations idempotent');
 // 6b) no user picker: a desk that last used Maria's logins keeps them

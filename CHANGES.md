@@ -2,7 +2,8 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
-- Delete addressed reports/diagnostics from the GitHub repo after each release (needs Claude's GitHub access to ruhwell-diagnostics).
+- Mac (Maria's logs, 3.2.1–3.3.0, Dec 1): every screen scrolled 28px at 1376×846 (Today, Calls, Texts, RxNT, Faxes, Emails); schedule read repeatedly held back "fewer visits than before" (10× per run, tries 1–2); quiet RxNT sign-in failed at start-up 7×. Check each on 3.4.2 with a fresh Mac diagnostics.
+- After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (access works since Dec 1).
 - Mac pass of the whole UI on Maria's Mac (needs her screenshots or Problem or Idea reports; can't be run here).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts.
 Deferred by Almas: "Wants a call back" flag; AI email sorting (later; Gmail categories + free local rules for now).
@@ -375,6 +376,15 @@ Bigger ideas (later): one follow-up per patient across calls/texts/portal; pre-v
 - Optionally: a one-time "copy sign-ins from my other computer" step.
 - **Future project:** a browser/iPhone companion served by an always-on computer (e.g. a Mac mini), reached privately (e.g. Tailscale). Start read-only (Today, texts, alerts). Cloud hosting was ruled out for now (about $50–150/month on AWS doing the security ourselves, or $550+/month on a managed medical host, and RxNT sign-ins from a data center).
 - Connections stage 3: "Check connections" self-test, office-hours watchdog, stricter diagnostics.
+
+## 3.4.3 (Windows + Mac)
+- Problem or Idea, better reports: Problem / Idea switch; "What happened?" plus "What did you expect?" for problems; screenshots (Capture the App, Add Picture, paste or drop; up to 4, thumbnails with remove) uploaded next to the report as "… – 1.png". The app adds on its own: screen and its selected tabs/filters, the last clicks of the past 30 minutes (button names only), account states, log lines of the past 30 minutes, OS, window size and zoom. Text still scrubbed of patient names, emails and numbers; the box says screenshots can show patient details and go to the private repository.
+- Diagnostics tidy themselves: after a Diagnostics or Weekly check is sent, that computer's older ones beyond the newest 3 are removed from the repository. Problem or Idea reports stay until a release addresses them (Claude removes those).
+- Templates renamed (texts): Ask for a Google Review, Visit Reminder, Welcome, New Patient, Offer a New Time, Sorry We Missed You, Got Your Voicemail, Referral Introduction, Join the Waiting Room; email: Welcome & Next Steps. Only renamed where the old built-in name was never changed. Any template's title can be changed in Settings → Communication (texts) / Email (emails). Audience tags shortened: After Visit, Upcoming, Cancelled, Missed Call, Any Time.
+- More Templates menu redone: one line per template, audience as a small tag, aligned title, not selectable.
+- Email box: Templates is a normal row lined up with From / To / Subject; Reply has templates too (keeps its "Re:" subject).
+- Closing any box no longer jumps: the closing state shared a class name with a Today banner, which shifted the box sideways while it faded.
+- Alerts on by default: pop-up and text alerts for schedule changes, patient replies, new patients, prescriptions, faxes, reminders and starting-soon; turned on once for existing computers, later choices kept.
 
 ## 3.4.2 (Windows + Mac)
 - Emails: To Do now uses Gmail's own sorting plus a safety net: Primary, starred, anything Gmail marked important (not promotions), anything from a patient in any category, and clinic business (prior auths, refills, pharmacy, insurance, denials, records, subpoenas, referrals, labs...) unless it reads as an ad. The rest of the last 2 weeks is counted, never hidden: a line at the bottom of To Do and on Today ("12 other emails · Look"). Chips in Emails are Gmail's categories (Primary, Updates, Promotions, Social, Forums). Free, all on this computer.

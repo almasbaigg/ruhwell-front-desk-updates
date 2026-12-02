@@ -1,7 +1,7 @@
 /* Settings: accounts, messages, notifications, alerts, templates, data and backups. */
 /* ---------- Settings ---------- */
 let draft = null;
-const AUD = [['after', 'After Visit (Checked In)'], ['upcoming', 'Upcoming Visits'], ['cancelled', 'Cancellations / No-Shows'], ['missed', 'Missed Calls'], ['any', 'Anywhere']];
+const AUD = [['after', 'After Visit'], ['upcoming', 'Upcoming'], ['cancelled', 'Cancelled'], ['missed', 'Missed Call'], ['any', 'Any Time']];
 async function loadSettings() {
   settings = await window.api.getSettings(); accounts = await window.api.accounts();
   draft = JSON.parse(JSON.stringify(settings));
@@ -334,17 +334,39 @@ $('gh-send').onclick = async () => { const b = $('gh-send'); b.disabled = true; 
 setTimeout(paintGh, 1500);
 // Report a Problem (sidebar): a short description + diagnostics go to the private GitHub repository, for the next build.
 // No screenshots (they could show patients); known patient names, numbers and emails are removed from the text.
+// Problem or Idea: type, what happened, (for a problem) what you expected, and screenshots: paste, drop, pick a
+// file or capture the app. The app adds what was on screen and the last steps itself (no patient details).
 function reportProblem() {
   const screen = typeof view === 'string' ? view : '';
+  // What was on screen, as tab and filter names only.
+  const context = [...document.querySelectorAll(`#view-${screen} .seg-toggle button.on, #view-${screen} .cat-chip.on, #view-${screen} .tabs button.on`)].map((b) => (b.dataset.f || b.dataset.c || b.textContent || '').trim().slice(0, 20)).filter(Boolean).join(', ') + (document.querySelector('#overlay:not(.hidden) .em-compose') ? ' | compose open' : '');
+  let kind = 'problem'; const shots = [];
   openModal(`<h2>Problem or Idea</h2>
-    <textarea id="rp-note" rows="5" maxlength="4000" placeholder="Something broken, confusing, or an idea for the app"></textarea>
-    <p class="muted small">Goes to the list for the next update. No patient names.</p>
+    <div class="seg-toggle rp-kind"><button data-k="problem" class="on">Problem</button><button data-k="idea">Idea</button></div>
+    <label class="rp-l">What happened?<textarea id="rp-note" rows="4" maxlength="4000" placeholder="What you did and what went wrong"></textarea></label>
+    <label class="rp-l" id="rp-exp-l">What did you expect? <em>(optional)</em><textarea id="rp-exp" rows="2" maxlength="1000" placeholder="What should have happened"></textarea></label>
+    <div class="rp-shots" id="rp-shots"><button class="btn small" id="rp-cap">${I.eye || ''}Capture the App</button><button class="btn small" id="rp-file">Add Picture</button><span class="muted small">or paste / drop a screenshot</span></div>
+    <div class="rp-thumbs" id="rp-thumbs"></div>
+    <p class="muted small">The app adds the screen, your last clicks and any recent errors. No patient names in the text. Screenshots can show patient details and go to your private repository.</p>
     <div class="modal-actions"><button class="btn" id="rp-cancel">Cancel</button><button class="btn primary" id="rp-send">Send</button></div>`);
+  const M = $('modal');
+  const paint = () => { $('rp-thumbs').innerHTML = shots.map((s, i) => `<span class="rp-thumb"><img src="${s}"><button data-i="${i}" title="Remove">×</button></span>`).join('');
+    $('rp-thumbs').querySelectorAll('button').forEach((b) => (b.onclick = () => { shots.splice(+b.dataset.i, 1); paint(); })); };
+  const addFile = (f) => { if (!f || !/^image\//.test(f.type) || shots.length >= 4) return; const r = new FileReader(); r.onload = () => { shots.push(String(r.result)); paint(); }; r.readAsDataURL(f); };
+  M.querySelectorAll('.rp-kind button').forEach((b) => (b.onclick = () => { kind = b.dataset.k; M.querySelectorAll('.rp-kind button').forEach((x) => x.classList.toggle('on', x === b));
+    $('rp-exp-l').classList.toggle('hidden', kind === 'idea'); $('rp-note').placeholder = kind === 'idea' ? 'What would make the app better?' : 'What you did and what went wrong'; M.querySelector('.rp-l').firstChild.textContent = kind === 'idea' ? 'Your idea' : 'What happened?'; }));
+  M.addEventListener('paste', (e) => { for (const it of e.clipboardData.items) if (it.type.startsWith('image/')) { addFile(it.getAsFile()); e.preventDefault(); } });
+  M.addEventListener('dragover', (e) => e.preventDefault());
+  M.addEventListener('drop', (e) => { e.preventDefault(); [...e.dataTransfer.files].forEach(addFile); });
+  $('rp-file').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.onchange = () => [...i.files].forEach(addFile); i.click(); };
+  $('rp-cap').onclick = async () => { if (shots.length >= 4) return; const o = $('overlay'); o.style.visibility = 'hidden'; await new Promise((r) => setTimeout(r, 120));
+    const img = await window.api.captureApp().catch(() => ''); o.style.visibility = ''; if (img) { shots.push(img); paint(); } else toast("Couldn't capture the app", null, 'bad'); };
   setTimeout(() => $('rp-note') && $('rp-note').focus(), 50);
   $('rp-cancel').onclick = closeModal;
   $('rp-send').onclick = async () => {
     const note = $('rp-note').value.trim(); if (!note) { $('rp-note').focus(); return; }
-    const go = () => bg('Sending your report', async () => { const r = await window.api.ghReport({ note, screen }); if (r && r.error) throw new Error(r.error); return r; }, 'Sent. Thanks').then(paintGh);
+    const expected = kind === 'problem' ? $('rp-exp').value.trim() : '';
+    const go = () => bg(shots.length ? 'Sending your report and screenshots' : 'Sending your report', async () => { const r = await window.api.ghReport({ note, screen, kind, expected, context, shots }); if (r && r.error) throw new Error(r.error); return r; }, 'Sent. Thanks').then(paintGh);
     const g = await window.api.ghStatus().catch(() => ({}));
     closeModal();
     if (!g.hasKey) { toast('One-time setup first: paste the GitHub key'); setTimeout(() => ghSetupModal(go), 350); return; }

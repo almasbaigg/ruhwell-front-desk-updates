@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('api', {
   ghForget: () => ipcRenderer.invoke('diag:gh:forget'),
   ghSend: () => ipcRenderer.invoke('diag:gh:send'),
   ghReport: (o) => ipcRenderer.invoke('diag:gh:report', o),
+  captureApp: () => ipcRenderer.invoke('diag:capture'),
   usage: (k) => ipcRenderer.send('usage', k),
   usageInventory: (ids) => ipcRenderer.send('usage-inventory', ids),
   historyExport: (rows) => ipcRenderer.invoke('history:export', rows),

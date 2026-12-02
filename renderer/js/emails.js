@@ -160,8 +160,8 @@ async function emailCompose(o = {}) {
       <label><span>To</span><div class="ec-to-wrap"><input id="ec-to" value="${esc(c.to)}" placeholder="Patient name or email" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ec-sugg"><div class="ec-sugg hidden" id="ec-sugg" role="listbox"></div></div><button class="linkbtn" id="ec-ccbtn">Cc</button></label>
       <label class="${c.cc ? '' : 'hidden'}" id="ec-ccrow"><span>Cc</span><input id="ec-cc" value="${esc(c.cc)}"></label>
       <label><span>Subject</span><input id="ec-subject" value="${esc(c.subject)}" placeholder="What is this about?"></label>
+      ${emTemplates.length ? `<div class="ec-tplrow"><span>Templates</span><div class="ec-tplchips">${emTemplates.map((t) => `<button type="button" class="tpl-chip" data-t="${esc(t.id)}">${I.plus}${esc(t.name)}</button>`).join('')}</div></div>` : ''}
     </div>
-    ${emTemplates.length && !o.threadId ? `<div class="tpl-bar"><span>Templates</span>${emTemplates.map((t) => `<button type="button" class="tpl-chip" data-t="${esc(t.id)}">${I.plus}${esc(t.name)}</button>`).join('')}</div>` : ''}
     <div class="ec-tools">
       <button data-c="bold" title="Bold"><b>B</b></button><button data-c="italic" title="Italic"><i>I</i></button><button data-c="underline" title="Underline"><u>U</u></button>
       <span class="sep"></span>${COLORS.map(([v, n]) => `<button class="sw" data-color="${v}" title="${n}" style="--c:${v}"></button>`).join('')}
@@ -180,7 +180,8 @@ async function emailCompose(o = {}) {
   };
   const useTemplate = (t) => {
     const who = c.who.first ? c.who : onlyPatient($('ec-to').value) || {};
-    $('ec-subject').value = t.subject; body.innerHTML = cleanHtml(fillEmail(t.html, who) + (sig ? `<div data-sig="1"><br>${sig}</div>` : ''));
+    if (!o.threadId || !$('ec-subject').value.trim()) $('ec-subject').value = t.subject;   // a reply keeps its "Re:" subject
+    body.innerHTML = cleanHtml(fillEmail(t.html, who) + (sig ? `<div data-sig="1"><br>${sig}</div>` : ''));
     c.packet = !!t.packet; c.saved = (t.files || []).filter((id) => savedFiles.some((x) => x.id === id)); c.templateId = t.id; c.templateName = t.name; paintFiles();
     // Remember who this text was filled in for: if the recipient changes afterwards, the email must not go out
     // with the first patient's name and details in it.

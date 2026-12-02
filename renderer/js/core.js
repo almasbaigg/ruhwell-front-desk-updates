@@ -103,11 +103,11 @@ function toast(msg, undo, tone) {
   t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), undo ? 6000 : tone === 'bad' ? 7000 : 3600);
 }
 // Windows open with a spring and close by shrinking and fading (instant with Reduce Motion).
-function openModal(html) { clearTimeout(closeModal.t); $('overlay').classList.remove('closing'); $('modal').innerHTML = html; $('modal').style.animation = 'none'; void $('modal').offsetWidth; $('modal').style.animation = ''; $('overlay').classList.remove('hidden'); }
+function openModal(html) { clearTimeout(closeModal.t); $('overlay').classList.remove('ov-closing'); $('modal').innerHTML = html; $('modal').style.animation = 'none'; void $('modal').offsetWidth; $('modal').style.animation = ''; $('overlay').classList.remove('hidden'); }
 function closeModal() {
   const o = $('overlay'); if (o.classList.contains('hidden')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { o.classList.add('hidden'); return; }
-  o.classList.add('closing'); clearTimeout(closeModal.t); closeModal.t = setTimeout(() => { o.classList.add('hidden'); o.classList.remove('closing'); }, 190);
+  o.classList.add('ov-closing'); clearTimeout(closeModal.t); closeModal.t = setTimeout(() => { o.classList.add('hidden'); o.classList.remove('ov-closing'); }, 190);
 }
 const modalLocked = () => !!$('modal').querySelector('.ring.counting, .send-list.live, .em-compose') || !!document.querySelector('.sub-overlay, .ec-prev-wrap');
 $('overlay').addEventListener('mousedown', (e) => { if (e.target === $('overlay') && !modalLocked()) closeModal(); });
@@ -233,8 +233,8 @@ function bindComposer(root, p, rerender) {
   const more = root.querySelector('.tpl-chip[data-more]');
   if (more) more.onclick = (e) => {
     const all = rankTemplates(templatesFor(ctxFor(p)), p).slice(3), P = $('popover'), r = e.currentTarget.getBoundingClientRect();
-    P.innerHTML = `<div class="menu"><div class="menu-title">More templates</div>${all.map((t) => `<button data-t="${esc(t.id)}">${esc(t.name)}<small>${esc((typeof AUD_LABEL !== 'undefined' && AUD_LABEL[audienceOf(t)]) || '')}</small></button>`).join('')}</div>`;
-    P.style.left = `${Math.max(12, Math.min(r.left, innerWidth - 292))}px`; P.style.top = `${r.bottom + 6}px`; P.style.width = '280px'; P.classList.remove('hidden');
+    P.innerHTML = `<div class="menu tpl-menu"><div class="menu-title">More Templates</div>${all.map((t) => `<button data-t="${esc(t.id)}"><span class="tm-name">${esc(t.name)}</span><i class="tm-aud">${esc((typeof AUD_LABEL !== 'undefined' && AUD_LABEL[audienceOf(t)]) || '')}</i></button>`).join('')}</div>`;
+    P.style.left = `${Math.max(12, Math.min(r.left, innerWidth - 332))}px`; P.style.top = `${r.bottom + 6}px`; P.style.width = '320px'; P.classList.remove('hidden');
     P.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; apply(b.dataset.t); }));
   };
   const c = root.querySelector('.tpl-chip[data-clear]'); if (c) c.onclick = () => { p.text = ''; p.templateId = null; rerender(); };

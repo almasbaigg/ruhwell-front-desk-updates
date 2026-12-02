@@ -673,9 +673,11 @@ ipcMain.on('diag:ui', (_e, what, info) => {
 // per day, kept 60 days; plus a snapshot of settings choices (on/off and option values, no numbers or keys).
 const USAGE_FILE = 'usage.json';
 let usage = null, usageT = null;
+const recentSteps = [];   // the last 40 clicks/screens with times (button ids only), for Problem or Idea reports
 const usageLoad = () => usage || (usage = (() => { try { return store.raw.readPlain(USAGE_FILE, {}) || {}; } catch { return {}; } })());
 ipcMain.on('usage', (_e, k) => {
   if (typeof k !== 'string' || !/^[\w:.\- ]{1,60}$/.test(k)) return;
+  recentSteps.push([Date.now(), k]); if (recentSteps.length > 40) recentSteps.shift();
   const u = usageLoad(), d = ymd(new Date()); (u.days = u.days || {})[d] = u.days[d] || {}; u.days[d][k] = (u.days[d][k] || 0) + 1;
   clearTimeout(usageT); usageT = setTimeout(() => { try { const cut = ymd(new Date(Date.now() - 60 * 864e5)); for (const x of Object.keys(u.days)) if (x < cut) delete u.days[x]; store.raw.writePlain(USAGE_FILE, u); } catch {} }, 5000);
 });
@@ -775,13 +777,42 @@ function scrubNote(t) {
     s = s.replace(/[A-Za-z][A-Za-z'\-]{2,}/g, (w) => (names.has(w.toLowerCase()) ? '[name]' : w)); } catch {}
   return s.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/\d[\d\s().-]{5,}\d/g, '[number]');
 }
+// Each computer keeps only its last 3 Diagnostics files in the repo; older ones go when a new one is sent.
+// Problem or Idea reports are never removed here (they're removed once a release addresses them).
+async function ghTidy(who, dev) {
+  const repo = ghCfg().repo, r = await gh(`/repos/${repo}/contents/Diagnostics`); if (r.status !== 200 || !Array.isArray(r.body)) return;
+  const mine = r.body.filter((f) => f.type === 'file' && f.name.endsWith(` – ${who} ${dev}.txt`)).map((f) => {
+    const m = f.name.match(/^(\d{4}-\d\d-\d\d) (\d{1,2})\.(\d\d) (AM|PM)/); if (!m) return null;
+    const h = (+m[2] % 12) + (m[4] === 'PM' ? 12 : 0); return { f, t: Date.parse(`${m[1]}T${String(h).padStart(2, '0')}:${m[3]}:00`) };
+  }).filter(Boolean).sort((a, b) => b.t - a.t);
+  for (const { f } of mine.slice(3)) {
+    try { await gh(`/repos/${repo}/contents/${['Diagnostics', f.name].map(encodeURIComponent).join('/')}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Tidy: older diagnostics (${who} ${dev})`, sha: f.sha }) }); } catch {}
+  }
+  if (mine.length > 3) diag('diag', 'github tidied', { removed: mine.length - 3 });
+}
+// Problem or Idea: the note (scrubbed) plus context that helps fix it without patient details: what was on screen,
+// the last steps (button names only), recent errors from the log, account states, window size.
+function reportText(note, screen, extra, shotNames) {
+  const kind = extra.kind === 'idea' ? 'IDEA' : 'PROBLEM';
+  const t0 = Date.now() - 30 * 60000, fmt = (t) => new Date(t).toTimeString().slice(0, 8);
+  const steps = recentSteps.filter(([t]) => t >= t0).slice(-25).map(([t, k]) => `  ${fmt(t)} ${k}`).join('\n') || '  (none)';
+  let logs = ''; try { const now = new Date(), hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, from = new Date(t0), fhm = `${String(from.getHours()).padStart(2, '0')}:${String(from.getMinutes()).padStart(2, '0')}`;
+    logs = diagLines(1).map((x) => x.line.replace(/\r$/, '')).filter((l) => l.slice(0, 5) >= fhm && l.slice(0, 5) <= hm && !/^\S+ ui +(screen|display)/.test(l)).slice(-40).join('\n'); } catch {}
+  let accts = ''; try { const st = syncStatus(); accts = Object.entries(st.accounts || {}).map(([k, a]) => `  ${k}: ${a && a.state}`).join('\n'); } catch {}
+  const ctx = String(extra.context || '').replace(/[^\w :=,.\-|/]/g, '').slice(0, 300);
+  return [`${kind} (Problem or Idea)`, `Screen: ${String(screen).replace(/[^\w -]/g, '').slice(0, 30)}${ctx ? ` · ${ctx}` : ''}`,
+    `What happened / idea:\n${scrubNote(note)}`, extra.expected ? `What was expected:\n${scrubNote(extra.expected)}` : '',
+    shotNames.length ? `Screenshots: ${shotNames.join(', ')}` : '',
+    `Version ${app.getVersion()} · ${process.platform === 'darwin' ? 'Mac' : 'PC'} ${require('os').release()} · window ${win && !win.isDestroyed() ? win.getSize().join('x') : '?'} · zoom ${win && !win.isDestroyed() ? win.webContents.getZoomFactor() : '?'}`,
+    `\nLast steps (30 min):\n${steps}`, `\nAccounts:\n${accts}`, `\nLog (30 min, no screen changes):\n${logs || '  (nothing)'}`].filter(Boolean).join('\n') + '\n';
+}
 // Every try is recorded (when, and why it failed), so Settings can say exactly what happened and when.
-async function ghSend(why = 'manual', note = '', screen = '') {
-  const r = await ghSendOnce(why, note, screen), at = new Date().toISOString();
+async function ghSend(why = 'manual', note = '', screen = '', extra = {}) {
+  const r = await ghSendOnce(why, note, screen, extra), at = new Date().toISOString();
   store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), ...(r && r.ok ? { lastAt: at, lastFail: null } : { lastFail: { at, error: String((r && r.error) || 'Not sent').slice(0, 160) } }) } });
   return { ...r, at };
 }
-async function ghSendOnce(why = 'manual', note = '', screen = '') {
+async function ghSendOnce(why = 'manual', note = '', screen = '', extra = {}) {
   const c = await ghCheck(); if (!c.ok) { diag('diag', 'github not sent', { why: c.error }); return c; }
   const who = String(store.settings.get().userName || process.platform).replace(/[^\w-]/g, '').slice(0, 20) || 'computer';
   const d = new Date(), stamp = `${ymd(d)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
@@ -789,12 +820,19 @@ async function ghSendOnce(why = 'manual', note = '', screen = '') {
   const h12 = d.getHours() % 12 || 12, ampm = d.getHours() < 12 ? 'AM' : 'PM', dev = process.platform === 'darwin' ? 'Mac' : 'PC';
   const nice = `${ymd(d)} ${h12}.${String(d.getMinutes()).padStart(2, '0')} ${ampm} – ${note ? 'Feedback' : why === 'weekly' ? 'Weekly check' : 'Diagnostics'} – ${who} ${dev}.txt`;
   const file = `${note ? 'Reports' : 'Diagnostics'}/${nice}`;
-  const body = (note ? `FEEDBACK (problem or idea)\nScreen: ${String(screen).replace(/[^\w -]/g, '').slice(0, 30)}\nWhat happened:\n${scrubNote(note)}\n\nVersion ${app.getVersion()} · ${process.platform === 'darwin' ? 'Mac' : 'PC'}\n` : diagText());
+  const shots = note ? (extra.shots || []).slice(0, 4) : [], base = nice.replace(/\.txt$/, '');
+  const body = note ? reportText(note, screen, extra, shots.map((_, i) => `${base} – ${i + 1}.png`)) : diagText();
   let r; try { r = await gh(`/repos/${ghCfg().repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `${note ? 'Problem report' : 'Diagnostics'} ${stamp} (${who}, ${app.getVersion()}, ${why})`, content: Buffer.from(body, 'utf8').toString('base64') }) }); }
   catch { return { error: "Couldn't reach GitHub." }; }
   if (r.status !== 201 && r.status !== 200) { diag('diag', 'github not sent', { status: r.status }); return { error: `GitHub answered ${r.status}.` }; }
+  // Screenshots go next to the report, same name + number.
+  for (let i = 0; i < shots.length; i++) {
+    const b64 = String(shots[i] || '').replace(/^data:image\/\w+;base64,/, ''); if (!b64 || b64.length > 9e6) continue;
+    try { await gh(`/repos/${ghCfg().repo}/contents/${['Reports', `${base} – ${i + 1}.png`].map(encodeURIComponent).join('/')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Screenshot ${i + 1} for ${stamp}`, content: b64 }) }); } catch {}
+  }
+  if (!note) ghTidy(who, dev).catch(() => {});
   store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), lastAt: d.toISOString() } });
-  diag('diag', 'github sent', { why }); activity.add('App', 'diagnostics-sent', { to: 'GitHub', why });
+  diag('diag', 'github sent', { why, shots: shots.length || undefined }); activity.add('App', 'diagnostics-sent', { to: 'GitHub', why });
   return { ok: true, file };
 }
 ipcMain.handle('diag:gh:status', () => ({ repo: ghCfg().repo || 'almasbaigg/ruhwell-diagnostics', weekly: ghCfg().weekly !== false, hasKey: !!ghToken(), lastAt: ghCfg().lastAt || null, lastFail: ghCfg().lastFail || null }));
@@ -805,7 +843,9 @@ ipcMain.handle('diag:gh:set', async (_e, { repo, token, weekly }) => {
 });
 ipcMain.handle('diag:gh:forget', () => { try { store.raw.writeSecure('gh-diag.bin', {}); } catch {} store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), weekly: false } }); return true; });
 ipcMain.handle('diag:gh:send', () => ghSend('manual'));
-ipcMain.handle('diag:gh:report', (_e, { note, screen } = {}) => ghSend('report', String(note || '').trim() || '(no description)', screen));
+ipcMain.handle('diag:gh:report', (_e, { note, screen, kind, expected, context, shots } = {}) => ghSend('report', String(note || '').trim() || '(no description)', screen, { kind, expected: String(expected || '').trim(), context, shots: Array.isArray(shots) ? shots : [] }));
+// "Capture the App": a picture of the main window (behind the report box) for Problem or Idea.
+ipcMain.handle('diag:capture', async () => { try { const img = await win.webContents.capturePage(); return img.resize({ width: Math.min(1600, img.getSize().width) }).toDataURL(); } catch { return ''; } });
 // Weekly: checked a few times a day; sends when the last upload is 7+ days old (and the key + repo are set).
 setInterval(() => { const c = ghCfg(); if (c.weekly === false || !c.repo || !ghToken()) return; if (c.lastAt && Date.now() - new Date(c.lastAt) < 7 * 864e5) return; ghSend('weekly').catch(() => {}); }, 6 * 3600e3);
 ipcMain.handle('fax:read', (_e, id, read) => { try { const f = faxes.update(String(id), { readAt: read === false ? null : new Date().toISOString() }); send('sync', syncStatus()); return !!f; } catch { return false; } });

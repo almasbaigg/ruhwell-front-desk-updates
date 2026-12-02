@@ -110,14 +110,14 @@ ruhwellmed.com`;
 const WAITING = `Hi {first}, this is Maria from Ruhwell Med. I'm online and ready for our scheduled appointment. Please join using the link below when you're ready.`;
 // audience: after = checked-in visits · upcoming = booked, not yet seen · cancelled = cancelled/no-show · any = everywhere
 const DEFAULT_TEMPLATES = [
-  { id: 'review', name: 'Google Review Request', text: REVIEW, audience: 'after' },
-  { id: 'reminder', name: 'Appointment reminder', text: REMINDER, audience: 'upcoming' },
-  { id: 'welcome', name: 'Welcome', text: WELCOME, audience: 'upcoming' },
-  { id: 'reschedule', name: 'Reschedule offer', text: RESCHEDULE, audience: 'cancelled' },
-  { id: 'missed-call', name: 'Missed Call', text: MISSED, audience: 'missed', noSig: true },
-  { id: 'voicemail-text', name: 'Voicemail', text: VOICEMAIL, audience: 'missed', forVoicemail: true, noSig: true },
-  { id: 'referral-outreach', name: 'Referral Outreach', text: REFERRAL, audience: 'any', noSig: true },
-  { id: 'waiting-room', name: 'Waiting Room Message', text: WAITING, audience: 'upcoming', noSig: true },
+  { id: 'review', name: 'Ask for a Google Review', text: REVIEW, audience: 'after' },
+  { id: 'reminder', name: 'Visit Reminder', text: REMINDER, audience: 'upcoming' },
+  { id: 'welcome', name: 'Welcome, New Patient', text: WELCOME, audience: 'upcoming' },
+  { id: 'reschedule', name: 'Offer a New Time', text: RESCHEDULE, audience: 'cancelled' },
+  { id: 'missed-call', name: 'Sorry We Missed You', text: MISSED, audience: 'missed', noSig: true },
+  { id: 'voicemail-text', name: 'Got Your Voicemail', text: VOICEMAIL, audience: 'missed', forVoicemail: true, noSig: true },
+  { id: 'referral-outreach', name: 'Referral Introduction', text: REFERRAL, audience: 'any', noSig: true },
+  { id: 'waiting-room', name: 'Join the Waiting Room', text: WAITING, audience: 'upcoming', noSig: true },
 ];
 
 const DEFAULT_SETTINGS = {
@@ -132,13 +132,13 @@ const DEFAULT_SETTINGS = {
   historyKeep: 'forever',
   // Per-event alerts: desk = notification on this computer, text = text to your cell (watch.smsTo).
   alertPrefs: {
-    schedule: { desk: true, text: false },   // new bookings, cancellations, no-shows, reschedules
-    reply: { desk: true, text: false },      // patient texts and RxNT portal messages
-    newpatient: { desk: true, text: false },
-    rx: { desk: true, text: false },         // prescriptions waiting over an hour
-    fax: { desk: true, text: false },        // new faxes (Doximity); texts say only "New fax"
+    schedule: { desk: true, text: true },   // new bookings, cancellations, no-shows, reschedules
+    reply: { desk: true, text: true },      // patient texts and RxNT portal messages
+    newpatient: { desk: true, text: true },
+    rx: { desk: true, text: true },         // prescriptions waiting over an hour
+    fax: { desk: true, text: true },        // new faxes (Doximity); texts say only "New fax"
     nudge: { desk: true },                   // wrap-up and chart-this-visit pop-ups
-    task: { desk: true, text: false }, soon: { desk: true, text: false, minutes: 15 },
+    task: { desk: true, text: true }, soon: { desk: true, text: true, minutes: 15 },
   },
 
   autoBackup: true,
@@ -165,7 +165,8 @@ const WELCOME_EMAIL_HTML = `<p>Hello {first},</p>
 </ol>
 <p>Please review the attached packet for additional details about your appointment, telehealth instructions, and office policies.</p>
 <p>If you have any questions or need assistance, feel free to reply to this email or text us at <a href="tel:+19792055460">(979) 205-5460</a>.</p>`;
-const DEFAULT_EMAIL_TEMPLATES = [{ id: 'welcome-email', name: 'Welcome', subject: 'Welcome to Ruhwell Med | Next Steps Before Your Appointment', html: WELCOME_EMAIL_HTML, packet: true }];
+const OLD_NAMES = {"review": ["Google Review Request", "Ask for a Google Review"], "reminder": ["Appointment reminder", "Visit Reminder"], "welcome": ["Welcome", "Welcome, New Patient"], "reschedule": ["Reschedule offer", "Offer a New Time"], "missed-call": ["Missed Call", "Sorry We Missed You"], "voicemail-text": ["Voicemail", "Got Your Voicemail"], "referral-outreach": ["Referral Outreach", "Referral Introduction"], "waiting-room": ["Waiting Room Message", "Join the Waiting Room"], "welcome-email": ["Welcome", "Welcome & Next Steps"]};
+const DEFAULT_EMAIL_TEMPLATES = [{ id: 'welcome-email', name: 'Welcome & Next Steps', subject: 'Welcome to Ruhwell Med | Next Steps Before Your Appointment', html: WELCOME_EMAIL_HTML, packet: true }];
 module.exports = {
   dataDir: dir,
   settings: {
@@ -174,13 +175,17 @@ module.exports = {
       const out = { ...DEFAULT_SETTINGS, ...saved };
       for (const k of ['watch', 'summary', 'nudge', 'sync']) out[k] = { ...DEFAULT_SETTINGS[k], ...(saved[k] || {}) };
       out.alertPrefs = Object.fromEntries(Object.entries(DEFAULT_SETTINGS.alertPrefs).map(([k, v]) => [k, { ...v, ...((saved.alertPrefs || {})[k] || {}) }]));
+      // 3.4.3: alerts on by default (pop-up and text), once, for computers set up before; later choices are kept.
+      if (!saved.alertsOn343) for (const v of Object.values(out.alertPrefs)) { v.desk = true; if ('text' in v) v.text = true; }
+      // 3.4.3: clearer template names, only where the old built-in name was never changed.
+      if (Array.isArray(out.templates)) out.templates = out.templates.map((t) => (OLD_NAMES[t.id] && t.name === OLD_NAMES[t.id][0] ? { ...t, name: OLD_NAMES[t.id][1] } : t));
       return out;
     },
-    set: (s) => writePlain('settings.json', s),
+    set: (s) => writePlain('settings.json', { ...s, alertsOn343: true }),
   },
   // Email templates (HTML). The Welcome one matches the practice's Gmail welcome email.
   emailTemplates: {
-    get: () => { const t = readSecure('email-templates.bin', null); return Array.isArray(t) && t.length ? t : DEFAULT_EMAIL_TEMPLATES; },
+    get: () => { const t = readSecure('email-templates.bin', null); return Array.isArray(t) && t.length ? t.map((x) => (OLD_NAMES[x.id] && x.name === OLD_NAMES[x.id][0] ? { ...x, name: OLD_NAMES[x.id][1] } : x)) : DEFAULT_EMAIL_TEMPLATES; },
     set: (v) => writeSecure('email-templates.bin', (v || []).slice(0, 50).map((t) => ({ id: String(t.id || ''), name: String(t.name || '').slice(0, 60), subject: String(t.subject || '').slice(0, 200), html: String(t.html || '').slice(0, 100000), packet: !!t.packet }))),
   },
   ringrx: {
