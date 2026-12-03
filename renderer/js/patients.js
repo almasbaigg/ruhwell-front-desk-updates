@@ -10,7 +10,7 @@ function sortPatients(list) {
   return [...list].sort(by[pSort] || by.first);
 }
 const isNewPt = (p) => p.pending || (p.firstSeenAt && Date.now() - new Date(p.firstSeenAt) < 7 * 864e5);
-const groupOf = (p) => pSort === 'dob' ? (dobKey(p) === '99999999' ? 'No DOB' : dobKey(p).slice(0, 3) + '0s') : ((niceCase(pSort === 'last' ? p.last : p.first) || '#')[0].toUpperCase().replace(/[^A-Z]/, '#'));
+const groupOf = (p) => pSort === 'dob' ? (dobKey(p) === '99999999' ? 'No DOB' : (() => { const y = +dobKey(p).slice(0, 4); const a = y - (y % 5); return `${a}–${String(a + 4).slice(2)}`; })()) : ((niceCase(pSort === 'last' ? p.last : p.first) || '#')[0].toUpperCase().replace(/[^A-Z]/, '#'));
 async function loadPatients(keep) {
   patients = sortPatients(await window.api.patients());
   indexPatients(patients); history = await window.api.history(); await refreshCallsCache().catch(() => {});
@@ -46,10 +46,10 @@ function renderPatients() {
     <div class="prow ${activePatient && activePatient.key === p.key ? 'active' : ''}" data-key="${esc(p.key)}"><div class="avatar">${esc(initials(p))}</div>
     <div style="min-width:0"><strong>${esc(fullName(p))}</strong>${isNewPt(p) ? '<span class="tag new-pt">New</span>' : ''}<p class="small ${p.phone ? 'muted' : 'bad'}">${p.phone ? esc(fmtPhone(p.phone)) : 'No phone'}${p.phoneSource === 'Typed' ? ' · edited' : /home/i.test(p.phoneSource || '') ? ' · home' : ''}${isMinor(p) ? ' · minor' : ''}${p.pending ? ' · not in RxNT yet' : ''}${dupes.has(p.key) ? ' · possible duplicate' : ''}${p.dnt && p.dntReason ? ' · ' + esc(p.dntReason) : ''}</p></div></div>`; }).join('')
     : `<p class="muted small" style="padding:10px">${patients.length ? 'No matches' : 'Syncing from RxNT…'}</p>`;
-  // A–Z jump strip beside the list (letters, or decades for DOB)
+  // A–Z jump strip beside the list (letters, or 5-year spans for DOB)
   let jump = $('p-jump'); if (!jump) { $('p-list').insertAdjacentHTML('afterend', '<nav class="p-jump" id="p-jump"></nav>'); jump = $('p-jump'); }
   const groups = [...$('p-list').querySelectorAll('.p-group')]; jump.style.top = `${$('p-list').offsetTop + 6}px`;
-  jump.innerHTML = groups.length > 3 ? groups.map((g) => `<button data-g="${esc(g.dataset.g)}">${esc(pSort === 'dob' ? g.dataset.g.replace(/^\d\d/, '’').replace('No DOB', '—') : g.dataset.g)}</button>`).join('') : '';
+  jump.innerHTML = groups.length > 3 ? groups.map((g) => `<button data-g="${esc(g.dataset.g)}">${esc(pSort === 'dob' ? g.dataset.g.replace(/^\d\d(\d\d)–\d\d$/, '’$1').replace('No DOB', '—') : g.dataset.g)}</button>`).join('') : '';
   jump.querySelectorAll('button').forEach((b) => (b.onclick = () => { const t = groups.find((g) => g.dataset.g === b.dataset.g); if (t) $('p-list').scrollTo({ top: t.offsetTop - $('p-list').offsetTop, behavior: 'smooth' }); }));
   $('p-list').querySelectorAll('.prow').forEach((r) => (r.onclick = () => { const rec = patients.find((p) => p.key === r.dataset.key); activePatient = { ...rec, text: '', templateId: null }; renderPatients(); renderCompose(); }));
   if (activePatient && !patients.find((p) => p.key === activePatient.key)) activePatient = null;

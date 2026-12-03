@@ -3306,3 +3306,52 @@ body:not(.mac) .view > header { padding-right: 0 !important; }
 .view > header > div:first-child > h1 { order: 1; margin: 0; }
 .view > header > div:first-child > .eyebrow { order: 2; margin: 3px 0 0 !important; text-transform: none !important; letter-spacing: 0 !important; font: 500 13px/1.3 var(--sans) !important; color: var(--muted) !important; }
 .view > header > div:first-child > :not(h1):not(.eyebrow) { order: 3; }
+/* ===== 3.8.4 ===== */
+/* 1. pill text never clipped */
+.act-pill #jobs-dot { line-height: 28px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+.act-pill #jobs-dot .status-line, .act-pill #jobs-dot .jd-t, .act-pill #jobs-dot #status-text { line-height: 1.35 !important; padding: 2px 0; }
+/* 2/12. one hover for every tile and icon: a gentle lift, no tilt, no underline */
+.ln-head:hover b { text-decoration: none !important; }
+.ln-head:hover .ln-ic, #view-today .board4 .panel-head .ph:hover svg { transform: translateY(-1px) scale(1.06) !important; box-shadow: 0 6px 14px rgba(0,40,40,.16); }
+#view-today .board4 .panel-head .ph { overflow: visible !important; }
+#view-today .ln-item, #view-today .rxp-list .ln-item, .pt-row { transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease !important; }
+#view-today .ln-item:hover, #view-today .rxp-list .ln-item:hover { transform: translateY(-2px) !important; box-shadow: 0 10px 22px rgba(0,40,40,.12) !important; background-color: unset !important; }
+.pt-row:hover { transform: translateY(-1px) !important; box-shadow: 0 6px 14px rgba(0,40,40,.08); }
+/* 3. the hover preview fades out without colour flashes */
+.lni-peek.closing { transition: opacity .18s ease !important; }
+/* 5. Later list: soft rounded panel like the rest */
+.later-pane { border-radius: 18px !important; background: linear-gradient(180deg, #fbf8f3, #f6f1e8) !important; border: 1px solid var(--card-edge); box-shadow: 0 8px 24px rgba(0,40,40,.06); }
+#view-rx.has-later > .later-pane { left: 32px; right: 32px; bottom: 24px; }
+/* 6/13. no sideways scrolling anywhere; slim, quiet scrollbars */
+#today-visits, .scroll, .vscroll, .tlist, .list-pane, .list-pane > *, #fx-list, #p-list, .plist, #ca-list, #em-list, #tx-list, #pm-list, .rxp-list, #cl-list, .content { overflow-x: hidden !important; }
+::-webkit-scrollbar { width: 8px; height: 0 !important; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,60,60,.16); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0,60,60,.28); background-clip: padding-box; }
+::-webkit-scrollbar-button { display: none; height: 0; }
+/* 7. reminder menu: hover never changes the layout */
+.when-menu { width: 260px; }
+.when-menu button { white-space: nowrap; font-weight: 500 !important; }
+.when-menu button:hover { font-weight: 500 !important; padding: inherit; }
+.when-menu button small { white-space: nowrap; margin-left: auto; padding-left: 12px; }
+/* 8. timer: the time left is a terracotta wedge; elapsed time shows the clock face underneath */
+.dial-clock.timing .dl-face, .dial-clock.timing.paused .dl-face { fill: #f8f4ee !important; stroke: rgba(160,145,125,.28) !important; }
+.dial .dl-wedge, .dial-clock.timing .dl-wedge { fill: #d97a5b !important; opacity: .92; }
+.dial-clock.timing.paused .dl-wedge { fill: #e2a58e !important; }
+.dial-clock.timing .tm { stroke: rgba(95,122,114,.38) !important; }
+.dial-clock.timing .th { stroke: #5f7a72 !important; }
+.dial-clock.timing .dl-h, .dial-clock.timing .dl-m { stroke: var(--teal-ink) !important; }
+.dial-clock.timing .dl-s { stroke: #8a3a24 !important; }
+.dial-clock.timing .dl-pin { fill: var(--teal-ink) !important; }
+.dial-clock.timing .dl-left { fill: #6e2a17 !important; paint-order: stroke; stroke: rgba(248,244,238,.9) !important; stroke-width: 2.4px !important; stroke-linejoin: round; }
+/* 9. things-left breakdown */
+.left-menu button { display: flex !important; justify-content: space-between; align-items: center; width: 100%; }
+.left-menu b { font-size: 12px; color: var(--terra-ink); background: var(--terra-50); border-radius: 999px; padding: 1px 8px; }
+/* 14. Texts | Patient Portal switch: counts look the same on both sides */
+.msg-switch i { font-style: normal; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--terra-50) !important; color: var(--terra-ink) !important; font-size: 11px; font-weight: 700; box-sizing: border-box; }
+/* 15. one sync button (the one by the pill) */
+#fx-refresh, #view-visits #refresh { display: none !important; }
+/* 16. contacts letter strip: no coloured bar behind it */
+.p-jump { background: transparent !important; }
+@container (max-width: 330px) { #view-today .pt-row .pt-tag { display: none !important; } }
+.left-menu .menu-title { padding: 8px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }

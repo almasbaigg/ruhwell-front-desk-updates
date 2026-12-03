@@ -1340,3 +1340,17 @@ Logged for later (not done yet):
 - Texts and Patient Portal: the button under the reply says "Send"; pressing it asks "Send to <name>?" / "Send this reply?" with Cancel and Send (was "Review Reply").
 - Do not text turned on or off on a contact shows straight away in their open conversation (composer back, or "Allow Texts Again").
 - Templates menu ("All Templates"): wider, and the when-to-use labels (Cancelled, Missed Call, Any Time…) show in full instead of tiny cut-off dots; stays inside the window.
+
+## 3.8.4 (Windows + Mac)
+- Activity pill text no longer clipped at the bottom.
+- One hover for every tile, card and icon: a gentle lift (no tilt, no underline, no colour change); the Patients Today icon no longer breaks on hover; email cards no longer flash when the mouse leaves.
+- Later list: a soft rounded panel like the rest (was a hard white box).
+- No sideways scrolling anywhere (Patients Today, Faxes, lists); slim, quiet scrollbars (the thick teal bar behind the Contacts letters is gone). Patients Today hides tags when the panel is narrow.
+- Checklist reminder menu: hovering an option no longer re-wraps the text.
+- Timer: the time left is a terracotta wedge on the normal clock face (elapsed time shows the clock underneath); hands stay deep teal.
+- "N things left" opens a small breakdown (Calls, Messages, Faxes, Emails, RxNT Tasks, Schedule changes), each opening its To Do — no longer jumps to the Schedule.
+- Clock no longer flickers every second (the row under it was being redrawn each second).
+- Next Up only redraws when what it shows changes (no flashing on each sync).
+- Patient Portal: plainer empty-state wording; Texts | Patient Portal counts look the same on both sides.
+- Sync: always the small card in the corner (never the full-screen one); the extra refresh buttons on Faxes and Schedule are gone — the one by the pill does it all.
+- Contacts sorted by DOB: groups every 5 years (1980–84, 1985–89…).

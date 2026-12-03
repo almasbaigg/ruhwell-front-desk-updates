@@ -290,17 +290,24 @@ function paintFocus(d, counts, total, doneN) {
   const td = ((d.range[ymd()] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
   const nextV = td.find((v) => new Date(v.start) > Date.now());
   $('fm-sub').textContent = td.length ? `${td.length} visit${td.length > 1 ? 's' : ''} today${nextV ? ` · next at ${fmtTime(new Date(nextV.start))}` : ` · last was ${fmtTime(new Date(td[td.length - 1].start))}`}` : 'No visits today';
-  el.onclick = () => { go('visits'); loadDay(ymd()); };
-  el.title = 'Open today\'s schedule';
+  // Click: what the "things left" are, by section; each line opens that section's To Do.
+  el.title = 'What\'s left';
+  el.onclick = (e) => { e.stopPropagation(); const P = $('popover'), r = el.getBoundingClientRect();
+    const rows = [['Calls', counts.calls, 'calls'], ['Messages', (counts.texts || 0), 'texts'], ['Faxes', counts.faxes, 'faxes'], ['Emails', counts.emails, 'emails'], ['RxNT Tasks', counts.rxnt, 'rx'], ['Schedule changes', d.items.filter((i) => i.lane === 'day').length, 'visits']].filter(([, n]) => n);
+    P.innerHTML = `<div class="menu left-menu"><div class="menu-title">Left today</div>${rows.map(([l, n, v]) => `<button data-v="${v}"><span>${l}</span><b>${n}</b></button>`).join('') || '<p class="muted small" style="padding:8px 10px">Nothing left.</p>'}</div>`;
+    P.style.width = '230px'; P.style.left = `${Math.min(r.left, innerWidth - 242)}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
+    P.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; goTodo(b.dataset.v); })); };
 }
 
 // Next up: the single most urgent thing, with its channel shown by the icon (message, phone, envelope, fax).
 const ACT_IC = { msg: () => I.msg, phone: () => I.phone, mail: () => I.mail, fax: () => FAX_IC, link: () => I.ext || '' };
 function paintNext(d) {
   const el = $('today-next'), top = d.items.find((i) => i.lane !== 'day' && !i.info) || null;
-  if (!top) { el.innerHTML = ''; return; }
+  if (!top) { el.innerHTML = ''; el.dataset.sig = ''; return; }
   const quick = MINS[top.kind] && MINS[top.kind] <= 2 ? 'about 2 min' : '';
   const waited = top.at && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
+  const sig = [top.key, top.title, top.sub, waited || quick, !!top.action, !!top.done, !!top.doneHere].join('|');
+  if (el.dataset.sig === sig && el.firstElementChild) return; el.dataset.sig = sig;
   el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(top.sub.replace(/ · \d+\s?\w+ ago$/, ''))}</span></div>
     <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}${top.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
   if (top.action) el.querySelector('.act').onclick = top.action[1];

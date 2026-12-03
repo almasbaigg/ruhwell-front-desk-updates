@@ -29,7 +29,7 @@ function renderPortal() {
     : `<div class="all-clear small-clear">${I.check}<b>${pmFilter === 'needs' ? 'Nothing waiting for a reply' : 'No portal messages yet'}</b></div>`;
   if ($('pm-see-all')) $('pm-see-all').onclick = () => document.querySelector('#pm-filter [data-f="all"]').click();
   $('pm-list').querySelectorAll('.trow-btn').forEach((b) => (b.onclick = () => openPortal(b.dataset.id)));
-  if (!pmOpen) $('pm-pane').innerHTML = `<div class="empty-state">${I.msg}<h3>Pick a conversation</h3><p>Messages patients send through the RxNT portal to the RxNT account this app signs in with. Read and reply here.</p></div>`;
+  if (!pmOpen) $('pm-pane').innerHTML = `<div class="empty-state">${I.msg}<h3>Pick a conversation</h3><p>Patient portal messages from RxNT. Open one to read and reply.</p></div>`;
 }
 const pmInitials = (t) => String(t || '?').split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 async function openPortal(id, keep) {

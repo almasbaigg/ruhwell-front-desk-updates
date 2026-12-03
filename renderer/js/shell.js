@@ -14,7 +14,7 @@ async function boot() {
   if (accounts.rxnt.connected && accounts.ringrx.connected) {
     showShell();
     // Opening with old information (computer was off, or the app was closed for a while): show the big sync card.
-    window.api.syncStatus().then((st) => { const f = (st && st.fresh) || {}; if (!f.schedule || Date.now() - f.schedule > 30 * 60000) syncEverything(null, { big: true }); }).catch(() => {});
+    window.api.syncStatus().then((st) => { const f = (st && st.fresh) || {}; if (!f.schedule || Date.now() - f.schedule > 30 * 60000) syncEverything(null); }).catch(() => {});
     const v = await verify;
     if (v && (!v.rxnt || !v.ringrx)) { accounts.rxnt.connected = v.rxnt; accounts.ringrx.connected = v.ringrx; showOnboarding(); }
     return;
@@ -254,7 +254,7 @@ setInterval(() => paintSync(), 30000);
 const MARK = '<rect y="43.34" width="43.16" height="43.16" rx="2.88"/><rect x="47.48" y="87.31" width="43.16" height="43.16" rx="2.88"/><path d="m131.62,43.56h-34.99s-2.43,0-2.43,0c-.04,0-.08,0-.13.01h-3.15v-3.17s.01-.07.01-.11v-.99s0-36.43,0-36.43C90.93,1.28,89.65,0,88.06,0h-37.42c-.92,0-1.73.43-2.24,1.1v.02c-.35.41-.61.93-.61,1.51,0,25.41,2.98,43.69,21.68,62.39s37.39,21.67,62.44,21.67c.56,0,1.06-.26,1.45-.6h.02c.67-.51,1.1-1.32,1.1-2.24v-37.41c.01-1.59-1.28-2.88-2.87-2.88Z"/>';
 const SYNC_PARTS = [['schedule', 'RxNT schedule'], ['rx', 'Prescriptions & To-Do'], ['portal', 'Portal messages'], ['comms', 'Texts & calls'], ['gmail', 'Email'], ['faxes', 'Faxes']];
 let syncCardBusy = null, syncTimers = [];
-$('side-sync').onclick = async () => { const b = $('side-sync'); if (b.classList.contains('spin')) return; b.classList.add('spin'); try { await syncEverything(null, { big: true }); } finally { b.classList.remove('spin'); } };
+$('side-sync').onclick = async () => { const b = $('side-sync'); if (b.classList.contains('spin')) return; b.classList.add('spin'); try { await syncEverything(null, { big: false }); } finally { b.classList.remove('spin'); } };
 // Big sync card: centered over a soft blur so it's obvious something is happening. "Keep Working" (or a click
 // anywhere outside it, or Escape) tucks it into the corner; it never stops you from working.
 function syncSmall() { $('sync-card').classList.remove('big'); $('sync-veil').classList.remove('show'); }
@@ -384,8 +384,8 @@ function paintZones() {
   const was = $('clock').classList.contains('timing');
   $('clock').classList.toggle('timing', !!st.running); $('clock').classList.toggle('paused', !!(st.running && st.paused));
   // Clock → timer: the face warms to terracotta while the wedge sweeps open to the time left; back again on stop.
-  if (!!st.running !== was) { $('clock').classList.remove('to-timer', 'to-clock'); void $('clock').offsetWidth; $('clock').classList.add(st.running ? 'to-timer' : 'to-clock'); if (st.running) wedgeAnim = Date.now(); }
-  if ($('dc-row').innerHTML !== html2) { $('dc-row').innerHTML = html2;
+  if (!!st.running !== was) { $('clock').classList.remove('to-timer', 'to-clock'); void $('clock').offsetWidth; $('clock').classList.add(st.running ? 'to-timer' : 'to-clock'); if (st.running) wedgeAnim = Date.now(); clearTimeout(paintZones.t); paintZones.t = setTimeout(() => $('clock').classList.remove('to-timer', 'to-clock'), 800); }
+  if ($('dc-row').dataset.k !== html2) { $('dc-row').dataset.k = html2; $('dc-row').innerHTML = html2;
     const tap = (b) => { b.classList.remove('tapped'); void b.offsetWidth; b.classList.add('tapped'); };
     if ($('dc-add')) { $('dc-add').onclick = (e) => { tap(e.currentTarget); $('tm-add').click(); }; $('dc-pause').onclick = (e) => { tap(e.currentTarget); $('tm-pause').click(); }; $('dc-stop').onclick = (e) => { tap(e.currentTarget); $('tm-stop').click(); }; }
     $('dc-row').querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => zoneMenu(b, +b.dataset.z)));
