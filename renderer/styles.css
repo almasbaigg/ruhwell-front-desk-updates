@@ -3285,3 +3285,24 @@ body:not(.mac) .view > header { padding-right: 0 !important; }
 .send-split.quiet .send-btn, .send-split.quiet .type-btn { height: 100% !important; min-height: 0 !important; display: inline-flex !important; align-items: center; }
 .send-split.quiet svg { background: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; width: 15px !important; height: 15px !important; color: var(--teal-deep) !important; stroke: var(--teal-deep) !important; fill: none !important; stroke-width: 1.9; }
 .send-split.quiet .type-btn svg { width: 13px !important; height: 13px !important; }
+/* Templates menu: wide enough for the name and its "when" label */
+#popover:has(.tpl-menu) { width: 360px !important; overflow-x: hidden !important; }
+.tpl-menu { width: 100%; }
+.tpl-menu button { grid-template-columns: minmax(0, 1fr) max-content !important; }
+.tpl-menu .tm-aud { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.tpl-menu .tm-aud:empty { display: none; }
+.tpl-menu .tm-aud { display: inline-block !important; width: auto !important; height: auto !important; min-width: 0 !important; line-height: 1.3 !important; font-size: 11px !important; padding: 3px 9px !important; border-radius: 999px !important; background: #e6f0ef !important; color: #0f4d4b !important; }
+/* Calls and RxNT Tasks: rows keep a readable width so the buttons sit near the name (no huge gap on wide
+   windows); on narrow windows the buttons drop under the details. */
+#ca-list, #rx-groups, #view-rx #rx-history, #view-calls .ca-tools { max-width: 1120px; }
+#ca-list > *, #rx-groups .rx-row { max-width: 1120px; box-sizing: border-box; }
+@media (max-width: 980px) {
+  #ca-list .row-actions, #ca-list [class*="acts"] { flex-wrap: wrap; }
+  #rx-groups .rx-row { grid-template-columns: 36px minmax(0, 1fr) !important; }
+  #rx-groups .rx-row > :nth-child(n+3) { grid-column: 2 / -1; justify-self: start; }
+}
+/* Title first, then its subtitle (Almas, Dec 2): every page */
+.view > header > div:first-child { display: flex; flex-direction: column; }
+.view > header > div:first-child > h1 { order: 1; margin: 0; }
+.view > header > div:first-child > .eyebrow { order: 2; margin: 3px 0 0 !important; text-transform: none !important; letter-spacing: 0 !important; font: 500 13px/1.3 var(--sans) !important; color: var(--muted) !important; }
+.view > header > div:first-child > :not(h1):not(.eyebrow) { order: 3; }

@@ -94,7 +94,7 @@ async function confirmAndSend(items, after) {
   const q = await window.api.outboxQuiet();
   const flagged = items.filter((i) => i.warn.length), single = items.length === 1, quietNow = !q.allowedNow;
   let stop = false;
-  openModal(`<div class="send-head"><h2>${single ? esc(items[0].name) : `Send ${items.length} texts`}</h2><button class="icon-btn" id="m-x" aria-label="Cancel">${I.x}</button></div>
+  openModal(`<div class="send-head"><h2>${single ? `Send to ${esc(items[0].name)}?` : `Send ${items.length} texts?`}</h2><button class="icon-btn" id="m-x" aria-label="Cancel">${I.x}</button></div>
     <p class="muted small">${single ? `To ${esc(fmtPhone(items[0].phone))} · ${esc(items[0].templateName)}` : esc([...new Set(items.map((i) => i.templateName))].join(', '))}${sendFrom ? ` · from ${esc(fmtPhone(sendFrom))}` : ''}</p>
     ${single ? `<div class="msg-preview"><div class="mp-bubble" id="m-bubble">${esc(items[0].message)}</div><div class="mp-meta">${items[0].message.length} characters${items[0].message.length > 160 ? ` · sent as ${Math.ceil(items[0].message.length / 153)} parts` : ''}</div></div>` : groupsHTML(items)}
     ${flagged.length ? `<div class="warnbox">${I.bell}<span>${single ? esc(items[0].warn.join(' · ')) : `Check ${flagged.length === 1 ? 'the flagged patient' : `the ${flagged.length} flagged patients`} first.`}</span></div>` : ''}

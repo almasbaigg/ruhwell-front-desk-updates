@@ -227,7 +227,7 @@ function bindComposer(root, p, rerender) {
   if (more) more.onclick = (e) => {
     const all = rankTemplates(templatesFor(ctxFor(p)), p).slice(3), P = $('popover'), r = e.currentTarget.getBoundingClientRect();
     P.innerHTML = `<div class="menu tpl-menu"><div class="menu-title">More Templates</div>${all.map((t) => `<button data-t="${esc(t.id)}"><span class="tm-name">${esc(t.name)}</span><i class="tm-aud">${esc((typeof AUD_LABEL !== 'undefined' && AUD_LABEL[audienceOf(t)]) || '')}</i></button>`).join('')}</div>`;
-    P.style.left = `${Math.max(12, Math.min(r.left, innerWidth - 332))}px`; P.style.top = `${r.bottom + 6}px`; P.style.width = '320px'; P.classList.remove('hidden');
+    P.style.left = `${Math.max(12, Math.min(r.left, innerWidth - 376))}px`; P.style.top = `${r.bottom + 6}px`; P.style.width = '360px'; P.classList.remove('hidden');
     P.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; apply(b.dataset.t); }));
   };
   const c = root.querySelector('.tpl-chip[data-clear]'); if (c) c.onclick = () => { p.text = ''; p.templateId = null; rerender(); };

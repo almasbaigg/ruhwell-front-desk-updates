@@ -1,5 +1,5 @@
 /* RxNT Portal Messages (Maria's idea, Dec 2): patient messages that come to the admin account in RxNT, in their own
-   place, laid out and worded like Texts. Read the whole conversation here and reply: write → Review Reply → Send.
+   place, laid out and worded like Texts. Read the whole conversation here and reply: write → Send → confirm.
    The reply goes into RxNT only after that confirmation, and only counts as sent once RxNT shows it in the thread. */
 let pmFilter = 'needs', pmOpen = null, pmData = { conversations: [] }, pmTouched = false;
 $('pm-filter').querySelectorAll('button').forEach((b) => (b.onclick = () => { pmTouched = true; pmFilter = b.dataset.f; $('pm-filter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderPortal(); }));
@@ -49,7 +49,7 @@ async function openPortal(id, keep) {
     <div class="convo-head"><div class="ch-who"><span class="avatar">${esc(pmInitials(c.title))}</span><div><h2>${esc(c.title)}</h2><p class="muted small">RxNT portal</p></div></div>
       <div class="row-gap">${c.done || !c.needsReply ? `<span class="done-pill">${I.check}Done</span>` : `<button class="btn" id="pm-done" title="Already handled (in RxNT or elsewhere)">${I.check}Mark Done</button>`}</div></div>
     <div class="convo-body" id="pm-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No messages yet.</p>'}</div>
-    <div class="convo-foot"><textarea id="pm-text" rows="3" maxlength="4000" placeholder="Write a reply…"></textarea><div class="row-gap foot-actions"><span class="from-chip">${I.msg}Replies as the RxNT admin account</span><span style="flex:1"></span><button class="btn primary" id="pm-review">${I.send}Review Reply</button></div></div>`;
+    <div class="convo-foot"><textarea id="pm-text" rows="3" maxlength="4000" placeholder="Write a reply…"></textarea><div class="row-gap foot-actions"><span class="from-chip">${I.msg}Replies as the RxNT admin account</span><span style="flex:1"></span><button class="btn primary" id="pm-review">${I.send}Send</button></div></div>`;
   $('pm-text').value = draft;
   const body = $('pm-body'); body.scrollTop = body.scrollHeight;
   if ($('pm-done')) $('pm-done').onclick = async () => { await window.api.portalDone(id); bumpDone(); toast('Marked done'); loadPortal(); };
@@ -58,10 +58,10 @@ async function openPortal(id, keep) {
 // The same review step as texts: see exactly what goes out and to whom, then Send.
 function reviewPortal(c, text) {
   if (!text) { $('pm-text').focus(); return; }
-  openModal(`<div class="send-head"><h2>Review reply</h2></div>
+  openModal(`<div class="send-head"><h2>Send this reply?</h2></div>
     <p class="muted small">To ${esc(c.title)} · RxNT portal message</p>
     <div class="msg-preview"><div class="mp-bubble" id="pm-bubble">${esc(text)}</div></div>
-    <div class="actions"><button class="btn" id="pm-cancel">Edit</button><button class="btn primary" id="pm-send">${I.send}Send Reply</button></div>`);
+    <div class="actions"><button class="btn" id="pm-cancel">Cancel</button><button class="btn primary" id="pm-send">${I.send}Send</button></div>`);
   setTimeout(() => { const h = $('modal').querySelector('.send-head h2'); if (h) { h.tabIndex = -1; h.focus(); } }, 50);
   $('pm-cancel').onclick = closeModal;
   $('pm-send').onclick = async () => {

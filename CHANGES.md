@@ -2,7 +2,7 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
-- RxNT Portal reply: confirm on the first real reply that RxNT accepts it (the log records RxNT's answer code, never the text); adjust if it says it wasn't sent. Then: start a new portal message to any patient (patient picker → write → Review → Send), once RxNT's "new conversation" call is found the same way.
+- RxNT Portal reply confirmed working (Almas, Dec 2). Next: start a new portal message to any patient (patient picker → write → Review → Send), once RxNT's "new conversation" call is found the same way.
 - Today refresh updates rows in place (keeps scroll/focus while a lane is hovered) — left from the ChatGPT UI review. Keyboard focus trap / arrow keys in menus dropped (Almas, Dec 2: not wanted).
 - Schedule page scrolls a few pixels inside its content at every window size (seen in the layout sweep; was there before 3.8.0).
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed.
@@ -1333,3 +1333,10 @@ Logged for later (not done yet):
 - Emails: earlier replies quoted at the bottom of a message fold behind "••• Show earlier messages" (no more thin column of nested quotes); the subject and Reply/Archive stay at the top while you scroll.
 - Sidebar: the open section is a soft teal wash instead of a white box; hover is smooth.
 - Schedule send button: icons drawn in teal (they showed as blank discs) and a fixed 36px height.
+
+## 3.8.3 (Windows + Mac)
+- Every page: the title comes first and its subtitle sits under it in plain small text ("Faxes / From Doximity", "Good evening / Wednesday, December 2"), instead of a capitalised line above the title.
+- Calls and RxNT Tasks: rows keep a readable width (up to 1120px), so Text / identify / dismiss sit near the name instead of across a wide window; on narrow windows the buttons move under the details.
+- Texts and Patient Portal: the button under the reply says "Send"; pressing it asks "Send to <name>?" / "Send this reply?" with Cancel and Send (was "Review Reply").
+- Do not text turned on or off on a contact shows straight away in their open conversation (composer back, or "Allow Texts Again").
+- Templates menu ("All Templates"): wider, and the when-to-use labels (Cancelled, Missed Call, Any Time…) show in full instead of tiny cut-off dots; stays inside the window.

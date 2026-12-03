@@ -91,10 +91,10 @@ function renderCompose() {
       e.target.checked = true;
       openModal(`<h2>This number replied STOP</h2><p class="muted">${esc(fmtPhone(p.phone))} replied STOP on ${esc(new Date(stop.at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }))}. Only turn texts back on if they asked to get texts again (for example, they replied START).</p><div class="actions"><button class="btn" id="oo-no">Keep blocked</button><button class="btn primary" id="oo-yes">They opted back in</button></div>`);
       $('oo-no').onclick = closeModal;
-      $('oo-yes').onclick = async () => { closeModal(); await window.api.optOutClear(p.phone); await save({ dnt: false, dntReason: '' }); renderPatients(); renderCompose(); toast('Texts turned back on for this number'); };
+      $('oo-yes').onclick = async () => { closeModal(); await window.api.optOutClear(p.phone); await save({ dnt: false, dntReason: '' }); renderPatients(); renderCompose(); refreshOpenThread(); toast('Texts turned back on for this number'); };
       return;
     }
-    await save({ dnt: on, dntReason: on ? 'Marked in app' : '' }); renderPatients(); renderCompose(); toast(on ? 'Moved to Do not text' : 'Moved to Contacts');
+    await save({ dnt: on, dntReason: on ? 'Marked in app' : '' }); renderPatients(); renderCompose(); refreshOpenThread(); toast(on ? 'Moved to Do not text' : 'Moved to Contacts');
   };
   $('c-phone').onchange = async (e) => { const d = digits(e.target.value); if (d && d.length !== 10) return toast('Enter a 10-digit number.'); await save({ phone: d, phoneSource: d ? 'Typed' : '' }); renderPatients(); renderCompose(); };
   if ($('c-revert')) $('c-revert').onclick = async () => { await save({ phone: p.rxPhone, phoneSource: p.rxPhoneSource || 'Cell' }); renderPatients(); renderCompose(); toast('Using the RxNT number'); };
@@ -195,3 +195,6 @@ async function paintTimeline(p) {
   host.innerHTML = `<details class="history" ${list.length ? '' : ''}><summary><span>Contact History</span><em>${list.length ? `${list.length} item${list.length > 1 ? 's' : ''} · last ${esc(ago(list[0].at))}` : 'Nothing yet'}</em></summary>
     <div class="tl">${list.map((e) => `<div class="tl-row k-${e.kind}"><span class="tl-ic">${(TL_ICON[e.kind] || TL_ICON.change)()}</span><div><b>${esc(e.title)}</b>${e.detail ? `<p>${esc(e.detail)}</p>` : ''}</div><time>${esc(new Date(e.at).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</time></div>`).join('') || '<p class="muted small" style="padding:8px 2px">Texts, calls, visits and prescriptions for this patient will show here.</p>'}</div></details>`;
 }
+
+// Do not text changed: the open conversation in Messages shows it straight away (composer or "Allow Texts Again").
+function refreshOpenThread() { try { if (typeof txOpen !== 'undefined' && txOpen) openThread(txOpen, true); } catch {} }
