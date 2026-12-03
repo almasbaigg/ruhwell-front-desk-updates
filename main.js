@@ -77,9 +77,12 @@ function createWindow() {
   const onScreen = saved && screen.getAllDisplays().some((d) => saved.x >= d.workArea.x - 40 && saved.y >= d.workArea.y - 40 && saved.x + 200 < d.workArea.x + d.workArea.width && saved.y + 100 < d.workArea.y + d.workArea.height);
   // Never bigger than the screen's usable area (high display scaling can make that smaller than our minimum).
   const minW = Math.min(1040, wa.width), minH = Math.min(660, wa.height);
-  const w0 = Math.max(minW, Math.min(1680, Math.round(wa.width * 0.9), wa.width)), h0 = Math.max(minH, Math.min(1080, Math.round(wa.height * 0.9), wa.height));
+  // Default shape (Almas, Dec 2): 16:10, about 92% of the screen, centered.
+  const def = defaultSize(wa, minW, minH), w0 = def.width, h0 = def.height;
   const fit = (b) => ({ ...b, width: Math.min(b.width, wa.width), height: Math.min(b.height, wa.height) });
-  const bounds = onScreen ? fit(saved) : { width: w0, height: h0, x: wa.x + Math.round((wa.width - w0) / 2), y: wa.y + Math.round((wa.height - h0) / 2) };
+  // 3.8.5: once, every computer starts from the new default shape (after that, the size you leave it at).
+  const reshape = !store.settings.get().winShape385; if (reshape) try { store.settings.set({ ...store.settings.get(), winShape385: true }); } catch {}
+  const bounds = onScreen && !reshape ? fit(saved) : { width: w0, height: h0, x: wa.x + Math.round((wa.width - w0) / 2), y: wa.y + Math.round((wa.height - h0) / 2) };
   win = new BrowserWindow({
     ...bounds, minWidth: minW, minHeight: minH, show: !startHidden,
     // Mac: a translucent native sidebar (like Finder and Mail); the content area paints its own background.
@@ -134,6 +137,12 @@ function openLink(url) {
   if (/^https:\/\/([\w-]+\.)*rxnt\.com(\/|$)/i.test(String(url))) return openRxntIn(String(url));   // RxNT opens inside the app, signed in
   if (LINK_OK.test(String(url)) || (review && url === review && /^https:/i.test(url))) shell.openExternal(url);
 }
+function defaultSize(wa, minW = 1040, minH = 660) {
+  let w = Math.min(Math.round(wa.width * 0.92), 2240), h = Math.round(w / 1.6);
+  if (h > wa.height * 0.94) { h = Math.round(wa.height * 0.94); w = Math.round(h * 1.6); }
+  return { width: Math.max(minW, Math.min(w, wa.width)), height: Math.max(minH, Math.min(h, wa.height)) };
+}
+function resetWindowSize() { try { const { screen } = require('electron'); const d = screen.getDisplayMatching(win.getBounds()).workArea, s = defaultSize(d); if (win.isMaximized()) win.unmaximize(); win.setBounds({ ...s, x: d.x + Math.round((d.width - s.width) / 2), y: d.y + Math.round((d.height - s.height) / 2) }, true); } catch {} }
 function createTray() {
   tray = new Tray(icon().resize({ width: 16, height: 16 }));
   tray.setToolTip('Ruhwell Front Desk');
@@ -141,6 +150,7 @@ function createTray() {
     { label: 'Open Ruhwell Front Desk', click: showWindow },
     { label: 'Quick task…', accelerator: 'CommandOrControl+Shift+Space', click: () => openCapture() },
     { label: 'Sync now', click: () => Object.keys(RUN).filter(sourceOn).forEach((k) => runPart(k, 'tray').catch(() => {})) },
+    { label: 'Default window size', click: () => { showWindow(); resetWindowSize(); } },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
@@ -1069,6 +1079,7 @@ function syncStatus() {
     needs: (() => { try { return comms.counts(); } catch { return { texts: 0, calls: 0 }; } })(),
     messages: comms.status(),
     portal: { at: portal.at, error: portal.error, waiting: portal.conversations.filter((c) => c.needsReply && !comms.doneSince('p:' + c.id, c.at)).length },
+    faxUser: (() => { try { const c = faxes.savedLogin(); return c && c.u ? String(c.u) : ''; } catch { return ''; } })(),
     rxntUser: (() => { try { const u = rxnt.loginUser(pid()); if (u) return u; } catch {} const a = rxtasks.extras().account; return a && a.name ? [a.practice, `${a.name}${a.cred ? ', ' + a.cred : ''}`].filter(Boolean).join(' · ') : ''; })(),
     unsigned: rxtasks.extras().unsigned,
     locked: store.raw.lockedFiles().length > 0,

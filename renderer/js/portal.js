@@ -5,7 +5,7 @@ let pmFilter = 'needs', pmOpen = null, pmData = { conversations: [] }, pmTouched
 $('pm-filter').querySelectorAll('button').forEach((b) => (b.onclick = () => { pmTouched = true; pmFilter = b.dataset.f; $('pm-filter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderPortal(); }));
 $('pm-search').oninput = () => renderPortal();
 async function loadPortal(force) {
-  window.api.syncStatus().then((st) => { const e = document.querySelector('#view-portal .eyebrow'); if (e) e.textContent = st.rxntUser && /@|^[\w.-]+$/.test(st.rxntUser) ? `RxNT portal · ${st.rxntUser}` : 'RxNT portal'; }).catch(() => {});
+  window.api.syncStatus().then((st) => { window.__rxntUser = st.rxntUser || ''; const e = document.querySelector('#view-portal .eyebrow'); if (e) e.textContent = st.rxntUser && /@|^[\w.-]+$/.test(st.rxntUser) ? `RxNT portal · ${st.rxntUser}` : 'RxNT portal'; }).catch(() => {});
   if (force) await window.api.portalRefresh().catch(() => {});
   pmData = await window.api.portalList().catch(() => ({ conversations: [] }));
   // Nothing waiting: open on All so earlier conversations are right there (until you pick a tab yourself).
@@ -49,7 +49,7 @@ async function openPortal(id, keep) {
     <div class="convo-head"><div class="ch-who"><span class="avatar">${esc(pmInitials(c.title))}</span><div><h2>${esc(c.title)}</h2><p class="muted small">RxNT portal</p></div></div>
       <div class="row-gap">${c.done || !c.needsReply ? `<span class="done-pill">${I.check}Done</span>` : `<button class="btn" id="pm-done" title="Already handled (in RxNT or elsewhere)">${I.check}Mark Done</button>`}</div></div>
     <div class="convo-body" id="pm-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No messages yet.</p>'}</div>
-    <div class="convo-foot"><textarea id="pm-text" rows="3" maxlength="4000" placeholder="Write a reply…"></textarea><div class="row-gap foot-actions"><span class="from-chip">${I.msg}Replies as the RxNT admin account</span><span style="flex:1"></span><button class="btn primary" id="pm-review">${I.send}Send</button></div></div>`;
+    <div class="convo-foot"><textarea id="pm-text" rows="3" maxlength="4000" placeholder="Write a reply…"></textarea><div class="row-gap foot-actions"><span class="from-chip">${I.msg}Replies as ${esc(window.__rxntUser || 'your RxNT sign-in')}</span><span style="flex:1"></span><button class="btn primary" id="pm-review">${I.send}Send</button></div></div>`;
   $('pm-text').value = draft;
   const body = $('pm-body'); body.scrollTop = body.scrollHeight;
   if ($('pm-done')) $('pm-done').onclick = async () => { await window.api.portalDone(id); bumpDone(); toast('Marked done'); loadPortal(); };

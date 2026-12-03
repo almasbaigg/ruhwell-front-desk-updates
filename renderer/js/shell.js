@@ -413,16 +413,25 @@ $('dial').onclick = () => { if (typeof tmLast !== 'undefined' && tmLast.running)
 $('dc-city').onclick = async () => { const c = clockCfg(); const n = await askText('Home city name (shown under the clock)', c.home, { ok: 'Save' }); if (n && n.trim()) { c.home = n.trim().slice(0, 24); saveClock(c); } };
 // The timer on the dial: a terracotta ring for the time left and the minutes in the lower half (bouncing in the last minute).
 // Timer on: the dial inverts — terracotta face, a darker wedge for the time left shrinking clockwise, porcelain hands.
-let wedgeAnim = 0;
+let wedgeAnim = 0, wedgeFrac = 0, wedgeOut = 0;
+// The terracotta wedge (time left) sweeps open when a timer starts and folds away when it stops — never pops.
+const wedgePath = (frac) => { const r = 47.2, a = frac * 2 * Math.PI, x = (50 + r * Math.sin(a)).toFixed(2), y = (50 - r * Math.cos(a)).toFixed(2);
+  return frac >= .9999 ? `M50 ${50 - r}A${r} ${r} 0 1 1 49.99 ${50 - r}Z` : frac <= .001 ? '' : `M50 50L50 ${50 - r}A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x} ${y}Z`; };
+const ease = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
 function paintDialTimer() {
   if (typeof tmUp !== 'undefined' && tmUp) return;
   const st = typeof tmLast !== 'undefined' ? tmLast : { running: false }, w = $('dl-wedge');
-  if (!st.running) { w.setAttribute('d', ''); $('dl-left').textContent = ''; $('dl-left').classList.remove('last'); return; }
-  let frac = Math.max(0, Math.min(1, st.left / st.total)); const s = Math.ceil(st.left / 1000), r = 47.2;
-  const k = (Date.now() - wedgeAnim) / 700; if (k < 1) { frac *= 1 - Math.pow(1 - k, 3); requestAnimationFrame(paintDialTimer); }
-  const a = frac * 2 * Math.PI;
-  const x = (50 + r * Math.sin(a)).toFixed(2), y = (50 - r * Math.cos(a)).toFixed(2);
-  w.setAttribute('d', frac >= .9999 ? `M50 ${50 - r}A${r} ${r} 0 1 1 49.99 ${50 - r}Z` : frac <= 0 ? '' : `M50 50L50 ${50 - r}A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x} ${y}Z`);
+  if (!st.running) {
+    $('dl-left').textContent = ''; $('dl-left').classList.remove('last');
+    if (wedgeFrac > .001 && !wedgeOut) { wedgeOut = Date.now(); const from = wedgeFrac;
+      const step = () => { const k = (Date.now() - wedgeOut) / 520; w.setAttribute('d', wedgePath(from * (1 - ease(k)))); w.style.opacity = String(1 - ease(k) * .6); if (k < 1) requestAnimationFrame(step); else { w.setAttribute('d', ''); w.style.opacity = ''; wedgeFrac = 0; wedgeOut = 0; } };
+      requestAnimationFrame(step); }
+    return;
+  }
+  wedgeOut = 0;
+  let frac = Math.max(0, Math.min(1, st.left / st.total)); const s = Math.ceil(st.left / 1000);
+  const k = (Date.now() - wedgeAnim) / 900; if (k < 1) { w.style.opacity = String(.25 + .75 * ease(k)); frac *= ease(k); requestAnimationFrame(paintDialTimer); } else w.style.opacity = '';
+  wedgeFrac = frac; w.setAttribute('d', wedgePath(frac));
   $('dl-left').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('dl-left').classList.toggle('last', s <= 60 && !st.paused);
 }
 function paintClock() {
@@ -471,3 +480,12 @@ function paintMsgSwitch(v) {
     el.innerHTML = `<button data-v="texts" class="${v === 'texts' ? 'on' : ''}">Texts${msgCounts.texts ? ` <i>${msgCounts.texts}</i>` : ''}</button><button data-v="portal" class="${v === 'portal' ? 'on' : ''}">Patient Portal${msgCounts.portal ? ` <i>${msgCounts.portal}</i>` : ''}</button>`;
     el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { if (b.dataset.v !== view) go(b.dataset.v); })); }
 }
+// Each section's subtitle names the account it reads (Almas, Dec 2): Doximity sign-in, RingRx login, Gmail address.
+function paintAccountNames(st) {
+  st = st || window.__lastSync || {}; const rr = (typeof accounts !== 'undefined' && accounts.ringrx && accounts.ringrx.username) || '';
+  const set = (id, v) => { const e = $(id); if (e) { if (v) e.dataset.acct = v; else delete e.dataset.acct; } };
+  set('fx-sub', st.faxUser ? `Doximity · ${st.faxUser}` : '');
+  set('cl-range-label', rr ? `RingRx · ${rr}` : ''); set('tx-range-label', rr ? `RingRx · ${rr}` : '');
+}
+window.api.onSync((st) => paintAccountNames(st));
+window.api.syncStatus().then(paintAccountNames).catch(() => {});

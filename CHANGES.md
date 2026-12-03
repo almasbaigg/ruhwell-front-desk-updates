@@ -1354,3 +1354,17 @@ Logged for later (not done yet):
 - Patient Portal: plainer empty-state wording; Texts | Patient Portal counts look the same on both sides.
 - Sync: always the small card in the corner (never the full-screen one); the extra refresh buttons on Faxes and Schedule are gone — the one by the pill does it all.
 - Contacts sorted by DOB: groups every 5 years (1980–84, 1985–89…).
+
+## 3.8.5 (Windows + Mac)
+- Timer: the terracotta wedge sweeps open smoothly when a timer starts and folds away when it stops (was an abrupt jump).
+- Lane cards: hover is a soft shadow only (no lift); the full-text preview closes with a fade and shrink — no terracotta flicker on Windows.
+- Default window shape 16:10 (about 92% of the screen, centered); every computer starts from it once; tray menu → "Default window size" brings it back any time.
+- RxNT Tasks as lanes: Clinical · Prescriptions · Billing side by side (each tinted, same cards), stacked on narrow windows.
+- Calls: cards flow in two (or three) columns across the page, so a wide window isn't half empty.
+- Later: a small floating window under the Later tab, with ×, Esc or a click outside to close (returns to the tab you were on); the same in every section.
+- Later menu ("Bring it back"): clean label-left / time-right rows, nothing shifts on hover.
+- Empty lists (e.g. "No spam calls") are soft rounded cards like the rest.
+- Opening any section starts on its To Do tab.
+- Texts | Patient Portal switch: even spacing.
+- Patient Portal says "Replies as <the RxNT sign-in>" instead of "the RxNT admin account".
+- Section subtitles name the account: Faxes "Doximity · <sign-in>", Calls and Messages "RingRx · <login>" (Emails and Patient Portal already did).
