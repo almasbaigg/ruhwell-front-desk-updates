@@ -1,17 +1,17 @@
-version: 3.8.4
+version: 3.8.5
 files:
-  - url: RuhwellFrontDesk-arm64.zip
-    sha512: kYn4hxWdtLJHk41twrqyinoUwTjA9O4M3dL5EO2p90ryiMbi/fMhDoO7vKqoZvagXYhtW3SMjs4rj+MTylVEGw==
-    size: 116526524
   - url: RuhwellFrontDesk-x64.zip
-    sha512: lllbBK23GZiofSOwLW7uPO0ux8M+OdLIXjhPtAQCFwQPvLItpzvInS2o4zYJIjV9GnJeHfwm1AkO1hnzT3NBJQ==
-    size: 121153717
+    sha512: o6meU6DIzmEJ0rxJdjplA1voMt4dzj/LzkRAmOgUjmjqMod3vusjgNGaRP4GhdQ244RR7LC5s4BuBOi6iQqy5Q==
+    size: 121156989
+  - url: RuhwellFrontDesk-arm64.zip
+    sha512: hK3bNJIlK8ERvnmTLEXXR6Lt9JFz+IVY/CmhJbEj6qIMiebw/iZx7Sd7gkAeHJIuiEOlj1bBcSoQMsBouOpEiQ==
+    size: 116529796
   - url: RuhwellFrontDesk-x64.dmg
-    sha512: JxnXm/Q4Bj9UrprLDOP67d5uQ6SgITjVkQ5IDGV7h0+AibfC4M0hbM9ww9vbKoCefEDNFX4/pVW2zplIQtAcQQ==
-    size: 125045157
+    sha512: BC6e0Gk0RZfp0SM7cumiVJ9SQTXhIAEE9zeNmv3VMELMGBCyZnAKIE73rqCqgZyCsfQawHdgSn8JwQPL0UNg9A==
+    size: 125045636
   - url: RuhwellFrontDesk-arm64.dmg
-    sha512: o7T+sCQc81SeCYVWlVK/2G+ael4cGIU7evCL91RIOdncF5/NOge1IF3vTQi1+ATjLGSDbyknl7QS5P9i8OypOw==
-    size: 120422535
-path: RuhwellFrontDesk-arm64.zip
-sha512: kYn4hxWdtLJHk41twrqyinoUwTjA9O4M3dL5EO2p90ryiMbi/fMhDoO7vKqoZvagXYhtW3SMjs4rj+MTylVEGw==
-releaseDate: '2026-12-03T01:13:12.689Z'
+    sha512: VOHVR1dkL7RwU4u98nJqyRC6cGPvMVMIDWRyC6xtKlaGneziKky4B2htFFXA67v3qWrmbsax3tq//7VzVRcwgA==
+    size: 120418663
+path: RuhwellFrontDesk-x64.zip
+sha512: o6meU6DIzmEJ0rxJdjplA1voMt4dzj/LzkRAmOgUjmjqMod3vusjgNGaRP4GhdQ244RR7LC5s4BuBOi6iQqy5Q==
+releaseDate: '2026-12-03T01:47:02.137Z'
