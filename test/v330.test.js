@@ -26,7 +26,7 @@ assert.ok(/Next Week/.test(today) && /Pick a Time/.test(today) && /Done Here/.te
 const css = read('renderer/styles.css');
 assert.ok(/\.lane \{ flex: 1 1 184px; min-width: 184px; \}/.test(css));
 assert.ok(/function fitLanes/.test(today) && /requestAnimationFrame\(fitLanes\)/.test(today), 'lanes show what fits');
-assert.ok(/\.ln-item p \{[^}]*-webkit-line-clamp: 2/.test(css));
+assert.ok(/\.lni-peek/.test(css), 'cut-off previews show in full on hover');
 assert.ok(/View all \$\{shown\} →/.test(today));
 
 // The app's own dialogs only (no system confirm/prompt boxes in the renderer).

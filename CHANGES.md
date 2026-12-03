@@ -1368,3 +1368,12 @@ Logged for later (not done yet):
 - Texts | Patient Portal switch: even spacing.
 - Patient Portal says "Replies as <the RxNT sign-in>" instead of "the RxNT admin account".
 - Section subtitles name the account: Faxes "Doximity · <sign-in>", Calls and Messages "RingRx · <login>" (Emails and Patient Portal already did).
+
+## 3.8.6 (Windows + Mac) — style cleanup, nothing new
+- The style file (colours, sizes, hovers, animations) cleaned up: 3,434 → 3,034 lines; forced overrides ("!important") 598 → 397.
+- Removed: rules overridden by a later identical rule (205), rules for things no longer in the app (~300: the old centre animation and bottom pop-ups, old sidebar status, old timer pill, old Today layouts), and empty rules.
+- Hand-merged into one definition each (where most of the recent breakage came from): lane cards (was 13 hover rules → 1), the activity pill (58 rules → one block), the clock dial and timer (49 → one block), the Later / reminder menu (11 → one block).
+- Checked: computed styles of each merged part identical before and after (idle, hover, busy/done/failed, timer running/paused/time's up); 64 screenshots (11 screens + hover, Later menu, timer, Later window, activity list; Mac and Windows layouts; 1300 and 1800 wide) compared pixel by pixel — the only differences are clock times and text that changes with time. Tests pass.
+- Small intended change: a lane card that's marked done now fades out instead of vanishing.
+- The checking tools are kept in tools/ (not part of the app) so every release can be compared the same way.
+

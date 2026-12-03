@@ -70,25 +70,6 @@ const stamp = (label, at) => (at ? `<span class="stamp">${esc(label)} ${esc(shor
 
 document.addEventListener('click', () => document.querySelectorAll('.more-menu').forEach((m) => m.classList.add('hidden')));
 // Toasts. With an undo function they get an Undo button and stay a little longer (misclicks happen when rushing).
-// iOS-style action feedback: a small centred card with an animated icon, plus the open list row sliding away.
-// Picked from the toast text so every action gets it; respects Reduce Motion.
-const HUD = {
-  send: { re: /^(Sent|Text sent|Scheduled)/, label: 'Sent', svg: '<path class="plane" d="M21 3 3 10.5l7 2.5 2.5 7L21 3Zm-11 10 5-5"/>' },
-  done: { re: /^(Marked done|Done)\b/, label: 'Done', svg: '<path class="draw" d="M5 12.5l4.5 4.5L19 7.5"/>' },
-  spam: { re: /^(Marked as spam|Moved to Spam)/, label: 'Spam', svg: '<circle cx="12" cy="12" r="8"/><path class="draw" d="M6.5 6.5l11 11"/>' },
-  snooze: { re: /^Snoozed/, label: 'Later', svg: '<circle cx="12" cy="13" r="7.5"/><path class="hand" d="M12 13V9M12 13l3 2"/><path d="M9 3h6"/>' },
-  file: { re: /^Filed to/, label: 'Filed', svg: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path class="draw" d="M8.5 13l2.5 2.5 4.5-4.5"/>' },
-  todo: { re: /^(Moved to Inbox|Back to To Do|Moved back)/, label: 'Back to To Do', svg: '<path class="draw" d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>' },
-};
-function hud(kind) {
-  const h = HUD[kind]; if (!h) return;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const row = document.querySelector('.view:not(.hidden) .list-pane .active, .view:not(.hidden) .list-pane .on.open-item');
-  if (row && kind !== 'send' && !reduce) row.classList.add('fx-' + kind);
-  let el = $('hud'); if (!el) { el = document.createElement('div'); el.id = 'hud'; document.body.appendChild(el); }
-  el.className = 'hud k-' + kind + (reduce ? ' still' : ''); el.innerHTML = `<svg viewBox="0 0 24 24">${h.svg}</svg><b>${h.label}</b>`;
-  void el.offsetWidth; el.classList.add('show'); clearTimeout(hud.t); hud.t = setTimeout(() => el.classList.remove('show'), 950);
-}
 // Toasts say clearly whether something worked: a green tick for done, a red mark for didn't work (tone is
 // given, or read from the words: "Couldn't…", "Failed…", "didn't…" are problems).
 function toast(msg, undo, tone) {

@@ -39,7 +39,7 @@ assert.ok(/\['first', 'First Name'\], \['last', 'Last Name'\], \['dob', 'DOB'\]/
 assert.ok(/\.content \{[^}]*overflow: hidden/.test(css));
 // Tomorrow shortcut gone from the date picker; greeting and HUD respect Reduce Motion.
 assert.ok(!/pm-tomorrow/.test(read('renderer/js/shell.js')));
-assert.ok(/#greet\.still/.test(css) && /\.hud\.still/.test(css));
+assert.ok(/#greet\.still/.test(css));   // the centre animation (hud) was replaced by cards in 3.8.0
 // Alerts keep their settings keys after the redesign.
 for (const k of ['schedule', 'reply', 'fax', 'newpatient', 'rx', 'nudge', 'task', 'soon']) assert.ok(html.includes(`data-k="${k}" data-c="desk"`), k);
 console.log('3.0 OK');
