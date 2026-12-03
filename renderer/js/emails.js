@@ -410,12 +410,23 @@ async function openEmail(id) {
   $('em-pane').querySelectorAll('.em-msg').forEach((el) => {
     const m = msgs[+el.dataset.i], fr = el.querySelector('iframe');
     const html = m.html ? cleanHtml(m.html) : `<pre style="white-space:pre-wrap;font:14px Arial">${esc(m.text)}</pre>`;
-    fr.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;overflow:hidden}body{padding:4px 2px 8px;max-width:680px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#102b2a}a{color:#005758}img{max-width:100%;height:auto}table{max-width:100%}</style><body>${readable(html)}</body>`;
+    fr.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;overflow:hidden}body{padding:4px 2px 8px;max-width:680px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#102b2a}a{color:#005758}img{max-width:100%;height:auto}table{max-width:100%}blockquote,.gmail_quote blockquote{margin:6px 0 6px 4px!important;padding:0 0 0 10px!important;border-left:2px solid #d9e4e2!important;color:#4d6260}.rw-q{display:none}.rw-q.on{display:block}.rw-qbtn{display:inline-flex;align-items:center;gap:6px;margin:6px 0;padding:3px 10px;border:1px solid #d9e4e2;border-radius:999px;background:#f6f3ee;color:#005758;font:600 12px -apple-system,Segoe UI,sans-serif;cursor:pointer}</style><body>${readable(html)}</body>`;
     // The message takes its natural height (no box with its own scrollbar); the pane scrolls as a whole.
     const fit = () => { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch { fr.style.height = '480px'; } };
     // Shown only once it has its real height, so the message doesn't grow downward after it appears.
     el.classList.add('fitting');
-    fr.onload = () => { fit(); requestAnimationFrame(() => { fit(); el.classList.remove('fitting'); }); setTimeout(fit, 300); setTimeout(fit, 1200); };
+    // Earlier replies quoted at the bottom ("On Tue … wrote:") fold behind one small button, so each message
+    // shows only what it adds; nested quotes no longer squeeze the text into a thin column.
+    const foldQuotes = () => { try { const doc = fr.contentDocument; if (!doc || doc.body.dataset.q) return; doc.body.dataset.q = 1;
+      const q = doc.querySelector('.gmail_quote, blockquote[type="cite"], .yahoo_quoted, #divRplyFwdMsg, #appendonsend') || [...doc.querySelectorAll('blockquote')].pop();
+      if (!q) return; const box = doc.createElement('div'); box.className = 'rw-q'; q.parentNode.insertBefore(box, q);
+      let n = q; const move = []; while (n) { move.push(n); n = n.nextSibling; } move.forEach((x) => box.appendChild(x));
+      // the "On … wrote:" line just before the quote goes inside too
+      const prev = box.previousElementSibling; if (prev && /wrote:\s*$/i.test(prev.textContent || '')) box.prepend(prev);
+      const b = doc.createElement('button'); b.className = 'rw-qbtn'; b.textContent = '••• Show earlier messages'; box.parentNode.insertBefore(b, box);
+      b.onclick = () => { const on = box.classList.toggle('on'); b.textContent = on ? 'Hide earlier messages' : '••• Show earlier messages'; fit(); };
+    } catch {} };
+    fr.onload = () => { foldQuotes(); fit(); requestAnimationFrame(() => { fit(); el.classList.remove('fitting'); }); setTimeout(fit, 300); setTimeout(fit, 1200); };
     setTimeout(() => el.classList.remove('fitting'), 1500);
     el._fit = fit;
     el.querySelectorAll('.file-chip.dl').forEach((b) => (b.onclick = async () => { const r = await window.api.emailSaveAttachment(m.id, m.files[+b.dataset.k]); if (r.ok) toast('Saved to ' + r.path.split(/[\\/]/).pop()); else if (r.error) toast(r.error); }));

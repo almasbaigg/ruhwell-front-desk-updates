@@ -5,6 +5,7 @@ let pmFilter = 'needs', pmOpen = null, pmData = { conversations: [] }, pmTouched
 $('pm-filter').querySelectorAll('button').forEach((b) => (b.onclick = () => { pmTouched = true; pmFilter = b.dataset.f; $('pm-filter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderPortal(); }));
 $('pm-search').oninput = () => renderPortal();
 async function loadPortal(force) {
+  window.api.syncStatus().then((st) => { const e = document.querySelector('#view-portal .eyebrow'); if (e) e.textContent = st.rxntUser && /@|^[\w.-]+$/.test(st.rxntUser) ? `RxNT portal · ${st.rxntUser}` : 'RxNT portal'; }).catch(() => {});
   if (force) await window.api.portalRefresh().catch(() => {});
   pmData = await window.api.portalList().catch(() => ({ conversations: [] }));
   // Nothing waiting: open on All so earlier conversations are right there (until you pick a tab yourself).
@@ -28,7 +29,7 @@ function renderPortal() {
     : `<div class="all-clear small-clear">${I.check}<b>${pmFilter === 'needs' ? 'Nothing waiting for a reply' : 'No portal messages yet'}</b></div>`;
   if ($('pm-see-all')) $('pm-see-all').onclick = () => document.querySelector('#pm-filter [data-f="all"]').click();
   $('pm-list').querySelectorAll('.trow-btn').forEach((b) => (b.onclick = () => openPortal(b.dataset.id)));
-  if (!pmOpen) $('pm-pane').innerHTML = `<div class="empty-state">${I.msg}<h3>Pick a conversation</h3><p>Messages patients send through the RxNT portal to the admin account. Read and reply here.</p></div>`;
+  if (!pmOpen) $('pm-pane').innerHTML = `<div class="empty-state">${I.msg}<h3>Pick a conversation</h3><p>Messages patients send through the RxNT portal to the RxNT account this app signs in with. Read and reply here.</p></div>`;
 }
 const pmInitials = (t) => String(t || '?').split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 async function openPortal(id, keep) {
@@ -58,7 +59,7 @@ async function openPortal(id, keep) {
 function reviewPortal(c, text) {
   if (!text) { $('pm-text').focus(); return; }
   openModal(`<div class="send-head"><h2>Review reply</h2></div>
-    <p class="muted small">To ${esc(c.title)} · RxNT portal message from the admin account</p>
+    <p class="muted small">To ${esc(c.title)} · RxNT portal message</p>
     <div class="msg-preview"><div class="mp-bubble" id="pm-bubble">${esc(text)}</div></div>
     <div class="actions"><button class="btn" id="pm-cancel">Edit</button><button class="btn primary" id="pm-send">${I.send}Send Reply</button></div>`);
   setTimeout(() => { const h = $('modal').querySelector('.send-head h2'); if (h) { h.tabIndex = -1; h.focus(); } }, 50);

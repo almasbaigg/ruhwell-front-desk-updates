@@ -7,6 +7,8 @@
 const FB = { btn: null, at: 0, ops: new Map(), toastAt: 0, badAt: 0 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button, .btn'); if (!b || b.closest('#act-pill, #jobs-pane, .ap-cards')) return;
+  // A hidden button pressed by code (e.g. the clock's Stop pressing the old timer's Stop) is not what you clicked.
+  if (!e.isTrusted || b.offsetParent === null) return;
   // Moving around (sections, tabs, rows, days) isn't an action, even when opening a screen starts a quiet check.
   if (b.closest('.nav, nav, .seg-toggle, .msg-switch, .ln-switch, .trow-btn, .ln-item, .ln-head, .ln-more, .lane-chip, .tile, .cat-chip, .pt-fold, .daynav, .week-strip, [data-view], .menu .grp, .lni-more, .row-more, .pane-back') || b.matches('[data-view], .trow-btn')) { FB.btn = null; return; }
   FB.btn = b; FB.at = Date.now(); FB.label = (b.textContent || '').replace(/\s+/g, ' ').trim();
@@ -103,7 +105,7 @@ window.addEventListener('rw-act', (ev) => {
   const ok = op.worst === 'some' ? false : op.worst, v = op.v;
   if (op.job) jobEnd(op.job, ok === true || ok === 'cancel' ? 'ok' : 'failed', ok === true ? `${v[2] || 'Done'} · ${fbTime()}` : ok === 'cancel' ? 'Cancelled' : `${v[3]}${op.why ? ': ' + op.why : ''}`);
   const visible = op.btn.isConnected && op.btn.offsetParent !== null;
-  if (visible) fbResult(op.btn, v, ok); else op.btn._fb = null;
+  if (visible) fbResult(op.btn, v, ok); else fbRestore(op.btn);
   // The card: always for a failure (unless the screen already said why), and for success only when the button
   // that would have shown it has gone (closed with its window or menu) and nothing else said so.
   setTimeout(() => {
@@ -136,15 +138,9 @@ window.addEventListener('load', () => { try { paintJobs(); } catch {} });
 function heartbeat(el) { if (!el) return; el.classList.remove('beat'); void el.getBoundingClientRect(); el.classList.add('beat'); setTimeout(() => el.classList.remove('beat'), 1100); }
 // Back from Later: Today refreshes, the returning cards beat twice with their "Back" tag, the Today count beats once.
 if (window.api.onBackFromLater) window.api.onBackFromLater(() => { window.beatWokeAt = Date.now(); try { if (view === 'today') { laneForce = true; loadToday(); } else refreshTodayBadge(); } catch {} setTimeout(() => heartbeat($('nb-today')), 600); });
-// The pill lives in the open page's header (on Today, just left of "things left"), so no strip of the window is
-// spent on it. Cards and the jobs list open just under wherever it sits.
-function dockPill() {
-  const pill = $('act-pill'), v = document.querySelector('.view:not(.hidden)'); if (!pill || !v) return;
-  const focus = v.querySelector('#today-focus'), host = focus ? focus.parentElement : v.querySelector('header .head-actions, header .row-gap');
-  if (host) { if (host.lastElementChild !== pill) host.appendChild(pill); pill.classList.add('docked'); }
-  else { $('shell').prepend(pill); pill.classList.remove('docked'); }
-  requestAnimationFrame(placeUnderPill);
-}
+// The pill has one fixed place for the whole app (Almas, Dec 2): the top-right corner — on Windows just left of the
+// window buttons, on Mac at the far right. Pages keep their own buttons below it. Cards and the jobs list open under it.
+function dockPill() { const pill = $('act-pill'); if (pill && pill.parentElement !== $('shell')) $('shell').prepend(pill); if (pill) pill.classList.remove('docked'); requestAnimationFrame(placeUnderPill); }
 function placeUnderPill() {
   const r = $('act-pill').getBoundingClientRect(), right = Math.max(12, innerWidth - r.right), top = r.bottom + 8;
   for (const el of [$('ap-cards'), $('jobs-pane')]) if (el) { el.style.setProperty('top', top + 'px', 'important'); el.style.setProperty('right', right + 'px', 'important'); }

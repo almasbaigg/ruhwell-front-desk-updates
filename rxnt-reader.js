@@ -319,6 +319,8 @@ async function openPatient(win, L, i, row) {
 const credFile = (pid) => `rxnt-login-${pid}.bin`;
 const savedLogin = (pid) => { const c = store.raw.readSecure(credFile(pid), null); return c && c.u && c.p ? c : null; };
 const saveLogin = (pid, u, p) => { if (store.settings.get().rememberRxnt === false || !u || !p) return; try { store.raw.writeSecure(credFile(pid), { u, p, at: new Date().toISOString() }); } catch {} };
+// The sign-in name only (an email or username) — shown in Settings and on the portal page; never the password.
+const loginUser = (pid) => { const c = store.raw.readSecure(credFile(pid), null); return c && c.u ? String(c.u) : ''; };
 const markLoginBad = (pid) => { const c = savedLogin(pid); if (c) try { store.raw.writeSecure(credFile(pid), { ...c, bad: new Date().toISOString() }); } catch {} };
 // Removes the saved sign-in for good and reports whether it's really gone.
 function forgetLogin(pid) {
@@ -1129,4 +1131,4 @@ async function msgSend(pid, id, text) {
   }
   return { error: "RxNT didn't take the reply. It wasn't sent.", status, shape };
 }
-module.exports = { msgThread, msgSend, totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };
+module.exports = { loginUser, msgThread, msgSend, totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };

@@ -1069,7 +1069,7 @@ function syncStatus() {
     needs: (() => { try { return comms.counts(); } catch { return { texts: 0, calls: 0 }; } })(),
     messages: comms.status(),
     portal: { at: portal.at, error: portal.error, waiting: portal.conversations.filter((c) => c.needsReply && !comms.doneSince('p:' + c.id, c.at)).length },
-    rxntUser: (() => { const a = rxtasks.extras().account; return a && a.name ? [a.practice, `${a.name}${a.cred ? ', ' + a.cred : ''}`].filter(Boolean).join(' · ') : ''; })(),
+    rxntUser: (() => { try { const u = rxnt.loginUser(pid()); if (u) return u; } catch {} const a = rxtasks.extras().account; return a && a.name ? [a.practice, `${a.name}${a.cred ? ', ' + a.cred : ''}`].filter(Boolean).join(' · ') : ''; })(),
     unsigned: rxtasks.extras().unsigned,
     locked: store.raw.lockedFiles().length > 0,
     health: Object.fromEntries(Object.keys(PLAN).filter((k) => k !== 'patients').map((k) => [k, { ok: lastOk[k] || null, failing: (fails[k] || 0) > 0 }])),

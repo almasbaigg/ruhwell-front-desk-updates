@@ -354,6 +354,23 @@ function laneItemHTML(it, prevKeys) {
         ${it.key || it.done || it.doneHere ? `<button class="lni-more" title="More" aria-label="More options">⋯</button>` : ''}</div>`;
 }
 function bindLaneItems(scope, d) {
+  // Hover (after a short pause): if the name or preview is cut off, a floating copy shows all of it over the card.
+  scope.querySelectorAll('.ln-item').forEach((row) => {
+    let t = null; const kill = () => { clearTimeout(t); document.querySelectorAll('.lni-peek').forEach((x) => { x.classList.add('closing'); x.style.maxHeight = ''; setTimeout(() => x.remove(), 160); }); };
+    row.onmouseenter = () => { kill(); t = setTimeout(() => {
+      const p = row.querySelector('p'), b = row.querySelector('.lni-t b'); if (!p || !row.isConnected) return;
+      if (p.scrollWidth <= p.clientWidth + 1 && (!b || b.scrollWidth <= b.clientWidth + 1)) return;
+      const r = row.getBoundingClientRect(), pk = document.createElement('div'); pk.className = 'lni-peek';
+      pk.innerHTML = `<b></b><p></p>`; pk.querySelector('b').textContent = b ? b.textContent : ''; pk.querySelector('p').textContent = p.textContent;
+      pk.style.left = r.left + 'px'; pk.style.top = r.top + 'px'; pk.style.width = r.width + 'px'; pk.style.maxHeight = r.height + 'px';
+      document.body.appendChild(pk);
+      // It opens from the card's own size: grows smoothly to show everything, and moves up if it would run off the bottom.
+      const full = pk.scrollHeight, room = innerHeight - 10;
+      const top = r.top + full > room ? Math.max(10, room - full) : r.top;
+      requestAnimationFrame(() => { pk.classList.add('open'); pk.style.maxHeight = full + 'px'; pk.style.top = top + 'px'; });
+    }, 380); };
+    row.onmouseleave = kill; row.addEventListener('mousedown', kill);
+  });
   scope.querySelectorAll('.ln-item').forEach((row) => {
     const it = d.items.find((x) => x.key === row.dataset.key); if (!it) return;
     row.onclick = (e) => { if (e.target.closest('.lni-more')) return; (it.open || (it.action && it.action[1]) || (() => {}))(it); };
@@ -388,7 +405,7 @@ function fitLanes() {
   document.querySelectorAll('#today-lanes .lane').forEach((ln) => {
     const box = ln.querySelector('.ln-items'); if (!box) return; const bottom = box.getBoundingClientRect().bottom;
     const items = [...box.children]; items.forEach((x) => (x.style.display = ''));
-    items.forEach((x, i) => { if (i > 0 && x.getBoundingClientRect().bottom > bottom + 1) x.style.display = 'none'; });
+    items.forEach((x, i) => { if (i >= 4 || (i > 0 && x.getBoundingClientRect().bottom > bottom + 1)) x.style.display = 'none'; });   // at most 4, never cut off
     // "View N more" only when something is actually hidden; the heading still opens the section.
     const more = ln.querySelector('.ln-more'); if (more) { const n = +more.dataset.n || 0, shown = items.filter((x) => x.style.display !== 'none' && !x.classList.contains('info')).length, hid = n - shown;
       more.textContent = hid > 0 ? `View ${hid} more →` : ''; more.style.visibility = hid > 0 ? '' : 'hidden'; }
@@ -473,9 +490,10 @@ async function paintDay(d, dayItems) {
   const [eh, em] = ((settings.sync || {}).busyEnd || '17:00').split(':').map(Number), endToday = new Date(); endToday.setHours(eh, em || 0, 0, 0);
   const tdItems = (k) => ((range[k] || {}).items || []);
   let day = ymd();
-  if (Date.now() > endToday || !tdItems(day).length && Date.now() > endToday) day = Object.keys(range).sort().find((k) => k > ymd() && tdItems(k).some((v) => category(v) !== 'cancelled')) || addDays(ymd(), 1);
-  const isT = day === ymd(), lab = isT ? 'Today' : day === addDays(ymd(), 1) ? 'Tomorrow' : parseYmd(day).toLocaleDateString([], { weekday: 'long' });
-  const h2 = document.querySelector('.yourday .ph'); if (h2) h2.lastChild.textContent = `Patients ${lab}`;
+  // Always today (Almas, Dec 2: no jumping to another day). After the last visit, a small line points to the next day with visits.
+  const nextDay = Object.keys(range).sort().find((k) => k > ymd() && tdItems(k).some((v) => category(v) !== 'cancelled'));
+  const isT = day === ymd(), lab = isT ? 'Today' : day === addDays(ymd(), 1) ? 'Tomorrow' : '· ' + parseYmd(day).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const h2 = document.querySelector('.yourday .ph'); if (h2) h2.lastChild.textContent = isT || lab === 'Tomorrow' ? `Patients ${lab}` : `Next Visits ${lab}`;
   const vs = tdItems(day).slice().sort((a, b) => new Date(a.start) - new Date(b.start));
   linkMoves(vs, Object.values(range).flatMap((x) => x.items || []));
   // (1) To send
@@ -500,6 +518,7 @@ async function paintDay(d, dayItems) {
     return `<button class="pt-row ${past ? 'past' : ''} ${nxt ? 'next' : ''}" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b>${esc(fullName(v))}</b>${tags.slice(0, 2).map(([t, c]) => `<i class="pt-tag ${c}">${esc(t)}</i>`).join('')}</button>`; };
   const fold = (k, n, label, list) => n ? `<button class="pt-fold" data-f="${k}">${esc(`${n} ${label}`)}<i class="chev ${dayFold[k] ? 'up' : ''}"></i></button>${dayFold[k] ? `<div class="pt-folded">${list}</div>` : ''}` : '';
   el.innerHTML = sendLine + `<div class="pt-list">${upcoming.length ? nowLine(upcoming, isT, row) : `<div class="dl-quiet">${active.length ? 'Everyone has been seen' : `No visits ${lab.toLowerCase()}`}</div>`}</div>`
+    + (!upcoming.length && nextDay ? `<button class="pt-next" data-day="${nextDay}">Next visits: ${esc(nextDay === addDays(ymd(), 1) ? 'tomorrow' : parseYmd(nextDay).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }))} · ${tdItems(nextDay).filter((v) => category(v) !== 'cancelled').length}<span>→</span></button>` : '')
     + fold('seen', seen.length, 'seen', seen.map(row).join(''))
     + fold('gone', gone.length, gone.some((v) => v.movedTo) ? 'cancelled or moved' : 'cancelled', gone.map((v) => `<button class="pt-row x" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b>${esc(fullName(v))}</b><i class="pt-tag">${esc(v.movedTo ? movedLabel(v.movedTo, v.start).replace(/^Cancelled · moved/, 'moved') : 'cancelled')}</i></button>`).join(''));
   el.querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => { go('visits'); loadDay(b.dataset.day); }));
@@ -697,3 +716,7 @@ const TAG_IC = [[/lab/i, '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0
   [/insur|prior auth|auth/i, '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'], [/bill|pay|\$|balance|invoice/i, '<path d="M12 3v18M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.5 0-4 1.3-4 3s1.5 2.6 4 3.2 4.5 1.4 4.5 3.3-1.8 3.2-4.5 3.2c-2.2 0-3.9-.9-4.7-2.3"/>'],
   [/referr/i, '<path d="M5 12h12M13 7l5 5-5 5"/>'], [/record|chart|form|doc/i, '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'], [/back|later/i, '<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/>'], [/new/i, '<path d="M12 5v14M5 12h14"/>']];
 function tagIcon(tag) { const m = TAG_IC.find(([re]) => re.test(tag)); return m ? `<svg viewBox="0 0 24 24">${m[1]}</svg>` : ''; }
+
+// Bottom-row headings open their section, like the lanes (Patients → Schedule, RxNT Tasks → RxNT Tasks).
+document.querySelectorAll('#view-today .board4 .panel-head .ph').forEach((h) => { const p = h.closest('.panel');
+  const v = p.classList.contains('yourday') ? 'visits' : p.classList.contains('rxpanel') ? 'rx' : null; if (v) { h.title = 'Open'; h.onclick = () => goTodo(v); } });

@@ -260,14 +260,14 @@ $('side-sync').onclick = async () => { const b = $('side-sync'); if (b.classList
 function syncSmall() { $('sync-card').classList.remove('big'); $('sync-veil').classList.remove('show'); }
 $('sync-veil').onclick = syncSmall;
 // The status line opens the connection details (Settings → Connections).
-$('status-line').onclick = () => { go('settings'); setTimeout(() => typeof showSettingsTab === 'function' && showSettingsTab('connections'), 50); };
+// The status sits inside the activity pill; clicking the pill opens its list (no jump to Settings).
 async function syncEverything(only, opts = {}) {
   if (syncCardBusy) { if (opts.big) { $('sync-card').classList.add('big'); $('sync-veil').classList.add('show'); } return syncCardBusy; }
   const parts = SYNC_PARTS.filter(([k]) => !only || only.includes(k));
   const card = $('sync-card');
   // A new run cancels the previous run's hide timers and its click action.
   syncTimers.forEach(clearTimeout); syncTimers = []; card.onclick = null;
-  card.innerHTML = `<div class="sc-mark"><svg viewBox="-4 -4 142.5 138.5" aria-hidden="true"><defs><clipPath id="sc-clip">${MARK}</clipPath></defs>
+  card.innerHTML = `<div class="sc-mark"><svg viewBox="-4 -4 142.5 138.5" aria-hidden="true"><defs><clipPath id="sc-clip">${MARK}</clipPath><linearGradient id="sc-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8d86"/><stop offset="1" stop-color="#7c9a57"/></linearGradient></defs>
       <g class="sc-base">${MARK}</g><g clip-path="url(#sc-clip)"><g class="sc-fill" style="transform:translateY(131px)"><path class="sc-wave" d="M-140 0 q17.5 -7 35 0 t35 0 t35 0 t35 0 t35 0 t35 0 t35 0 t35 0 V140 H-140Z"/></g></g></svg></div>
     <div class="sc-body"><b class="sc-title">Syncing…</b><ul>${parts.map(([k, l]) => `<li data-k="${k}"><i></i><span>${l}</span><em></em></li>`).join('')}</ul><button class="btn small sc-keep" type="button">Keep Working</button></div>`;
   card.className = 'sync-card show' + (opts.big ? ' big' : '');
@@ -381,9 +381,13 @@ function paintZones() {
     : c.zones.map(([n, tz], i) => { const h = zoneNow(tz), late = h >= 18 || h < 8;
       return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
       + `<button class="dc-timer" id="dc-timer" title="Start a timer">${HOURGLASS}<span class="lbl">Timer</span></button>`;
+  const was = $('clock').classList.contains('timing');
   $('clock').classList.toggle('timing', !!st.running); $('clock').classList.toggle('paused', !!(st.running && st.paused));
+  // Clock → timer: the face warms to terracotta while the wedge sweeps open to the time left; back again on stop.
+  if (!!st.running !== was) { $('clock').classList.remove('to-timer', 'to-clock'); void $('clock').offsetWidth; $('clock').classList.add(st.running ? 'to-timer' : 'to-clock'); if (st.running) wedgeAnim = Date.now(); }
   if ($('dc-row').innerHTML !== html2) { $('dc-row').innerHTML = html2;
-    if ($('dc-add')) { $('dc-add').onclick = () => $('tm-add').click(); $('dc-pause').onclick = () => $('tm-pause').click(); $('dc-stop').onclick = () => $('tm-stop').click(); }
+    const tap = (b) => { b.classList.remove('tapped'); void b.offsetWidth; b.classList.add('tapped'); };
+    if ($('dc-add')) { $('dc-add').onclick = (e) => { tap(e.currentTarget); $('tm-add').click(); }; $('dc-pause').onclick = (e) => { tap(e.currentTarget); $('tm-pause').click(); }; $('dc-stop').onclick = (e) => { tap(e.currentTarget); $('tm-stop').click(); }; }
     $('dc-row').querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => zoneMenu(b, +b.dataset.z)));
     if ($('dc-timer')) $('dc-timer').onclick = (e) => timerMenu(e.currentTarget); }
 }
@@ -409,11 +413,14 @@ $('dial').onclick = () => { if (typeof tmLast !== 'undefined' && tmLast.running)
 $('dc-city').onclick = async () => { const c = clockCfg(); const n = await askText('Home city name (shown under the clock)', c.home, { ok: 'Save' }); if (n && n.trim()) { c.home = n.trim().slice(0, 24); saveClock(c); } };
 // The timer on the dial: a terracotta ring for the time left and the minutes in the lower half (bouncing in the last minute).
 // Timer on: the dial inverts — terracotta face, a darker wedge for the time left shrinking clockwise, porcelain hands.
+let wedgeAnim = 0;
 function paintDialTimer() {
   if (typeof tmUp !== 'undefined' && tmUp) return;
   const st = typeof tmLast !== 'undefined' ? tmLast : { running: false }, w = $('dl-wedge');
   if (!st.running) { w.setAttribute('d', ''); $('dl-left').textContent = ''; $('dl-left').classList.remove('last'); return; }
-  const frac = Math.max(0, Math.min(1, st.left / st.total)), s = Math.ceil(st.left / 1000), r = 47.2, a = frac * 2 * Math.PI;
+  let frac = Math.max(0, Math.min(1, st.left / st.total)); const s = Math.ceil(st.left / 1000), r = 47.2;
+  const k = (Date.now() - wedgeAnim) / 700; if (k < 1) { frac *= 1 - Math.pow(1 - k, 3); requestAnimationFrame(paintDialTimer); }
+  const a = frac * 2 * Math.PI;
   const x = (50 + r * Math.sin(a)).toFixed(2), y = (50 - r * Math.cos(a)).toFixed(2);
   w.setAttribute('d', frac >= .9999 ? `M50 ${50 - r}A${r} ${r} 0 1 1 49.99 ${50 - r}Z` : frac <= 0 ? '' : `M50 50L50 ${50 - r}A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x} ${y}Z`);
   $('dl-left').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('dl-left').classList.toggle('last', s <= 60 && !st.paused);

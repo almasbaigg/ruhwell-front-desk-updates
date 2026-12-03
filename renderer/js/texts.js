@@ -85,8 +85,16 @@ async function openThread(phone, keepDraft) {
       <div class="row-gap">${t.lastIn && !t.spam ? (t.needs ? `<button class="btn" id="tx-done">${I.check}Mark Done</button>` : t.doneAt ? `<span class="done-pill">${I.check}Done</span>` : '') : ''}${unknown ? `<button class="btn" id="tx-who">${I.user}Identify Number</button>` : ''}<div class="more-wrap"><button class="btn" id="tx-more">More ▾</button><div class="more-menu hidden" id="tx-menu"><button id="tx-unread">Mark Unread</button>${t.spam ? '<button id="tx-notspam">Not Spam</button><button id="tx-block">Block in RingRx</button>' : '<button id="tx-spam">Mark as Spam</button>'}</div></div></div></div>
     ${t.closer && !t.doneAt ? `<div class="receipt-line soft-hint">Probably no reply needed. <button class="link-btn" id="tx-closer-done">Mark Done</button></div>` : t.doneAt ? `<div class="receipt-line">${stamp('Done', t.doneAt)}</div>` : ''}
     <div class="convo-body" id="tx-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No texts yet.</p>'}</div>
-    ${rec && rec.dnt ? '<div class="convo-foot muted small">Marked do not text.</div>' : `<div class="convo-foot" id="tx-comp">${composerHTML(p, { rows: 3, placeholder: 'Write a reply…' })}<div class="row-gap foot-actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><span class="to-chip">To ${esc(fmtPhone(phone))}</span><button class="btn primary" id="tx-send">${I.send}Review Reply</button></div></div>`}`;
+    ${rec && rec.dnt ? '<div class="convo-foot dnt-foot"><span class="muted small">Marked do not text.</span><button class="btn small" id="tx-undnt">Allow Texts Again</button></div>' : `<div class="convo-foot" id="tx-comp">${composerHTML(p, { rows: 3, placeholder: 'Write a reply…' })}<div class="row-gap foot-actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><span class="to-chip">To ${esc(fmtPhone(phone))}</span><button class="btn primary" id="tx-send">${I.send}Review Reply</button></div></div>`}`;
   const body = $('tx-body'); body.scrollTop = body.scrollHeight;
+  // Undo "do not text" right here; a number that replied STOP goes to its contact page, which asks first.
+  if ($('tx-undnt')) $('tx-undnt').onclick = async () => {
+    if (await window.api.optOutStatus(phone)) { go('patients'); openPatient(rec); return; }
+    await window.api.updatePatient(rec.key, { dnt: false, dntReason: '' });
+    const i = patients.findIndex((x) => x.key === rec.key); if (i >= 0) Object.assign(patients[i], { dnt: false, dntReason: '' });
+    toast('Texts turned back on for this number', async () => { await window.api.updatePatient(rec.key, { dnt: true }); if (i >= 0) patients[i].dnt = true; openThread(phone); });
+    openThread(phone);
+  };
   if ($('tx-done')) $('tx-done').onclick = async () => { await window.api.markDone('t', phone); bumpDone(); toast('Marked done'); loadTexts(true); };
   if ($('tx-closer-done')) $('tx-closer-done').onclick = async () => { await window.api.markDone('t', phone); bumpDone(); toast('Marked done'); loadTexts(true); };
   if ($('tx-patient')) $('tx-patient').onclick = () => { go('patients'); openPatient(rec); };

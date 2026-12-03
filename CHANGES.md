@@ -1310,3 +1310,26 @@ Logged for later (not done yet):
 - Bottom row a little taller than the inbox lanes (about 42/58 of the space), and Checklist and Notes wider (Patients Today 27%, RxNT Tasks 23%, Checklist 25%, Notes 25%). When Patients Today is narrow, its Schedule link becomes just the arrow and "Updating…" just the spinner.
 - Next Up is one slim line (name, wait tag and the message on one row; smaller buttons) instead of wrapping to two lines.
 - Mac and Windows match: the page starts near the top on both (Windows used to keep a 40px strip); on Windows the header row leaves room on the right for the window buttons, and the header itself is where you drag the window.
+
+## 3.8.2 (Windows + Mac)
+- Settings → Accounts → RxNT shows the sign-in used (the email/username saved in the app), not the practice and doctor name. Patient Portal's heading says "RxNT portal · <that sign-in>" instead of "admin account".
+- Top bar no longer jumps: the activity pill has a fixed size and its own place, so status changes (Syncing… → Synced · just now) never move the buttons next to it.
+- Messages: a conversation marked do not text now has "Allow Texts Again" at the bottom (with Undo). If the number itself replied STOP, it opens the contact, which asks before turning texts back on.
+- Today panels clickable again: Patients and RxNT Tasks rows ignored clicks while "Updating…" showed (which in practice was most of the time). Rows lift on hover; the Patients and RxNT Tasks headings open their sections.
+- Patients panel always shows today (no more "Patients Monday"); after the last visit a small line says "Next visits: Monday, Dec 7 · 4" and opens that day.
+- Lane cards: at most 4 per lane, never cut off at the bottom; the hover preview opens from the card's own size and grows smoothly (moves up if it would run off the bottom), and fades away.
+- Lane icons grow and tilt a little on hover (the heading opens the section); the bottom row's icons are now the same coloured tiles (Patients teal, RxNT Tasks plum, Checklist sage, Notes gold).
+- The activity pill no longer jumps to Settings when clicked; it opens its list (recent jobs, Sync Now, Activity Log). The pill lifts on hover; the sync button turns.
+- Notes search: the × sits inside the box; the "Today" button is readable.
+- Timer buttons fixed (Almas, Dec 2): after the first press, +5 min / Pause / Stop stopped working (the feedback system locked the hidden timer buttons the clock presses for you). Each clock button now gives a small press and a soft ring when tapped; switching clock ↔ timer has a smooth turn, the face warming to terracotta while the wedge sweeps open.
+- The activity pill has one fixed place for the whole app: top-right corner (Windows: just left of the window buttons; Mac: far right). Page headers line up under it.
+- No strip of another colour at the top on Mac (the page reaches the top edge).
+- Lane cards: a smooth lift on hover; when a name or message is cut off, a floating card shows all of it over the card after a short pause (instead of the card expanding and breaking the lane).
+- Patients panel slimmer (24/24/26/26); after hours, when the next visits aren't tomorrow, it says "Next Visits · Mon, Dec 7" instead of "Patients Monday".
+- Notes: the hint text and your writing use a readable warm ink on the yellow page.
+- Sync card: lighter, the mark fills teal→sage, sage ticks, serif title, soft Keep Working button.
+- Today: inbox lanes and the bottom row back to 50/50 (Almas, Dec 2).
+- Windows: the right side of every header (with the activity pill at the far right) sits just under the minimise/maximise/close buttons instead of leaving an empty column for them.
+- Emails: earlier replies quoted at the bottom of a message fold behind "••• Show earlier messages" (no more thin column of nested quotes); the subject and Reply/Archive stay at the top while you scroll.
+- Sidebar: the open section is a soft teal wash instead of a white box; hover is smooth.
+- Schedule send button: icons drawn in teal (they showed as blank discs) and a fixed 36px height.

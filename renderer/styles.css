@@ -3132,12 +3132,10 @@ body.timeup-glow::after { content: ''; position: fixed; left: 0; right: 0; top: 
 .act-pill.docked { position: static !important; flex: none; }
 .act-pill.docked #jobs-dot .status-line, .act-pill.docked #jobs-dot .jd-t { max-width: 190px; }
 .today-hero .act-pill.docked { margin-left: auto; margin-right: 6px; }
-body.mac .content { margin-top: 14px !important; height: calc(100vh - 14px) !important; }
 body.mac #view-today .hero { margin-bottom: 10px !important; }
 body.mac .dragbar, body.mac:has(#shell:not(.hidden)) .dragbar { height: 14px; background: transparent !important; }
 body.mac .view > header { -webkit-app-region: drag; }
 body.mac .view > header button, body.mac .view > header input, body.mac .view > header select, body.mac .view > header label, body.mac .view > header .seg-toggle, body.mac .view > header a, .act-pill { -webkit-app-region: no-drag; }
-body.mac #view-today:not(.hidden) { height: calc(100vh - 50px) !important; }
 body.mac .split.comms { height: calc(100vh - 114px); }
 /* Bottom row a little taller than the inbox (42/58); Checklist and Notes wider (Almas, Dec 2) */
 #view-today .lanes:not(.all-clear-mode) { flex: 42 1 0 !important; }
@@ -3161,3 +3159,129 @@ body:not(.mac) .view > header { padding-right: 150px; box-sizing: border-box; }
 /* The pill: always the last thing on the right of the page header. */
 .today-hero .act-pill.docked { margin-left: 14px; margin-right: 0; }
 .today-hero #today-focus { margin-left: auto; }
+/* 3.8.2: inbox and our work 50/50; on Windows the header's right side sits just under the window buttons
+   (bottom-aligned) instead of leaving an empty column for them. */
+#view-today .lanes:not(.all-clear-mode) { flex: 1 1 0 !important; }
+#view-today .board.board3.board4 { flex: 1 1 0 !important; }
+body:not(.mac) .view > header { padding-right: 0 !important; align-items: flex-end !important; }
+body:not(.mac) .view > header > *:last-child { padding-bottom: 2px; }
+body:not(.mac) .view > header { min-height: 82px; }
+/* 3.8.2: no strip of another colour at the top (the page itself reaches the top edge). */
+.content { margin-top: 0 !important; padding-top: 20px !important; height: 100vh !important; box-sizing: border-box; background: var(--page); }
+/* Hover preview: the card stays put; a floating copy of it with the whole message appears over it. */
+.ln-item:hover p, .ln-item:focus-visible p { white-space: nowrap !important; overflow: hidden !important; }
+.ln-item:hover .lni-t b { white-space: nowrap !important; }
+.lni-peek { position: fixed; z-index: 960; pointer-events: none; box-sizing: border-box; padding: 10px 14px 12px; border-radius: 14px; background: linear-gradient(135deg, #fffdf9, #f8f3ea); border: 1px solid var(--card-edge); box-shadow: 0 18px 40px rgba(0,40,40,.18), 0 2px 6px rgba(0,40,40,.08); animation: peek-in .16s ease-out both; }
+@keyframes peek-in { from { opacity: 0; transform: translateY(2px) scale(.985); } to { opacity: 1; transform: none; } }
+.lni-peek b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ink); margin-bottom: 3px; }
+.lni-peek p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2, #3b4b4b); display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; word-break: break-word; }
+/* 3.8.2 */
+#view-today:not(.hidden) { height: calc(100vh - 60px) !important; }
+#view-today .board.board3.board4 { grid-template-columns: minmax(0, 24fr) minmax(0, 24fr) minmax(0, 26fr) minmax(0, 26fr) !important; }
+@media (max-width: 1250px) { #view-today .board.board3.board4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; } }
+@media (max-width: 1400px) { .view:not(#view-today) .act-pill.docked #jobs-dot:not(.job) .jd-idle { display: none; } .view:not(#view-today) .act-pill.docked #jobs-dot:not(.job) { padding: 0 6px !important; } }
+/* Lane cards: a smooth lift on hover */
+#view-today .ln-item { transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease, background-color .22s ease, border-color .22s ease !important; will-change: transform; }
+#view-today .ln-item:hover { transform: translateY(-2px) !important; box-shadow: 0 10px 22px rgba(0,40,40,.12), 0 2px 4px rgba(0,40,40,.06) !important; background-color: #fffdf9 !important; }
+#view-today .ln-item:active { transform: translateY(0) scale(.99) !important; transition-duration: .08s !important; }
+#view-today .ln-item .lni-more { opacity: .55; transition: opacity .2s; }
+#view-today .ln-item:hover .lni-more { opacity: 1; }
+/* Clock ↔ timer */
+.dial-clock.to-timer .dc-row > *, .dial-clock.to-clock .dc-row > * { animation: dc-in .35s cubic-bezier(.2,.8,.2,1) both; }
+.dial-clock .dc-row > *:nth-child(2) { animation-delay: .04s; } .dial-clock .dc-row > *:nth-child(3) { animation-delay: .08s; }
+@keyframes dc-in { from { opacity: 0; transform: translateY(4px) scale(.96); } to { opacity: 1; transform: none; } }
+.dial-clock.to-timer .dial, .dial-clock.to-clock .dial { animation: dial-turn .6s cubic-bezier(.2,.8,.2,1); }
+@keyframes dial-turn { 0% { transform: scale(1); } 40% { transform: scale(.94); } 100% { transform: scale(1); } }
+.dial .dl-face { transition: fill .6s ease, stroke .6s ease !important; }
+.dial line, .dial .dl-pin { transition: stroke .6s ease, fill .6s ease !important; }
+.dial-clock .dc-city, .dial-clock .dc-date { transition: opacity .3s ease; }
+/* 3.8.2: the activity pill's fixed home, the same on every page */
+.act-pill { position: fixed !important; top: 7px !important; right: 18px !important; z-index: 950; }
+body:not(.mac) .act-pill { right: 150px !important; }
+.act-pill #jobs-dot { height: 28px !important; }
+.act-pill .side-sync { width: 28px; height: 28px; }
+.act-pill #jobs-dot .status-line, .act-pill #jobs-dot .jd-t { max-width: 240px; }
+/* Page headers sit just under it: their buttons line up with the bottom of the title. */
+.view > header { align-items: flex-end !important; min-height: 82px; box-sizing: border-box; }
+body:not(.mac) .view > header { padding-right: 0 !important; }
+.today-hero #today-focus { margin-left: auto; margin-bottom: 0; }
+/* 3.8.2 clock buttons: a small press and a soft ring when tapped */
+.dc-btn, .dc-timer, .dc-zone { transition: transform .15s cubic-bezier(.2,.8,.2,1), background .2s, box-shadow .25s !important; }
+.dc-btn:active, .dc-timer:active, .dc-zone:active { transform: scale(.93) !important; box-shadow: 0 0 0 4px rgba(220,120,90,.18) !important; }
+.dc-btn.tapped { animation: dc-tap .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes dc-tap { 0% { box-shadow: 0 0 0 0 rgba(220,120,90,.35); } 100% { box-shadow: 0 0 0 10px rgba(220,120,90,0); } }
+.dial-clock.timing .dial { transition: transform .2s; } .dial-clock.timing .dial:active { transform: scale(.97); }
+/* Notes: readable hint text on the yellow page */
+.panel.notes textarea::placeholder, #nt-text::placeholder { color: rgba(96,82,52,.5) !important; font-style: italic; }
+.panel.notes textarea, #nt-text { color: #3a3424 !important; }
+/* Sync card: lighter, brand colours (the mark fills teal→sage; ticks sage), a count, a soft button */
+.sync-card { background: linear-gradient(145deg, #fffdf8, #f4efe5) !important; border: 1px solid var(--card-edge) !important; box-shadow: 0 24px 60px rgba(0,40,40,.18) !important; }
+.sc-base { fill: #e8f0ee !important; stroke: #cfe0dc !important; }
+.sc-wave { fill: url(#sc-grad) !important; }
+.sc-body li.ok i { background: #7c9a57 !important; border-color: #7c9a57 !important; }
+.sc-body li.run i { border-top-color: var(--teal) !important; }
+.sc-body li { color: var(--ink-2) !important; }
+.sc-title { font: 400 20px/1.2 var(--display) !important; color: var(--teal-ink) !important; }
+.sc-keep { border-radius: 999px !important; background: var(--teal-50) !important; color: var(--teal) !important; border: 1px solid var(--teal-100) !important; padding: 0 16px !important; height: 34px; font-weight: 700; }
+.sc-count { display: block; font-size: 12px; color: var(--muted); margin: -2px 0 8px; }
+/* Hover preview v2: opens from the card's own size and grows smoothly; fades away gently. */
+.lni-peek { animation: none !important; overflow: hidden; opacity: .0; transform: translateY(0); transition: max-height .26s cubic-bezier(.2,.8,.2,1), top .26s cubic-bezier(.2,.8,.2,1), opacity .18s ease, box-shadow .26s ease; box-shadow: 0 2px 6px rgba(0,40,40,.06) !important; }
+.lni-peek.open { opacity: 1; box-shadow: 0 18px 40px rgba(0,40,40,.18), 0 2px 6px rgba(0,40,40,.08) !important; }
+.lni-peek.closing { opacity: 0 !important; transition: opacity .14s ease !important; }
+.lni-peek p { -webkit-line-clamp: 9 !important; }
+#view-today .ln-items { gap: 8px !important; }
+/* 3.8.2 */
+.panel.refreshing .scroll { pointer-events: auto !important; opacity: .85 !important; }
+.pt-next { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 9px 12px; border: 1px dashed rgba(0,87,88,.25); border-radius: 11px; background: transparent; font: 600 12.5px var(--sans); color: var(--teal-deep); cursor: pointer; transition: background .2s, border-color .2s; }
+.pt-next:hover { background: var(--teal-50); border-color: rgba(0,87,88,.4); }
+.pt-next span { transition: transform .2s; } .pt-next:hover span { transform: translateX(3px); }
+.pt-row, .rxp-list .ln-item { cursor: pointer; transition: background .2s, transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s !important; }
+.pt-row:hover { transform: translateX(2px); }
+#view-today .rxp-list .ln-item:hover { transform: translateY(-2px) !important; box-shadow: 0 10px 22px rgba(0,40,40,.12) !important; background-color: #fffdf9 !important; }
+/* Lane and panel icons: grow a little on hover; the heading opens the section */
+.ln-head { cursor: pointer; }
+.ln-head .ln-ic, .board4 .panel-head .ph svg { transition: transform .28s cubic-bezier(.3,1.5,.5,1), box-shadow .28s ease; }
+.ln-head:hover .ln-ic { transform: scale(1.14) rotate(-5deg); box-shadow: 0 6px 14px rgba(0,40,40,.16); }
+.ln-head:hover b { text-decoration: underline; text-decoration-color: rgba(0,0,0,.18); text-underline-offset: 3px; }
+.ln-head:active .ln-ic { transform: scale(.96); }
+/* Notes search: the × sits inside the box on the right; "Today" button readable */
+.nt-search .search-box { position: relative; display: flex; align-items: center; padding-right: 34px !important; }
+.nt-search .ns-x { position: absolute !important; right: 6px; top: 50%; transform: translateY(-50%); width: 24px !important; height: 24px !important; display: grid; place-items: center; padding: 0 !important; line-height: 1; border-radius: 50%; }
+.nt-search .ns-x:hover { background: rgba(0,0,0,.06); }
+.nt-back { background: var(--teal) !important; color: #fff !important; }
+.nt-back.hidden { display: none !important; }
+/* Activity pill + sync button hover */
+#jobs-dot { transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s, background .3s, color .3s !important; }
+#jobs-dot:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,40,40,.14) !important; }
+#jobs-dot:active { transform: scale(.97); }
+.act-pill .side-sync { transition: transform .35s cubic-bezier(.3,1.4,.5,1), background .2s, box-shadow .2s; }
+.act-pill .side-sync:hover { transform: rotate(90deg); box-shadow: 0 4px 12px rgba(0,40,40,.14); }
+.act-pill .side-sync.spin svg { animation: spin 1s linear infinite; }
+/* Bottom-row icons: the same lively coloured tiles as the lanes, each in its panel's colour */
+#view-today .board4 .panel-head .ph svg { width: 30px !important; height: 30px !important; padding: 7px !important; box-sizing: border-box; border-radius: 10px !important; color: #fff !important; stroke: #fff !important; box-shadow: 0 3px 10px rgba(0,40,40,.16); }
+#view-today .board4 .yourday .ph svg { background: linear-gradient(145deg, #4fa39b, var(--teal)) !important; }
+#view-today .board4 .rxpanel .ph svg { background: linear-gradient(145deg, #a597c4, #6c5a8e) !important; }
+#view-today .board4 .checklist .ph svg { background: linear-gradient(145deg, #a6b78a, #6d8352) !important; }
+#view-today .board4 .notes .ph svg { background: linear-gradient(145deg, #e8c77c, #c49a3e) !important; }
+#view-today .board4 .panel-head .ph { cursor: pointer; }
+#view-today .board4 .panel-head .ph:hover svg { transform: scale(1.14) rotate(-5deg); box-shadow: 0 6px 14px rgba(0,40,40,.18); }
+#view-today .pt-row .pt-tag { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+@container (max-width: 330px) { #view-today .pt-row .pt-tag ~ .pt-tag { display: none; } }
+.dnt-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* The pill never changes size (status and job text change inside it), so nothing around it moves. */
+.act-pill #jobs-dot { width: 236px !important; max-width: 236px !important; min-width: 236px !important; justify-content: flex-start; }
+.act-pill #jobs-dot .jd-idle, .act-pill #jobs-dot .jd-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-pill #jobs-dot .status-line { max-width: 100% !important; }
+#jobs-dot.bump { animation: none !important; }
+/* Email reader: the subject and buttons stay at the top while you scroll the thread */
+#em-pane .em-read-head { position: sticky; top: 0; z-index: 3; background: linear-gradient(180deg, var(--porcelain, #fbf8f3) 85%, rgba(251,248,243,0)); padding-bottom: 10px; }
+/* Sidebar: the open section is a soft teal wash (no white box), smooth on hover */
+.sidebar .nav { transition: background .2s ease, color .2s ease; }
+.sidebar .nav:hover:not(.active) { background: rgba(0,87,88,.05) !important; }
+.sidebar .nav.active, .sidebar .nav.on { background: linear-gradient(90deg, rgba(0,87,88,.12), rgba(0,87,88,.04)) !important; box-shadow: none !important; color: var(--teal-deep) !important; font-weight: 700; }
+.sidebar .nav.active .nl { font-weight: 700; }
+/* Quiet send button: fixed height, icons drawn in teal (no white discs) */
+.send-split.quiet { height: 36px; align-items: stretch; }
+.send-split.quiet .send-btn, .send-split.quiet .type-btn { height: 100% !important; min-height: 0 !important; display: inline-flex !important; align-items: center; }
+.send-split.quiet svg { background: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; width: 15px !important; height: 15px !important; color: var(--teal-deep) !important; stroke: var(--teal-deep) !important; fill: none !important; stroke-width: 1.9; }
+.send-split.quiet .type-btn svg { width: 13px !important; height: 13px !important; }
