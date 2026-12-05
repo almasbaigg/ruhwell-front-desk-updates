@@ -3031,7 +3031,7 @@ body > .ln-item.lni-peek .lni-more { visibility: hidden; }
 body > .ln-item.lni-peek .lni-t { flex-wrap: wrap; min-width: 0; padding-right: 24px; }
 body > .ln-item.lni-peek .lni-t b { min-width: 0; color: var(--ink); white-space: normal; word-break: break-word; }
 body > .ln-item.lni-peek p { margin: 0; font-size: 12.5px; line-height: 1.4; color: #55615f; white-space: normal; word-break: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; overflow: hidden; }
-body > .ln-item.lni-peek.measure { height: auto !important; transition: none; }
+body > .ln-item.lni-peek.measure { height: auto !important; transition: none; interpolate-size: numeric-only; }
 /* ===== City menu ===== */
 #popover .zone-menu { padding: 6px; }
 #popover .zone-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 10px 0 6px; border-radius: 10px; text-align: left; font: 500 13.5px var(--sans); color: var(--ink); transition: background .15s ease; }
@@ -3142,3 +3142,17 @@ rw-thumb.seg-thumb { display: block; }
 .nt-search .search-box { position: relative; }
 .nt-search .ns-x { position: absolute !important; right: 8px !important; top: 50% !important; transform: translateY(-50%) !important; margin: 0 !important; width: 24px !important; height: 24px !important; display: grid !important; place-items: center !important; padding: 0 !important; line-height: 1 !important; }
 @container (max-width: 420px) { #fresh-visits { display: none !important; } }
+/* One switch, everywhere: Texts | Portal in the lane and Texts | Patient Portal on the page slide the same way */
+.ln-switch, .msg-switch { position: relative; isolation: isolate; display: grid !important; grid-template-columns: 1fr 1fr; gap: 0; padding: 3px !important; border-radius: 12px; background: rgba(0,73,74,.07); }
+.ln-switch::before, .msg-switch::before { content: ''; position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 9px; background: #fffdf9; box-shadow: 0 1px 3px rgba(0,40,40,.1), 0 4px 10px rgba(0,40,40,.06); transition: translate .38s var(--spring); }
+.ln-switch[data-on="portal"]::before, .msg-switch[data-on="portal"]::before { translate: 100% 0; }
+.ln-switch button, .ln-switch button.on, .msg-switch button, .msg-switch button.on { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; animation: none !important; transition: color .25s ease; }
+.ln-switch button.on, .msg-switch button.on { color: var(--teal-deep); }
+.ln-switch::before, .msg-switch::before { transition: translate .36s cubic-bezier(.3,1.25,.5,1); }
+/* Notes: no separate Today button (the date opens the calendar, which has Today) */
+#nt-back { display: none !important; }
+.nt-search .ns-x svg { width: 14px; height: 14px; display: block; }
+@keyframes press-in-big { to { scale: .992; } }
+@keyframes press-out-big { from { scale: .992; } to { scale: 1; } }
+.press-big.is-pressing { animation: press-in-big .1s var(--glide) forwards !important; }
+.press-big.was-pressed { animation: press-out-big .25s var(--glide) both !important; }

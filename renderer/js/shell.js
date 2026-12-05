@@ -380,6 +380,7 @@ function paintZones() {
   const html2 = st.running ? `<button class="dc-btn" id="dc-add" title="Add 5 minutes">+5 min</button><button class="dc-btn" id="dc-pause">${st.paused ? 'Resume' : 'Pause'}</button><button class="dc-btn stop" id="dc-stop">Stop</button>`
     : c.zones.map(([n, tz], i) => { const h = zoneNow(tz), late = h >= 18 || h < 8;
       return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
+      + (c.zones.length ? '' : `<button class="dc-zone dc-addcity" id="dc-addcity" title="Show another city's time"><small>City</small><b>+ Add</b></button>`)
       + `<button class="dc-timer" id="dc-timer" title="Start a timer">${HOURGLASS}<span class="lbl">Timer</span></button>`;
   const was = $('clock').classList.contains('timing');
   $('clock').classList.toggle('timing', !!st.running); $('clock').classList.toggle('paused', !!(st.running && st.paused));
@@ -389,7 +390,8 @@ function paintZones() {
     const tap = (b) => { b.classList.remove('tapped'); void b.offsetWidth; b.classList.add('tapped'); };
     if ($('dc-add')) { $('dc-add').onclick = (e) => { tap(e.currentTarget); $('tm-add').click(); }; $('dc-pause').onclick = (e) => { tap(e.currentTarget); $('tm-pause').click(); }; $('dc-stop').onclick = (e) => { tap(e.currentTarget); $('tm-stop').click(); }; }
     $('dc-row').querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => zoneMenu(b, +b.dataset.z)));
-    if ($('dc-timer')) $('dc-timer').onclick = (e) => timerMenu(e.currentTarget); }
+    if ($('dc-timer')) $('dc-timer').onclick = (e) => timerMenu(e.currentTarget);
+    if ($('dc-addcity')) $('dc-addcity').onclick = (e) => { const c2 = clockCfg(); c2.zones.push(['Las Vegas', 'America/Los_Angeles']); saveClock(c2); setTimeout(() => { const z = document.querySelector('.dc-zone[data-z="' + (c2.zones.length - 1) + '"]'); if (z) zoneMenu(z, c2.zones.length - 1); }, 60); }; }
 }
 // City menu (Almas, Dec 5): a short list with each city's time now, the current one ticked; "Other city…" finds any
 // other; adding a second city and removing sit apart at the bottom.
@@ -409,7 +411,7 @@ function zoneMenu(btn, i) {
     const q = await askText('Which city? (for example Dubai, Toronto, Karachi)', '', { ok: 'Use This City' }); if (!q || !q.trim()) return;
     const hit = findCity(q.trim()); if (!hit) { toast(`Couldn't find a time zone for "${q.trim()}". Try a bigger city nearby.`, null, 'bad'); return; } set(hit[0], hit[1]); };
   const add = P.querySelector('[data-a="add"]'); if (add) add.onclick = () => { c.zones.push(['New York', 'America/New_York']); hidePopover(); P.style.width = ''; saveClock(c); };
-  P.querySelector('[data-a="rm"]').onclick = () => { c.zones.splice(i, 1); hidePopover(); P.style.width = ''; saveClock(c); };
+  P.querySelector('[data-a="rm"]').onclick = () => { const gone = c.zones.splice(i, 1)[0]; hidePopover(); P.style.width = ''; saveClock(c); toast(`Removed ${gone[0]}`, () => { const c3 = clockCfg(); c3.zones.splice(i, 0, gone); saveClock(c3); }); };
 }
 // Any city: the known list first, then every time zone name the computer knows (e.g. "Toronto" → America/Toronto).
 function findCity(q) {

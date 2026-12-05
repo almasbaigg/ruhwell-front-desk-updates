@@ -241,7 +241,7 @@ const LANES_ALL = [
 ];
 // Top row = the inbox (what came in). RxNT Tasks is our own work, so it sits in the bottom row with Patients Today.
 const LANES = LANES_ALL.filter((L) => L.k !== 'rxnt');
-let msgTab = null;   // Messages lane: 'text' or 'portal' (null = whichever has the longest wait)
+let msgTab = null, lnSwPrev = null;   // Messages lane: 'text' or 'portal' (null = whichever has the longest wait)
 const LANE_BADGE = { calls: 'nb-calls', texts: 'nb-texts', faxes: 'nb-faxes', rxnt: 'nb-rx', emails: 'nb-emails' };
 // Rough minutes each kind of item takes, for "about 15 min to catch up" (rounded so it feels doable).
 const MINS = { call: 3, text: 2, email: 3, fax: 1.5, rx: 2, portal: 2, change: 2, batch: 3, fix: 2 };
@@ -339,7 +339,7 @@ function paintLanes(d, counts) {
       const oldest = (a) => Math.min(...a.filter((i) => !i.info).map((i) => +new Date(i.at || Date.now())), Infinity);
       const tab = msgTab || (pm.length && (!tx.length || oldest(pm) < oldest(tx)) ? 'portal' : 'text');
       all = tab === 'portal' ? pm : tx; view = tab === 'portal' ? 'portal' : 'texts';
-      sw = `<div class="ln-switch" role="tablist"><button data-tab="text" class="${tab === 'text' ? 'on' : ''}">Texts <i>${tx.filter((i) => !i.info).length}</i></button><button data-tab="portal" class="${tab === 'portal' ? 'on' : ''}">Portal <i>${pm.length}</i></button></div>`; }
+      sw = `<div class="ln-switch" role="tablist" data-on="${lnSwPrev || tab}" data-to="${tab}"><button data-tab="text" class="${tab === 'text' ? 'on' : ''}">Texts <i>${tx.filter((i) => !i.info).length}</i></button><button data-tab="portal" class="${tab === 'portal' ? 'on' : ''}">Portal <i>${pm.length}</i></button></div>`; }
     const list = all.sort((a, b) => (a.info ? 1 : 0) - (b.info ? 1 : 0)).slice(0, 10);
     const emptyTab = L.k === 'texts' && !list.length ? `<div class="ln-empty">${I.check}<span>${view === 'portal' ? 'No portal messages waiting' : 'No texts waiting'}</span></div>` : '';   // trimmed to what fits after drawing (fitLanes)
     const shown = all.filter((i) => !i.info).length;
@@ -350,7 +350,10 @@ function paintLanes(d, counts) {
   requestAnimationFrame(fitLanes);
   if (first && !reduce) el.classList.add('enter');
   el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => goTodo(b.dataset.view)));
-  el.querySelectorAll('.ln-switch [data-tab]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); msgTab = b.dataset.tab; laneForce = true; paintLanes(d, counts); }));
+  el.querySelectorAll('.ln-switch [data-tab]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); if (b.classList.contains('on')) return; msgTab = b.dataset.tab; laneForce = true; paintLanes(d, counts);
+    const items = el.querySelector('.ln-texts .ln-items, [data-lane="texts"] .ln-items'); if (items) { items.classList.remove('swap-in'); void items.offsetWidth; items.classList.add('swap-in'); } }));
+  // The thumb starts where it was and slides to the chosen tab (same motion as every other switch).
+  el.querySelectorAll('.ln-switch[data-to]').forEach((w) => { lnSwPrev = w.dataset.to; if (w.dataset.on !== w.dataset.to) requestAnimationFrame(() => requestAnimationFrame(() => { w.dataset.on = w.dataset.to; })); });
   bindLaneItems(el, d);
 }
 
@@ -376,7 +379,7 @@ function bindLaneItems(scope, d) {
       Object.assign(pk.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
       pk.dataset.h = r.height; pk.dataset.top = r.top;
       document.body.appendChild(pk);
-      pk.classList.add('measure'); const full = pk.scrollHeight; pk.classList.remove('measure');
+      const m = pk.cloneNode(true); m.classList.add('measure'); m.style.visibility = 'hidden'; document.body.appendChild(m); const full = m.offsetHeight; m.remove(); void pk.offsetHeight;   // measured on a hidden copy, so the real one only ever animates between two fixed heights
       const room = innerHeight - 10, top = r.top + full > room ? Math.max(10, room - full) : r.top;
       requestAnimationFrame(() => { if (!pk) return; pk.classList.add('open'); pk.style.height = full + 'px'; pk.style.top = top + 'px'; });
     }, 380); };

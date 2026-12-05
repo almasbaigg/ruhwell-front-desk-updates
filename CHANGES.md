@@ -2,6 +2,12 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
+- Theme separation (Almas, Dec 5: styling, animation and theme must stand alone and not break when features change). Next build, nothing new in it:
+  1. Split the one style file into: theme.css (colours, fonts, the 3 shadow levels, radii, motion curves/durations — the only place these values live), motion.css (every animation and transition, built only from theme values), components.css (how each kind of thing looks: buttons, cards, lanes, menus, tabs, panels), and per-screen layout files (only positions and sizes, no colours/shadows/animations).
+  2. Move every old animation, transition and shadow into motion/theme, deleting what the new system already covers.
+  3. A guard test that fails the build if feature code or a screen's layout file sets its own colour, shadow, animation or transition, or uses !important outside the theme files.
+  4. Checked with before/after screenshots and frame-by-frame recordings.
+STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only.
 - RxNT Portal reply confirmed working (Almas, Dec 2). Next: start a new portal message to any patient (patient picker → write → Review → Send), once RxNT's "new conversation" call is found the same way.
 - Today refresh updates rows in place (keeps scroll/focus while a lane is hovered) — left from the ChatGPT UI review. Keyboard focus trap / arrow keys in menus dropped (Almas, Dec 2: not wanted).
 - Schedule page scrolls a few pixels inside its content at every window size (seen in the layout sweep; was there before 3.8.0).
@@ -1393,4 +1399,12 @@ Logged for later (not done yet):
 - Notes: the arrows step one day at a time (no longer jump back to today); the day shows at least "Fri 4" on narrow panels (Today button hides there; it's in the date menu); Pin removed; the search × sits centred inside the box.
 - "Patients Today" renamed "Visits & Follow-ups" (it holds today's visits and what we owe patients in writing: welcomes, new-time offers, reminders, review requests for seen patients).
 - All motion uses only movement and fading (smooth on Windows); people who switch motion off in their system get none.
+
+## 3.9.1 (Windows + Mac)
+- Clock: with no cities left there was no way to add one back (Almas removed both). Now a "City + Add" box sits next to Timer when there are none (adds Las Vegas and opens the city menu); removing a city has Undo.
+- Messages lane switch (Texts | Portal) slides exactly like the page switch and the tab pills; the lane's list glides in when switching.
+- Lane card hover: the full-text card now grows open smoothly (it was measured on itself, which skipped the opening motion; it now measures a hidden copy). Closing already shrank smoothly.
+- Big rows and cards (Calls, RxNT, Later rows, lane cards) press gently with no overshoot, so they never grow past their list's edges (the clipped Calls row). Small buttons keep the spring.
+- Notes: the separate Today button removed (the date opens the calendar, which has Today); the search × is now an icon centred in the box (the × character sat low).
+- Kept: the spring as sections open (Almas likes it).
 

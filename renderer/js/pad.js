@@ -206,7 +206,7 @@ $('nt-find').onclick = () => {
   if (box) { box.remove(); $('nt-find').classList.remove('on'); return; }
   $('nt-find').classList.add('on');
   box = document.createElement('div'); box.className = 'nt-search';
-  box.innerHTML = `<label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ns-q" placeholder="Search notes" autocomplete="off"><button class="icon-btn ns-x" title="Close">×</button></label><div id="ns-list"></div>`;
+  box.innerHTML = `<label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ns-q" placeholder="Search notes" autocomplete="off"><button class="icon-btn ns-x" title="Close">${I.x}</button></label><div id="ns-list"></div>`;
   const head = card.querySelector('.panel-head') || card.firstElementChild; head.after(box);
   const close = () => { box.remove(); $('nt-find').classList.remove('on'); };
   box.querySelector('.ns-x').onclick = (e) => { e.preventDefault(); close(); };

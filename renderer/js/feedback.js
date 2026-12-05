@@ -155,7 +155,8 @@ new MutationObserver(() => { if ($('jobs-pane')) placeUnderPill(); }).observe(do
 { const PRESSABLE = 'button, .btn, [role="button"], .ln-item, .pt-row, .nav, .trow-btn, .call-row, .cat-chip, .lp-row';
   let held = null;
   document.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; const el = e.target.closest(PRESSABLE); if (!el || el.disabled || el.closest('.lni-peek')) return;
-    held = el; el.classList.remove('was-pressed'); el.classList.add('is-pressing'); }, true);
+    // Big rows and cards press gently (no overshoot), so they never grow past their list's edges.
+    el.classList.toggle('press-big', el.offsetWidth > 260); held = el; el.classList.remove('was-pressed'); el.classList.add('is-pressing'); }, true);
   const release = () => { const el = held; held = null; if (!el) return; el.classList.remove('is-pressing'); void el.offsetWidth; el.classList.add('was-pressed');
     setTimeout(() => el.classList.remove('was-pressed'), 420); };
   document.addEventListener('pointerup', release, true); document.addEventListener('pointercancel', release, true);
