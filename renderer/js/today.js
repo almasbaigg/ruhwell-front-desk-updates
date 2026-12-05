@@ -361,22 +361,26 @@ function laneItemHTML(it, prevKeys) {
         ${it.key || it.done || it.doneHere ? `<button class="lni-more" title="More" aria-label="More options">⋯</button>` : ''}</div>`;
 }
 function bindLaneItems(scope, d) {
-  // Hover (after a short pause): if the name or preview is cut off, a floating copy shows all of it over the card.
+  // Hover (after a short pause): if the name or preview is cut off, an exact copy of the card opens over it and
+  // grows to show everything; on leaving it shrinks back to the card's size and only then disappears, so there's
+  // never a fade with two layers of text showing through each other.
   scope.querySelectorAll('.ln-item').forEach((row) => {
-    let t = null; const kill = () => { clearTimeout(t); document.querySelectorAll('.lni-peek').forEach((x) => { x.classList.add('closing'); x.style.maxHeight = ''; setTimeout(() => x.remove(), 160); }); };
-    row.onmouseenter = () => { kill(); t = setTimeout(() => {
-      const p = row.querySelector('p'), b = row.querySelector('.lni-t b'); if (!p || !row.isConnected) return;
+    let t = null, pk = null;
+    const close = () => { clearTimeout(t); const el = pk; pk = null; if (!el) return;
+      el.classList.remove('open'); el.style.height = el.dataset.h + 'px'; el.style.top = el.dataset.top + 'px';
+      const done = () => el.remove(); el.addEventListener('transitionend', done, { once: true }); setTimeout(done, 300); };
+    row.onmouseenter = () => { close(); t = setTimeout(() => {
+      const p = row.querySelector('p'), b = row.querySelector('.lni-t b'); if (!p || !row.isConnected || !row.matches(':hover')) return;
       if (p.scrollWidth <= p.clientWidth + 1 && (!b || b.scrollWidth <= b.clientWidth + 1)) return;
-      const r = row.getBoundingClientRect(), pk = document.createElement('div'); pk.className = 'lni-peek';
-      pk.innerHTML = `<b></b><p></p>`; pk.querySelector('b').textContent = b ? b.textContent : ''; pk.querySelector('p').textContent = p.textContent;
-      pk.style.left = r.left + 'px'; pk.style.top = r.top + 'px'; pk.style.width = r.width + 'px'; pk.style.maxHeight = r.height + 'px';
+      const r = row.getBoundingClientRect(); pk = row.cloneNode(true); pk.classList.add('lni-peek'); pk.removeAttribute('data-key');
+      Object.assign(pk.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      pk.dataset.h = r.height; pk.dataset.top = r.top;
       document.body.appendChild(pk);
-      // It opens from the card's own size: grows smoothly to show everything, and moves up if it would run off the bottom.
-      const full = pk.scrollHeight, room = innerHeight - 10;
-      const top = r.top + full > room ? Math.max(10, room - full) : r.top;
-      requestAnimationFrame(() => { pk.classList.add('open'); pk.style.maxHeight = full + 'px'; pk.style.top = top + 'px'; });
+      pk.classList.add('measure'); const full = pk.scrollHeight; pk.classList.remove('measure');
+      const room = innerHeight - 10, top = r.top + full > room ? Math.max(10, room - full) : r.top;
+      requestAnimationFrame(() => { if (!pk) return; pk.classList.add('open'); pk.style.height = full + 'px'; pk.style.top = top + 'px'; });
     }, 380); };
-    row.onmouseleave = kill; row.addEventListener('mousedown', kill);
+    row.onmouseleave = close; row.addEventListener('mousedown', () => { clearTimeout(t); if (pk) { pk.remove(); pk = null; } });
   });
   scope.querySelectorAll('.ln-item').forEach((row) => {
     const it = d.items.find((x) => x.key === row.dataset.key); if (!it) return;
@@ -500,7 +504,7 @@ async function paintDay(d, dayItems) {
   // Always today (Almas, Dec 2: no jumping to another day). After the last visit, a small line points to the next day with visits.
   const nextDay = Object.keys(range).sort().find((k) => k > ymd() && tdItems(k).some((v) => category(v) !== 'cancelled'));
   const isT = day === ymd(), lab = isT ? 'Today' : day === addDays(ymd(), 1) ? 'Tomorrow' : '· ' + parseYmd(day).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-  const h2 = document.querySelector('.yourday .ph'); if (h2) h2.lastChild.textContent = isT || lab === 'Tomorrow' ? `Patients ${lab}` : `Next Visits ${lab}`;
+  const h2 = document.querySelector('.yourday .ph'); if (h2) h2.lastChild.textContent = 'Visits & Follow-ups';
   const vs = tdItems(day).slice().sort((a, b) => new Date(a.start) - new Date(b.start));
   linkMoves(vs, Object.values(range).flatMap((x) => x.items || []));
   // (1) To send

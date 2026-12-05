@@ -364,13 +364,13 @@ $('update-ready').onclick = () => window.api.updateRestart();
    other cities in sage boxes (deep teal after 6 PM there), and the timer living in the dial: a terracotta ring that
    shrinks, the time left in the lower half, and a terracotta "Timer" pill (hourglass + "left") so it never reads as
    another city's time. Brand colours only. ---------- */
-const CITIES = [['Las Vegas', 'America/Los_Angeles'], ['Los Angeles', 'America/Los_Angeles'], ['Phoenix', 'America/Phoenix'], ['Denver', 'America/Denver'], ['Chicago', 'America/Chicago'], ['New York', 'America/New_York'], ['Honolulu', 'Pacific/Honolulu'], ['London', 'Europe/London'], ['Dubai', 'Asia/Dubai'], ['Lahore', 'Asia/Karachi'], ['Delhi', 'Asia/Kolkata']];
+const CITIES = [['Las Vegas', 'America/Los_Angeles'], ['Los Angeles', 'America/Los_Angeles'], ['Phoenix', 'America/Phoenix'], ['Denver', 'America/Denver'], ['Chicago', 'America/Chicago'], ['New York', 'America/New_York'], ['Honolulu', 'Pacific/Honolulu'], ['London', 'Europe/London'], ['Dubai', 'Asia/Dubai'], ['Lahore', 'Asia/Karachi'], ['Karachi', 'Asia/Karachi'], ['Islamabad', 'Asia/Karachi'], ['Delhi', 'Asia/Kolkata'], ['Toronto', 'America/Toronto'], ['Houston', 'America/Chicago'], ['Dallas', 'America/Chicago'], ['Seattle', 'America/Los_Angeles'], ['Riyadh', 'Asia/Riyadh'], ['Paris', 'Europe/Paris']];
 const HOURGLASS = '<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>';
 const clockCfg = () => { const c = (typeof settings !== 'undefined' && settings && settings.clock) || {}; return { home: c.home || 'College Station', zones: Array.isArray(c.zones) ? c.zones.slice(0, 2) : [['Las Vegas', 'America/Los_Angeles']] }; };
 async function saveClock(c) { await window.api.setSettings({ clock: c }); settings = await window.api.getSettings(); paintClock(); }
 (() => { let t = ''; for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, q = false, hr = i % 5 === 0, r1 = hr ? 40.2 : 42.4;
   t += `<line class="${q ? 'tq' : hr ? 'th' : 'tm'}" x1="${(50 + r1 * Math.sin(a)).toFixed(2)}" y1="${(50 - r1 * Math.cos(a)).toFixed(2)}" x2="${(50 + 44.6 * Math.sin(a)).toFixed(2)}" y2="${(50 - 44.6 * Math.cos(a)).toFixed(2)}"/>`; }
-  $('dl-ticks').innerHTML = t; const C = 2 * Math.PI * 46.8; $('dl-timer').style.strokeDasharray = C; $('dl-timer').dataset.c = C; })();
+  $('dl-ticks').innerHTML = t; })();
 const zoneNow = (tz) => { const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false }).formatToParts(new Date()); return +p.find((x) => x.type === 'hour').value % 24; };
 function paintZones() {
   if (typeof tmUp !== 'undefined' && tmUp) return;   // "Time's up" owns the dial until +5 min or Done
@@ -391,14 +391,32 @@ function paintZones() {
     $('dc-row').querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => zoneMenu(b, +b.dataset.z)));
     if ($('dc-timer')) $('dc-timer').onclick = (e) => timerMenu(e.currentTarget); }
 }
+// City menu (Almas, Dec 5): a short list with each city's time now, the current one ticked; "Other city…" finds any
+// other; adding a second city and removing sit apart at the bottom.
+const CITY_SHORT = ['Las Vegas', 'Los Angeles', 'Chicago', 'New York', 'Lahore', 'London'];
 function zoneMenu(btn, i) {
-  const c = clockCfg(), P = $('popover'), r = btn.getBoundingClientRect();
-  P.innerHTML = `<div class="menu zone-menu"><div class="menu-title">City</div>${CITIES.map(([n, tz]) => `<button data-c="${esc(n)}|${tz}" class="${c.zones[i] && c.zones[i][0] === n ? 'on' : ''}">${esc(n)}</button>`).join('')}
-    ${c.zones.length < 2 ? '<hr><button data-a="add">Add Another City</button>' : ''}<hr><button data-a="rm">Remove This City</button></div>`;
-  P.style.width = '200px'; P.style.left = `${Math.max(8, r.left)}px`; P.style.top = `${Math.min(r.bottom + 6, innerHeight - 380)}px`; P.classList.remove('hidden');
-  P.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { const [n, tz] = b.dataset.c.split('|'); c.zones[i] = [n, tz]; hidePopover(); P.style.width = ''; saveClock(c); }));
+  const c = clockCfg(), P = $('popover'), r = btn.getBoundingClientRect(), cur = c.zones[i] && c.zones[i][0];
+  const list = CITY_SHORT.map((n) => CITIES.find((x) => x[0] === n)).filter(Boolean);
+  if (cur && !list.some((x) => x[0] === cur)) list.unshift(c.zones[i]);
+  const tnow = (tz) => { try { return new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
+  P.innerHTML = `<div class="menu zone-menu">${list.map(([n, tz]) => `<button data-c="${esc(n)}|${tz}" class="${cur === n ? 'on' : ''}"><span class="zm-tick">${cur === n ? I.check : ''}</span><span class="zm-n">${esc(n)}</span><small>${esc(tnow(tz))}</small></button>`).join('')}
+    <button data-a="other"><span class="zm-tick"></span><span class="zm-n">Other city…</span></button>
+    <hr>${c.zones.length < 2 ? '<button data-a="add"><span class="zm-tick">+</span><span class="zm-n">Add a second city</span></button>' : ''}<button data-a="rm" class="zm-rm"><span class="zm-tick"></span><span class="zm-n">Remove ${esc(cur || '')}</span></button></div>`;
+  P.style.width = '230px'; P.style.left = `${Math.max(8, r.left)}px`; P.style.top = `${Math.max(8, Math.min(r.bottom + 6, innerHeight - 360))}px`; P.classList.remove('hidden');
+  const set = (n, tz) => { c.zones[i] = [n, tz]; hidePopover(); P.style.width = ''; saveClock(c); };
+  P.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { const [n, tz] = b.dataset.c.split('|'); set(n, tz); }));
+  P.querySelector('[data-a="other"]').onclick = async () => { hidePopover(); P.style.width = '';
+    const q = await askText('Which city? (for example Dubai, Toronto, Karachi)', '', { ok: 'Use This City' }); if (!q || !q.trim()) return;
+    const hit = findCity(q.trim()); if (!hit) { toast(`Couldn't find a time zone for "${q.trim()}". Try a bigger city nearby.`, null, 'bad'); return; } set(hit[0], hit[1]); };
   const add = P.querySelector('[data-a="add"]'); if (add) add.onclick = () => { c.zones.push(['New York', 'America/New_York']); hidePopover(); P.style.width = ''; saveClock(c); };
   P.querySelector('[data-a="rm"]').onclick = () => { c.zones.splice(i, 1); hidePopover(); P.style.width = ''; saveClock(c); };
+}
+// Any city: the known list first, then every time zone name the computer knows (e.g. "Toronto" → America/Toronto).
+function findCity(q) {
+  const k = q.toLowerCase(), known = CITIES.find(([n]) => n.toLowerCase() === k); if (known) return known;
+  let zones = []; try { zones = Intl.supportedValuesOf('timeZone'); } catch {}
+  const z = zones.find((tz) => tz.split('/').pop().replace(/_/g, ' ').toLowerCase() === k) || zones.find((tz) => tz.toLowerCase().includes(k.replace(/ /g, '_')));
+  if (!z) return null; const name = q.replace(/\b\w/g, (m) => m.toUpperCase()).slice(0, 18); return [name, z];
 }
 function timerMenu(btn) {
   const st = typeof tmLast !== 'undefined' ? tmLast : { running: false };
@@ -474,11 +492,15 @@ setInterval(() => window.api.updateStatus().then(updateCard).catch(() => {}), 36
 /* Messages (Almas, Dec 2): one sidebar entry; a switch at the top of the page moves between Texts and Patient Portal,
    each with its own count. */
 const msgCounts = { texts: 0, portal: 0 };
+// Texts | Patient Portal: one switch, same size on both pages; the white thumb slides from the old side to the new.
+let msgPrev = null;
 function paintMsgSwitch(v) {
-  v = v || (typeof view !== 'undefined' ? view : '');
+  v = v || (typeof view !== 'undefined' ? view : ''); const from = msgPrev && msgPrev !== v ? msgPrev : v; msgPrev = v;
   for (const id of ['tx-msgsw', 'pm-msgsw']) { const el = $(id); if (!el) continue;
+    el.dataset.on = from;
     el.innerHTML = `<button data-v="texts" class="${v === 'texts' ? 'on' : ''}">Texts${msgCounts.texts ? ` <i>${msgCounts.texts}</i>` : ''}</button><button data-v="portal" class="${v === 'portal' ? 'on' : ''}">Patient Portal${msgCounts.portal ? ` <i>${msgCounts.portal}</i>` : ''}</button>`;
-    el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { if (b.dataset.v !== view) go(b.dataset.v); })); }
+    el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { if (b.dataset.v !== view) go(b.dataset.v); }));
+    if (from !== v) requestAnimationFrame(() => requestAnimationFrame(() => { el.dataset.on = v; })); }
 }
 // Each section's subtitle names the account it reads (Almas, Dec 2): Doximity sign-in, RingRx login, Gmail address.
 function paintAccountNames(st) {

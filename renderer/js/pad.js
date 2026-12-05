@@ -124,7 +124,7 @@ async function loadNotes(day) {
   if (seq !== ntSeq || want !== ntDay) return;   // a newer page was asked for meanwhile
   ntPage = page;
   if (!ntPending && (document.activeElement !== $('nt-text') || day)) $('nt-text').value = ntPage.text || '';
-  $('nt-day').textContent = dayTitle(ntDay, ntPage.title);
+  { const pw = document.querySelector('#view-today .panel.notes'); const narrow = pw && pw.offsetWidth < 360; $('nt-day').textContent = narrow && !ntPage.title && ntDay !== todayKey() ? (parseYmd(ntDay).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + parseYmd(ntDay).getDate()) : dayTitle(ntDay, ntPage.title); }
   $('nt-pin').classList.toggle('on', !!ntPage.pinned);
   $('nt-next').disabled = ntDay >= todayKey();
   const pins = ntPage.days.filter((d) => d.pinned && d.day !== ntDay);
@@ -136,10 +136,8 @@ async function loadNotes(day) {
 }
 // Earlier/later: jumps to the next day that has notes (or today).
 function stepDay(dir) {
-  const days = (ntPage.days || []).map((d) => d.day).filter((d) => /^\d{4}-/.test(d)).sort();
-  const t = todayKey(), all = [...new Set([...days, t])].sort(), i = all.indexOf(ntDay);
-  const next = dir < 0 ? (i > 0 ? all[i - 1] : addDays(ntDay, -1)) : all[i + 1] || t;
-  loadNotes(next > t ? t : next);
+  // One day at a time (Almas, Dec 5), never past today.
+  const t = todayKey(), next = addDays(ntDay, dir); loadNotes(next > t ? t : next);
 }
 $('nt-prev').onclick = () => stepDay(-1);
 $('nt-next').onclick = () => stepDay(1);

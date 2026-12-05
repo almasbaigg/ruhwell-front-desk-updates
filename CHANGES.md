@@ -1377,3 +1377,20 @@ Logged for later (not done yet):
 - Small intended change: a lane card that's marked done now fades out instead of vanishing.
 - The checking tools are kept in tools/ (not part of the app) so every release can be compared the same way.
 
+## 3.9.0 (Windows + Mac) — Depth & Motion, plus fixes
+- Clock: the thick dark ring around the dial in 3.8.6 is gone (an unused timer ring lost its hiding rule in the cleanup; the ring itself is now removed). The cleanup checks now include the clock area (hands and times held still) so this can't slip through again.
+- City menu: short list (Las Vegas, Los Angeles, Chicago, New York, Lahore, London) with each city's time now and the current one ticked; "Other city…" finds any city by name; "Remove <city>" in terracotta at the bottom; no "City" title. With two cities, both fit (Timer shows as its icon) instead of "Las Veg… 1:52 PN".
+- Lane card full-text preview rebuilt: an exact copy of the card grows over it and shrinks back to the card's size before disappearing — no fade, so no doubled/ghost text when the mouse leaves.
+- Later window opens already filled (from the last synced data) and updates quietly if something changed — no empty window that fills in a moment later.
+- Depth: one three-level shadow scale used everywhere (big panels, cards inside them, floating menus/windows) with soft two-layer shadows and a faint top highlight; RxNT Tasks lanes' shadow no longer cut off at the bottom.
+- Every press: buttons, cards, rows, sidebar items and chips shrink softly while held and spring back on release.
+- Buttons show what they're doing: while sending, the paper plane flies off and comes back; saving/filing/archiving bob; syncing spins; Mark Done pulses; then the tick draws itself and the button springs; a failure gives a small shake. (Also fixed: buttons placed at a fixed spot on screen didn't show their working state.)
+- Icons pop a little when the pointer arrives (buttons, sidebar, lane headings).
+- Tabs (To Do / All / Sent / Spam, Day / Week, and every other tab group): one coloured pill slides and stretches to the chosen tab, changing colour on the way, with a slight spring.
+- Texts | Patient Portal: fixed size on both pages; the white thumb slides from the side you came from.
+- Switching a tab or mode: the content glides in instead of jumping.
+- Menus open from where they were clicked with a small spring; fold-outs (Contact History, Sent & voided) open and close smoothly.
+- Notes: the arrows step one day at a time (no longer jump back to today); the day shows at least "Fri 4" on narrow panels (Today button hides there; it's in the date menu); Pin removed; the search × sits centred inside the box.
+- "Patients Today" renamed "Visits & Follow-ups" (it holds today's visits and what we owe patients in writing: welcomes, new-time offers, reminders, review requests for seen patients).
+- All motion uses only movement and fading (smooth on Windows); people who switch motion off in their system get none.
+

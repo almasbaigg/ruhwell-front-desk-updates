@@ -23,31 +23,48 @@ async function paintLaterCounts() {
   }
 }
 // Later opens as a small floating window under the Later tab (same in every section), with a close button.
-async function showLater(sec) {
-  hideLater();
-  const S = LATER_SECS[sec], tab = document.querySelector(`#${S.f} [data-f="later"]`);
-  const pane = document.createElement('div'); pane.className = 'later-pop'; pane.dataset.sec = sec; document.body.appendChild(pane);
-  const place = () => { const r = tab.getBoundingClientRect(), w = Math.min(460, innerWidth - 24); pane.style.width = w + 'px'; pane.style.left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + 'px'; pane.style.top = (r.bottom + 10) + 'px'; pane.style.maxHeight = (innerHeight - r.bottom - 30) + 'px'; };
-  place(); pane._place = place;
-  pane.innerHTML = '<div class="lp-load"><span class="spin"></span>Loading…</div>';
-  const [d, counts] = await Promise.all([gatherToday().catch(() => ({ later: [] })), window.api.laterCounts().catch(() => ({}))]);
-  if (!pane.isConnected) return;
-  const rows = (d.later || []).filter(S.pick);
-  pane.innerHTML = `<div class="lp-head"><div><b>Waiting until later</b><span>Each comes back to To Do by itself at its time.</span></div><button class="lp-x" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div><div class="lp-body">` + (rows.length ? rows.map((it, i) => {
+// It opens already filled (from the last Today data, which every sync refreshes) and quietly updates if anything
+// changed — no empty window that fills in a moment later.
+let laterCounts0 = {};
+{ const gt0 = gatherToday; gatherToday = async (...a) => { const d = await gt0(...a); window.__lastGather = d; return d; }; }
+function laterHTML(rows, counts) {
+  return rows.length ? rows.map((it, i) => {
     const n = (counts[it.key] || {}).n || 1;
     return `<div class="lp-row" data-i="${i}"><div class="lp-t"><b>${esc(it.title)}</b><span>${esc(String(it.sub || '').slice(0, 110))}</span><small>${I.clock || ''}Back ${esc(laterWhen(it.until))}${n > 1 ? ` · put off ${n}×` : ''}</small></div>
       <div class="lp-acts"><button class="btn soft small" data-a="back">Bring Back Now</button>${it.done || it.doneHere ? `<button class="btn small" data-a="done">${it.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`; }).join('')
-    : `<div class="lp-empty">${I.check}<b>Nothing put off here</b><span>Use Later on anything you want to come back to; it shows up here until its time.</span></div>`) + '</div>';
-  pane.querySelector('.lp-x').onclick = () => closeLater(sec);
-  pane.querySelectorAll('.lp-row').forEach((row) => {
+    : `<div class="lp-empty">${I.check}<b>Nothing put off here</b><span>Use Later on anything you want to come back to; it shows up here until its time.</span></div>`;
+}
+async function showLater(sec, keepOpen) {
+  const S = LATER_SECS[sec], tab = document.querySelector(`#${S.f} [data-f="later"]`);
+  let pane = keepOpen && document.querySelector(`.later-pop[data-sec="${sec}"]`);
+  const fill = (d, counts) => {
+    const rows = (d.later || []).filter(S.pick), html = laterHTML(rows, counts), body = pane.querySelector('.lp-body');
+    if (body.dataset.html === html) return; const first = !body.dataset.html; body.dataset.html = html;
+    if (first) body.innerHTML = html; else { body.classList.add('swap'); setTimeout(() => { body.innerHTML = html; body.classList.remove('swap'); bind(rows); }, 120); return; }
+    bind(rows);
+  };
+  const bind = (rows) => pane.querySelectorAll('.lp-row').forEach((row) => {
     const it = rows[+row.dataset.i];
-    row.querySelector('[data-a="back"]').onclick = async () => { await window.api.snooze(it.key, 0); toast('Back on your list'); paintLaterCounts(); showLater(sec); if (typeof refreshTodayBadge === 'function') refreshTodayBadge(); };
+    row.querySelector('[data-a="back"]').onclick = async () => { await window.api.snooze(it.key, 0); toast('Back on your list'); paintLaterCounts(); refresh(); if (typeof refreshTodayBadge === 'function') refreshTodayBadge(); };
     const dn = row.querySelector('[data-a="done"]'); if (dn) dn.onclick = async () => {
       const r = await (it.done ? it.done() : window.api.snooze(it.key, DONE_HERE()));
       if (r === false || (r && r.error)) { toast("Couldn't mark that done. It's still on your list.", null, 'bad'); return; }
-      toast(it.done ? 'Marked done' : 'Dismissed here. Still open in RxNT.'); paintLaterCounts(); showLater(sec); };
+      toast(it.done ? 'Marked done' : 'Dismissed here. Still open in RxNT.'); paintLaterCounts(); refresh(); };
     row.querySelector('.lp-t').onclick = () => { const f = it.open || (it.action && it.action[1]); closeLater(sec); if (f) f(it); };
   });
+  const fresh = () => Promise.all([gatherToday().catch(() => ({ later: [] })), window.api.laterCounts().catch(() => ({}))]);
+  const refresh = async () => { const [d, c] = await fresh(); laterCounts0 = c; if (pane && pane.isConnected) fill(d, c); };
+  if (!pane) {
+    hideLater();
+    // Nothing cached yet (first open after starting): wait for the data before showing the window at all.
+    let d = window.__lastGather, c = laterCounts0; if (!d) [d, c] = await fresh();
+    pane = document.createElement('div'); pane.className = 'later-pop'; pane.dataset.sec = sec;
+    pane.innerHTML = `<div class="lp-head"><div><b>Waiting until later</b><span>Each comes back to To Do by itself at its time.</span></div><button class="lp-x" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div><div class="lp-body"></div>`;
+    const place = () => { const r = tab.getBoundingClientRect(), w = Math.min(460, innerWidth - 24); pane.style.width = w + 'px'; pane.style.left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + 'px'; pane.style.top = (r.bottom + 10) + 'px'; pane.style.maxHeight = (innerHeight - r.bottom - 30) + 'px'; };
+    place(); pane._place = place; pane.querySelector('.lp-x').onclick = () => closeLater(sec);
+    fill(d, c); document.body.appendChild(pane);
+  }
+  refresh();
 }
 function hideLater() { document.querySelectorAll('.later-pop').forEach((p) => { p.classList.add('closing'); setTimeout(() => p.remove(), 180); }); }
 // Closing returns the tabs to what you were looking at before.

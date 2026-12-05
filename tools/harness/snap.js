@@ -17,6 +17,8 @@ setTimeout(async () => {
   for (const [W, H] of [[1300, 820], [1800, 1125]]) for (const mac of [0, 1]) {
     w.setSize(W, H); await js(`document.body.classList.toggle('mac', ${!!mac}); screen('shell'); 'ok'`);
     const tag = `${W}${mac ? 'm' : 'w'}`;
+    // hold still everything that moves with the clock, so the clock area can be compared too
+    await js(`if(!document.getElementById('snapcss')){const s=document.createElement('style');s.id='snapcss';s.textContent='#dl-h,#dl-m,#dl-s,.dc-zone b,#clock-date,.pt-now,.pt-now *{visibility:hidden!important} *{animation-play-state:paused!important;caret-color:transparent!important}';document.head.appendChild(s)} 'ok'`);
     for (const v of ['today', 'calls', 'texts', 'portal', 'faxes', 'emails', 'rx', 'visits', 'patients', 'history', 'settings']) { await js(`go('${v}')`); move(5, H - 5); await shot(`${tag}-${v}`); }
     await js(`go('today')`); await sleep(800);
     // hover a lane card, open the Later menu, run a timer, open the Later window, open the jobs pane

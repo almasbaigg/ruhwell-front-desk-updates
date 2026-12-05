@@ -8,7 +8,7 @@ const FB = { btn: null, at: 0, ops: new Map(), toastAt: 0, badAt: 0 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button, .btn'); if (!b || b.closest('#act-pill, #jobs-pane, .ap-cards')) return;
   // A hidden button pressed by code (e.g. the clock's Stop pressing the old timer's Stop) is not what you clicked.
-  if (!e.isTrusted || b.offsetParent === null) return;
+  if (!e.isTrusted || !b.getClientRects().length) return;
   // Moving around (sections, tabs, rows, days) isn't an action, even when opening a screen starts a quiet check.
   if (b.closest('.nav, nav, .seg-toggle, .msg-switch, .ln-switch, .trow-btn, .ln-item, .ln-head, .ln-more, .lane-chip, .tile, .cat-chip, .pt-fold, .daynav, .week-strip, [data-view], .menu .grp, .lni-more, .row-more, .pane-back') || b.matches('[data-view], .trow-btn')) { FB.btn = null; return; }
   FB.btn = b; FB.at = Date.now(); FB.label = (b.textContent || '').replace(/\s+/g, ' ').trim();
@@ -17,25 +17,25 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { FB.btn = null; } }, true);
 
 const VERBS = [
-  [/^(send|reply|text|email|review & send|send now)/i, 'Sending…', 'Sent', "Didn't send", true],
-  [/^(save|keep|apply)/i, 'Saving…', 'Saved', "Didn't save"],
-  [/^file/i, 'Filing…', 'Filed', "Didn't file", true],
-  [/^(mark done|done|mark as done|mark all done|complete)/i, 'Marking done…', 'Done', "Didn't mark done"],
-  [/^archive/i, 'Archiving…', 'Archived', "Didn't archive"],
+  [/^(send|reply|text|email|review & send|send now)/i, 'Sending…', 'Sent', "Didn't send", true, 'send'],
+  [/^(save|keep|apply)/i, 'Saving…', 'Saved', "Didn't save", false, 'save'],
+  [/^file/i, 'Filing…', 'Filed', "Didn't file", true, 'save'],
+  [/^(mark done|done|mark as done|mark all done|complete)/i, 'Marking done…', 'Done', "Didn't mark done", false, 'done'],
+  [/^archive/i, 'Archiving…', 'Archived', "Didn't archive", false, 'save'],
   [/^dismiss/i, 'Dismissing…', 'Dismissed', "Didn't dismiss"],
   [/^(delete|remove|forget|clear)/i, 'Removing…', 'Removed', "Didn't remove"],
-  [/^back ?up/i, 'Backing up…', 'Backed up', 'Backup failed', true],
+  [/^back ?up/i, 'Backing up…', 'Backed up', 'Backup failed', true, 'save'],
   [/^restore/i, 'Restoring…', 'Restored', "Didn't restore"],
   [/^(sign ?in|finish sign|log ?in)/i, 'Signing in…', 'Signed in', 'Sign-in failed'],
   [/^(sign ?out|log ?out)/i, 'Signing out…', 'Signed out', "Didn't sign out"],
   [/^connect/i, 'Connecting…', 'Connected', "Didn't connect"],
-  [/^(check|verify)/i, 'Checking…', 'Checked', "Couldn't check"],
-  [/^(sync|refresh)/i, 'Syncing…', 'Up to date', "Couldn't sync"],
-  [/^(send )?test/i, 'Sending test…', 'Test sent', 'Test failed'],
+  [/^(check|verify)/i, 'Checking…', 'Checked', "Couldn't check", false, 'sync'],
+  [/^(sync|refresh)/i, 'Syncing…', 'Up to date', "Couldn't sync", false, 'sync'],
+  [/^(send )?test/i, 'Sending test…', 'Test sent', 'Test failed', false, 'send'],
   [/^(upload|attach)/i, 'Uploading…', 'Uploaded', 'Upload failed'],
-  [/^(export|download)/i, 'Exporting…', 'Exported', 'Export failed'],
+  [/^(export|download)/i, 'Exporting…', 'Exported', 'Export failed', false, 'save'],
   [/^(retry|try again)/i, 'Trying again…', 'Done', 'Still not working'],
-  [/^schedul/i, 'Scheduling…', 'Scheduled', "Didn't schedule"],
+  [/^schedul/i, 'Scheduling…', 'Scheduled', "Didn't schedule", false, 'send'],
   [/^cancel/i, 'Cancelling…', 'Cancelled', "Didn't cancel"],
   [/spam/i, 'Moving…', 'Moved', "Didn't move"],
   [/^(later|snooze|bring back|move)/i, 'Moving…', 'Moved', "Didn't move"],
@@ -58,11 +58,13 @@ function fbBusy(b, v) {
   const iconOnly = (b.textContent || '').trim().length <= 2;
   b._fb = { html: b.innerHTML, dis: b.disabled, w: b.style.minWidth, icon: iconOnly };
   b.classList.remove('fb-ok', 'fb-bad'); b.classList.add('fb-busy'); b.disabled = true; b.setAttribute('aria-busy', 'true');
-  if (!iconOnly && v[1]) { b.style.minWidth = b.offsetWidth + 'px'; b.innerHTML = `<span class="fb-l">${v[1]}</span>`; b._fb.mine = b.innerHTML; }
+  const ic = b.querySelector('svg'); if (v[5]) b.classList.add('v-' + v[5]); else if (/sync|refresh/i.test(b.id || '')) b.classList.add('v-sync');
+  if (iconOnly) { if (ic) { ic.classList.add('fb-ic-only'); } }
+  else if (v[1]) { b.style.minWidth = b.offsetWidth + 'px'; b.innerHTML = `${ic ? `<span class="fb-ic">${ic.outerHTML}</span>` : ''}<span class="fb-l">${v[1]}</span>`; b._fb.mine = b.innerHTML; }
 }
 function fbRestore(b) {
   const f = b._fb; if (!f) return; b._fb = null;
-  b.classList.remove('fb-busy', 'fb-ok', 'fb-bad'); b.removeAttribute('aria-busy');
+  b.classList.remove('fb-busy', 'fb-ok', 'fb-bad', 'v-send', 'v-save', 'v-sync', 'v-done'); b.removeAttribute('aria-busy');
   if (!f.mine || b.innerHTML === f.mine || b.classList.contains('fb-shown')) b.innerHTML = f.html;
   b.classList.remove('fb-shown'); b.disabled = f.dis; b.style.minWidth = f.w;
 }
@@ -104,7 +106,7 @@ window.addEventListener('rw-act', (ev) => {
   op.closed = true; clearTimeout(op.jobT);
   const ok = op.worst === 'some' ? false : op.worst, v = op.v;
   if (op.job) jobEnd(op.job, ok === true || ok === 'cancel' ? 'ok' : 'failed', ok === true ? `${v[2] || 'Done'} · ${fbTime()}` : ok === 'cancel' ? 'Cancelled' : `${v[3]}${op.why ? ': ' + op.why : ''}`);
-  const visible = op.btn.isConnected && op.btn.offsetParent !== null;
+  const visible = op.btn.isConnected && op.btn.getClientRects().length > 0;
   if (visible) fbResult(op.btn, v, ok); else fbRestore(op.btn);
   // The card: always for a failure (unless the screen already said why), and for success only when the button
   // that would have shown it has gone (closed with its window or menu) and nothing else said so.
@@ -148,3 +150,47 @@ function placeUnderPill() {
 addEventListener('load', () => { const go1 = go; go = function (...a) { const r = go1(...a); dockPill(); return r; }; dockPill(); });
 addEventListener('resize', () => requestAnimationFrame(placeUnderPill));
 new MutationObserver(() => { if ($('jobs-pane')) placeUnderPill(); }).observe(document.body, { childList: true });
+
+// Press feel for everything you can click: a soft shrink while held, a spring back on release.
+{ const PRESSABLE = 'button, .btn, [role="button"], .ln-item, .pt-row, .nav, .trow-btn, .call-row, .cat-chip, .lp-row';
+  let held = null;
+  document.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; const el = e.target.closest(PRESSABLE); if (!el || el.disabled || el.closest('.lni-peek')) return;
+    held = el; el.classList.remove('was-pressed'); el.classList.add('is-pressing'); }, true);
+  const release = () => { const el = held; held = null; if (!el) return; el.classList.remove('is-pressing'); void el.offsetWidth; el.classList.add('was-pressed');
+    setTimeout(() => el.classList.remove('was-pressed'), 420); };
+  document.addEventListener('pointerup', release, true); document.addEventListener('pointercancel', release, true);
+  document.addEventListener('dragstart', release, true); }
+// Fold-outs (Contact History, Sent & voided…) open and close smoothly instead of snapping.
+document.addEventListener('click', (e) => {
+  const sum = e.target.closest('details.history > summary'); if (!sum) return; const d = sum.parentElement; e.preventDefault();
+  if (d.dataset.anim) return; d.dataset.anim = 1; const closed = sum.offsetHeight + 'px';
+  if (d.open) { d.style.height = d.offsetHeight + 'px'; requestAnimationFrame(() => { d.style.height = closed; }); setTimeout(() => { d.open = false; d.style.height = ''; delete d.dataset.anim; }, 310); }
+  else { d.style.height = closed; d.open = true; const full = d.scrollHeight + 'px'; requestAnimationFrame(() => { d.style.height = full; }); setTimeout(() => { d.style.height = ''; delete d.dataset.anim; }, 310); }
+}, true);
+
+// Switching a view mode (Day/Week, To Do/All/Sent…, Texts/Portal, filter chips): the content glides in instead of jumping.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.seg-toggle button, .comm-filter button, .cat-chip, .msg-switch button, #view-visits header button');
+  if (!b || b.dataset.f === 'later') return;
+  setTimeout(() => { const v = document.querySelector('.view:not(.hidden)'); if (!v) return;
+    v.querySelectorAll(':scope > :not(header)').forEach((x) => { x.classList.remove('swap-in'); void x.offsetWidth; x.classList.add('swap-in'); setTimeout(() => x.classList.remove('swap-in'), 320); }); }, 0);
+}, true);
+// Tab groups (To Do / All / Sent…, Day / Week, settings tabs): one coloured thumb slides and stretches from the old tab
+// to the new one, taking on the new tab's colour on the way, like iOS segmented controls.
+function segThumb(g) {
+  if (!g.isConnected || !g.getClientRects().length) return;
+  let th = g.querySelector(':scope > .seg-thumb'); const on = g.querySelector(':scope > button.on');
+  if (!th) { th = document.createElement('rw-thumb'); th.className = 'seg-thumb'; g.append(th); g.classList.add('has-thumb'); th.dataset.first = 1; }
+  if (!on) { th.style.opacity = '0'; return; }
+  const bg = getComputedStyle(on, null).getPropertyValue('--thumb-bg') || '';
+  const x = on.offsetLeft, w = on.offsetWidth, h = on.offsetHeight, y = on.offsetTop;
+  if (th.dataset.first) { th.style.transition = 'none'; delete th.dataset.first; }
+  Object.assign(th.style, { opacity: '1', transform: `translate(${x}px, ${y}px)`, width: w + 'px', height: h + 'px' });
+  th.dataset.f = on.dataset.f || on.dataset.v || ''; th.className = 'seg-thumb ' + (g.classList.contains('comm-filter') ? 'tone-' + (on.dataset.f || 'x') : 'tone-plain');
+  if (th.style.transition === 'none') requestAnimationFrame(() => { th.style.transition = ''; });
+  void bg;
+}
+const segObs = new MutationObserver((ms) => { const gs = new Set(); for (const m of ms) { if (m.target.classList && m.target.classList.contains('seg-thumb')) continue; if (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every((n) => n.classList && n.classList.contains('seg-thumb'))) continue; const g = m.target.closest && m.target.closest('.seg-toggle'); if (g) gs.add(g); } gs.forEach(segThumb); });
+function segAll() { document.querySelectorAll('.seg-toggle').forEach((g) => { segThumb(g); if (!g.dataset.obs) { g.dataset.obs = 1; segObs.observe(g, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true }); } }); }
+addEventListener('load', () => { segAll(); const go2 = go; go = function (...a) { const r = go2(...a); requestAnimationFrame(segAll); return r; }; });
+addEventListener('resize', () => requestAnimationFrame(segAll));

@@ -2756,10 +2756,7 @@ body:not(.mac) .view > header { min-height: 82px; }
 /* 3.8.2: no strip of another colour at the top (the page itself reaches the top edge). */
 .content { margin-top: 0 !important; padding-top: 20px !important; height: 100vh !important; box-sizing: border-box; background: var(--page); }
 /* Hover preview: the card stays put; a floating copy of it with the whole message appears over it. */
-.lni-peek { position: fixed; z-index: 960; pointer-events: none; box-sizing: border-box; padding: 10px 14px 12px; border-radius: 14px; background: linear-gradient(135deg, #fffdf9, #f8f3ea); border: 1px solid var(--card-edge); }
 @keyframes peek-in { from { opacity: 0; transform: translateY(2px) scale(.985); } to { opacity: 1; transform: none; } }
-.lni-peek b { display: block; font-size: 13.5px; font-weight: 700; color: var(--ink); margin-bottom: 3px; }
-.lni-peek p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2, #3b4b4b); display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; word-break: break-word; }
 /* 3.8.2 */
 #view-today:not(.hidden) { height: calc(100vh - 60px) !important; }
 #view-today .board.board3.board4 { grid-template-columns: minmax(0, 24fr) minmax(0, 24fr) minmax(0, 26fr) minmax(0, 26fr) !important; }
@@ -2798,9 +2795,6 @@ body:not(.mac) .view > header { padding-right: 0 !important; }
 .sc-title { font: 400 20px/1.2 var(--display) !important; color: var(--teal-ink) !important; }
 .sc-keep { border-radius: 999px !important; background: var(--teal-50) !important; color: var(--teal) !important; border: 1px solid var(--teal-100) !important; padding: 0 16px !important; height: 34px; font-weight: 700; }
 /* Hover preview v2: opens from the card's own size and grows smoothly; fades away gently. */
-.lni-peek { animation: none !important; overflow: hidden; opacity: .0; transform: translateY(0); transition: max-height .26s cubic-bezier(.2,.8,.2,1), top .26s cubic-bezier(.2,.8,.2,1), opacity .18s ease, box-shadow .26s ease; }
-.lni-peek.open { opacity: 1; }
-.lni-peek p { -webkit-line-clamp: 9 !important; }
 #view-today .ln-items { gap: 8px !important; }
 /* 3.8.2 */
 .panel.refreshing .scroll { pointer-events: auto !important; opacity: .85 !important; }
@@ -2902,9 +2896,6 @@ body:not(.mac) .view > header { padding-right: 0 !important; }
 /* ===== 3.8.5 ===== */
 /* Timer: the wedge moves by animation only (no CSS path transition fighting it); the time left fades in */
 /* Lane cards: hover is a soft shadow only — no lift, no layer promotion (that caused the flicker on Windows) */
-.lni-peek { box-shadow: 0 10px 26px rgba(0,40,40,.12), 0 1px 4px rgba(0,40,40,.06) !important; }
-.lni-peek.open { box-shadow: 0 10px 26px rgba(0,40,40,.12), 0 1px 4px rgba(0,40,40,.06) !important; }
-.lni-peek.closing { opacity: 0 !important; transition: opacity .22s ease, max-height .22s cubic-bezier(.4,0,.2,1) !important; }
 /* Calls: cards flow in columns that fill the page (no long empty rows, nothing offset) */
 #ca-list { max-width: none !important; display: grid !important; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 10px 14px; align-items: start; }
 #ca-list > * { max-width: none !important; margin: 0 !important; }
@@ -3032,3 +3023,122 @@ body:not(.mac) .view > header { padding-right: 0 !important; }
 .dial-clock.timing .dl-left { font: 600 10px var(--sans); letter-spacing: .02em; fill: #6e2a17; paint-order: stroke; stroke: rgba(248,244,238,.9); stroke-width: 2.4px; stroke-linejoin: round; }
 .dial-clock.timeup .dl-left { font: 700 8.2px var(--sans); }
 
+
+/* ===== Lane card full-text preview: an exact copy of the card (outside the lanes) that grows over it, then shrinks back ===== */
+body > .ln-item.lni-peek { position: fixed; z-index: 960; margin: 0; display: grid; gap: 2px; padding: 8px 10px; border: 0; border-radius: 13px; box-sizing: border-box; overflow: hidden; pointer-events: none; cursor: default; background: #fffdf9; color: var(--ink); font: 14px/1.5 var(--sans); box-shadow: 0 6px 16px rgba(0,40,40,.09), 0 1px 3px rgba(0,40,40,.05); transition: height .24s cubic-bezier(.2,.8,.2,1), top .24s cubic-bezier(.2,.8,.2,1), box-shadow .24s ease; }
+body > .ln-item.lni-peek.open { box-shadow: 0 12px 28px rgba(0,40,40,.14), 0 2px 5px rgba(0,40,40,.06); }
+body > .ln-item.lni-peek .lni-more { visibility: hidden; }
+body > .ln-item.lni-peek .lni-t { flex-wrap: wrap; min-width: 0; padding-right: 24px; }
+body > .ln-item.lni-peek .lni-t b { min-width: 0; color: var(--ink); white-space: normal; word-break: break-word; }
+body > .ln-item.lni-peek p { margin: 0; font-size: 12.5px; line-height: 1.4; color: #55615f; white-space: normal; word-break: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; overflow: hidden; }
+body > .ln-item.lni-peek.measure { height: auto !important; transition: none; }
+/* ===== City menu ===== */
+#popover .zone-menu { padding: 6px; }
+#popover .zone-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 10px 0 6px; border-radius: 10px; text-align: left; font: 500 13.5px var(--sans); color: var(--ink); transition: background .15s ease; }
+#popover .zone-menu button:hover { background: var(--teal-50); }
+#popover .zone-menu button.on { color: var(--teal-deep); font-weight: 700; background: transparent; }
+#popover .zone-menu .zm-tick { width: 16px; flex: none; display: grid; place-items: center; color: var(--teal); font-weight: 700; }
+#popover .zone-menu .zm-tick svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+#popover .zone-menu .zm-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#popover .zone-menu small { flex: none; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+#popover .zone-menu hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--line-2); }
+#popover .zone-menu .zm-rm { color: var(--terra-ink); }
+#popover .zone-menu .zm-rm:hover { background: var(--terra-50); }
+/* Two cities + Timer fit: the cities share the space, the timer becomes its icon */
+.dc-row:has(.dc-zone + .dc-zone) .dc-timer .lbl { display: none; }
+.dc-row:has(.dc-zone + .dc-zone) .dc-zone { flex: 1 1 0; padding: 5px 6px; }
+.dc-row:has(.dc-zone + .dc-zone) .dc-zone b { font-size: 11.5px !important; }
+.later-pop .lp-body { transition: opacity .12s ease; }
+.later-pop .lp-body.swap { opacity: 0; }
+
+/* ======================================================================
+   3.9.0 DEPTH & MOTION — one system for the whole app
+   Depth: three levels. Motion: two curves, short durations, transform/opacity only (smooth on Windows too).
+   ====================================================================== */
+:root {
+  --spring: cubic-bezier(.34,1.56,.64,1);
+  --glide: cubic-bezier(.2,.8,.2,1);
+  --e1: 0 1px 2px rgba(0,40,40,.05), 0 3px 10px rgba(0,40,40,.05);
+  --e2: 0 1px 0 rgba(255,255,255,.75) inset, 0 2px 4px rgba(0,40,40,.04), 0 10px 28px rgba(0,40,40,.08), 0 24px 48px -24px rgba(0,40,40,.10);
+  --e3: 0 3px 8px rgba(0,40,40,.07), 0 22px 54px rgba(0,40,40,.18);
+  interpolate-size: allow-keywords;
+}
+/* Level 2: the big surfaces */
+#view-today .lane, #view-today .board4 .panel, #rx-groups .rx-group, .list-pane, .convo-pane, #view-history .panel, #view-settings .panel { box-shadow: var(--e2) !important; }
+/* Level 1: cards inside them */
+.call-row, .rx-row, .lp-row, .pt-send, .next-strip { box-shadow: var(--e1); }
+/* Level 3: anything floating */
+.popover, .more-menu, .later-pop, .ap-card, #jobs-pane, .modal { box-shadow: var(--e3) !important; }
+/* Shadows never cut off at an edge */
+#view-rx .vscroll { padding: 4px 10px 34px !important; margin: -4px -10px 0 !important; }
+#rx-groups { padding-bottom: 6px; }
+
+/* Every press: a quick, soft shrink and a spring back (played as animations, so no component can switch it off) */
+@keyframes press-in { to { scale: .955; } }
+@keyframes press-out { 0% { scale: .955; } 55% { scale: 1.025; } 100% { scale: 1; } }
+.is-pressing { animation: press-in .11s var(--glide) forwards !important; }
+.was-pressed { animation: press-out .38s var(--spring) both !important; }
+/* Icons pop a little when the pointer arrives */
+@keyframes icon-pop { 0% { scale: 1; } 45% { scale: 1.18; } 100% { scale: 1; } }
+:is(button, .btn):not(:disabled):hover > svg:first-child, .nav:hover .ni svg, .ln-head:hover .ln-ic svg { animation: icon-pop .42s var(--spring); }
+
+/* What the button is doing, shown by its icon while it works */
+@keyframes fly-send { 0% { translate: 0 0; opacity: 1; } 45% { translate: 11px -11px; opacity: 0; } 46% { translate: -9px 9px; opacity: 0; } 100% { translate: 0 0; opacity: 1; } }
+@keyframes drop-save { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 3px; } }
+@keyframes spin-sync { to { rotate: 360deg; } }
+@keyframes beat-done { 0%, 100% { scale: 1; } 50% { scale: 1.22; } }
+@keyframes shake-no { 0%, 100% { translate: 0; } 20% { translate: -4px; } 40% { translate: 4px; } 60% { translate: -3px; } 80% { translate: 2px; } }
+@keyframes draw-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+.fb-busy .fb-ic { display: inline-grid; place-items: center; }
+.fb-busy .fb-ic svg { width: 15px; height: 15px; }
+.fb-busy.v-send .fb-ic svg { animation: fly-send 1s var(--glide) infinite; }
+.fb-busy.v-save .fb-ic svg { animation: drop-save .9s ease-in-out infinite; }
+.fb-busy.v-sync .fb-ic svg { animation: spin-sync .9s linear infinite; }
+.fb-busy.v-done .fb-ic svg { animation: beat-done .8s var(--spring) infinite; }
+.fb-ok .fb-l svg path { stroke-dasharray: 24; animation: draw-tick .35s var(--glide) both; }
+.fb-ok { animation: press-out .45s var(--spring) both; }
+.fb-bad { animation: shake-no .42s ease both; }
+
+/* Tabs: the chosen one pops in */
+@keyframes seg-in { 0% { scale: .9; opacity: .6; } 100% { scale: 1; opacity: 1; } }
+:is(.seg-toggle, .comm-filter, .msg-switch, .cat-chips) button.on, .cat-chip.on { animation: seg-in .32s var(--spring); }
+
+/* Things that open below their header unfold; folded lists appear with a short glide */
+@keyframes unfold { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
+.pt-folded, .hi-det, details[open] > :not(summary) { animation: unfold .28s var(--glide) both; }
+details.history { transition: height .3s var(--glide); overflow: hidden; }
+details.history > summary { cursor: pointer; }
+
+/* Menus open from where they were clicked and close the same way */
+@keyframes menu-in { from { opacity: 0; scale: .94; translate: 0 -4px; } to { opacity: 1; scale: 1; translate: 0 0; } }
+.popover:not(.hidden), .more-menu:not(.hidden) { animation: menu-in .2s var(--spring) both !important; transform-origin: top left; }
+
+/* Nothing moves for people who switch motion off in their system */
+@media (prefers-reduced-motion: reduce) { .is-pressing, .was-pressed, .fb-ok, .fb-bad, .fb-busy .fb-ic svg, :is(button, .btn):hover > svg:first-child { animation: none !important; } }
+/* Content glides in after a mode switch */
+@keyframes swap-in { from { opacity: .35; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+.swap-in { animation: swap-in .28s var(--glide) both; }
+/* Texts | Patient Portal: fixed size and a sliding thumb (same look on both pages) */
+.msg-switch { position: relative; display: grid !important; grid-template-columns: 1fr 1fr; gap: 0; width: 330px !important; height: 40px; padding: 4px !important; box-sizing: border-box; border-radius: 14px; background: rgba(0,60,60,.06); }
+.msg-switch::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 10px; background: #fffdf9; box-shadow: 0 1px 3px rgba(0,40,40,.1), 0 4px 10px rgba(0,40,40,.06); transition: translate .34s var(--spring); }
+.msg-switch[data-on="portal"]::before { translate: 100% 0; }
+.msg-switch button { position: relative; z-index: 1; height: 32px; padding: 0 12px !important; border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--ink-2); font: 600 13.5px var(--sans); animation: none !important; transition: color .2s; }
+.msg-switch button.on { color: var(--teal-deep); }
+/* Sliding tab thumb: the buttons sit on top of one moving pill */
+.seg-toggle.has-thumb { position: relative; isolation: isolate; }
+.seg-toggle.has-thumb > button, .seg-toggle.has-thumb > button.on { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; animation: none !important; transition: color .25s ease; }
+.seg-thumb { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 10px; pointer-events: none; background: #fffdf9; box-shadow: 0 1px 3px rgba(0,40,40,.1), 0 4px 10px rgba(0,40,40,.06); transition: transform .38s var(--spring), width .38s var(--spring), background .3s ease, opacity .2s; }
+.seg-thumb.tone-needs { background: linear-gradient(135deg, #e4926e, #c9714d); box-shadow: 0 4px 12px rgba(201,113,77,.3); }
+.seg-thumb.tone-all { background: linear-gradient(135deg, #0a6b6c, #004a4b); box-shadow: 0 4px 12px rgba(0,74,75,.25); }
+.seg-thumb.tone-sent, .seg-thumb.tone-done, .seg-thumb.tone-outgoing { background: linear-gradient(135deg, #8fa173, #6d8352); box-shadow: 0 4px 12px rgba(109,131,82,.25); }
+.seg-thumb.tone-spam { background: linear-gradient(135deg, #9a958d, #7a756d); box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+.seg-thumb.tone-later { background: #fffaf5; box-shadow: 0 1px 4px rgba(120,60,30,.14); }
+rw-thumb.seg-thumb { display: block; }
+/* Notes: no pin; the day label always shows at least "Sat 5"; search × centred inside the box */
+#nt-pin, #nt-pins { display: none !important; }
+#view-today .panel.notes .nt-date { flex: none; }
+#view-today .panel.notes .nt-date .nt-day { min-width: 52px; }
+@container (max-width: 300px) { #view-today .panel.notes .nt-back { display: none !important; } }
+.nt-search .search-box { position: relative; }
+.nt-search .ns-x { position: absolute !important; right: 8px !important; top: 50% !important; transform: translateY(-50%) !important; margin: 0 !important; width: 24px !important; height: 24px !important; display: grid !important; place-items: center !important; padding: 0 !important; line-height: 1 !important; }
+@container (max-width: 420px) { #fresh-visits { display: none !important; } }
