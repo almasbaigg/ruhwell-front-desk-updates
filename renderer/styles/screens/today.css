@@ -299,3 +299,6 @@ body > .ln-item.lni-peek.measure { height: auto !important; interpolate-size: nu
 .co-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; text-align: left; }
 .co-row span { flex: 1; }
 .co-note { margin: 8px 12px 0; }
+/* 3.9.9: Wrap Up as one grouped list */
+#modal .co-list { gap: 0; max-height: 56vh; overflow-y: auto; padding: 4px; }
+#modal .co-row { min-height: 42px; padding: 10px 12px; }

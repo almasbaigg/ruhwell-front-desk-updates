@@ -52,3 +52,5 @@
 .msg-switch[data-on="portal"]::before { translate: 100% 0; }
 .msg-switch button, .msg-switch button.on { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 14px; white-space: nowrap; }
 .msg-switch i { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin: 0 !important; padding: 0 5px; box-sizing: border-box; }
+/* 3.9.9: more reading room for conversations on a small MacBook */
+@media (max-width: 1100px) { #tx-body .bubble-row { max-width: 86%; } #tx-pane .convo-body { padding: 12px 14px; } }

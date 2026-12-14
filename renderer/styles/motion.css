@@ -387,3 +387,20 @@ details.history { transition: height .3s var(--glide); }
 #tx-pane.refresh > * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { #tx-pane.opening > * { transition: none; } }
 .co-row { transition: background .18s ease; }
+/* 3.9.9 (review 6): one rhythm. Conversation: only the messages fade in (header and reply box stay still). New rows
+   fade in, done rows fade out, without moving. Dialogs open in 200 ms and close in 190 ms (matches closeModal). */
+@keyframes rfd-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rfd-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes rfd-sheet { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  #tx-pane > * { animation: none; }
+  #tx-pane.opening > :not(.fx-loading) { transition: opacity 90ms ease-out; }
+  #tx-pane:not(.refresh):not(.opening) > #tx-body { animation: rfd-in 150ms cubic-bezier(.2, 0, 0, 1) both; }
+  #view-today .ln-item.new { animation: rfd-in 140ms ease-out both; }
+  #view-today .ln-item.leaving { animation: rfd-out 160ms ease-in both; }
+  #overlay:not(.hidden):not(.ov-closing) .modal { animation: rfd-sheet 200ms cubic-bezier(.2, .8, .2, 1) both; }
+  #overlay.ov-closing .modal { animation: rfd-out 190ms ease-in both !important; }
+  #overlay:not(.hidden):not(.ov-closing) .modal:has(.co-list) { animation: rfd-in 180ms ease-out both; }
+  .co-row { transition: background-color 100ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) { #tx-pane > *, #view-today .ln-item, #overlay, #overlay .modal, .co-row { animation: none !important; transition: none !important; } }

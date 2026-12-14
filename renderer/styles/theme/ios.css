@@ -57,11 +57,6 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, sele
 .menu, .more-menu, .popover, .later-pop { background: rgba(255, 255, 255, .96) !important; border: 1px solid rgba(60, 60, 67, .08) !important; border-radius: 14px !important; box-shadow: var(--shadow-3) !important; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 /* Today: section icons as flat iOS-style squircles in system colours */
 #view-today .ln-ic, #view-today .board4 .panel-head .ph svg { border-radius: 9px !important; background-image: none !important; }
-#view-today .ln-calls .ln-ic { background: #34c759 !important; }
-#view-today .ln-texts .ln-ic { background: #0a84ff !important; }
-#view-today .ln-faxes .ln-ic { background: #8e8e93 !important; }
-#view-today .ln-emails .ln-ic { background: #ff9f0a !important; }
-#view-today .ln-rxnt .ln-ic, #view-today .rxpanel .panel-head .ph svg { background: #5e5ce6 !important; }
 #view-today .yourday .panel-head .ph svg { background: #ff3b30 !important; }
 #view-today .checklist .panel-head .ph svg { background: #30b0c7 !important; }
 #view-today .panel.notes .panel-head .ph svg { background: #ffcc00 !important; }

@@ -757,3 +757,6 @@ button.fb-busy::after, .btn.fb-busy::after { content: ''; position: absolute; in
 .seg-thumb { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
 rw-thumb.seg-thumb { display: block; }
 @container (max-width: 420px) { #fresh-visits { display: none; } }
+/* 3.9.9: empty states read at a comfortable width */
+:is(#tx-pane, #em-pane, #fx-pane) .empty-state p { max-width: 36ch; margin-inline: auto; }
+:is(#tx-pane, #em-pane, #fx-pane) .empty-state svg { width: 26px; height: 26px; }

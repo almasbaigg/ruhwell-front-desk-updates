@@ -43,11 +43,6 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, te
 .trow-btn.active { background: rgba(0, 87, 88, .08) !important; }
 .avatar { background: linear-gradient(180deg, #b9c3b0, #96a48a) !important; }
 /* Section icons: flat squircles in the Ruhwell palette */
-#view-today .ln-calls .ln-ic { background: #e08a64 !important; }
-#view-today .ln-texts .ln-ic { background: #0b6e6f !important; }
-#view-today .ln-faxes .ln-ic { background: #8fa173 !important; }
-#view-today .ln-emails .ln-ic { background: #d6a14f !important; }
-#view-today .ln-rxnt .ln-ic, #view-today .rxpanel .panel-head .ph svg { background: #6f6a9e !important; }
 #view-today .yourday .panel-head .ph svg { background: #005758 !important; }
 #view-today .checklist .panel-head .ph svg { background: #7c9a57 !important; }
 #view-today .panel.notes .panel-head .ph svg { background: #d9b45a !important; }
@@ -73,8 +68,6 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, te
 .list-day { color: var(--muted); font-size: 12px; font-weight: 600; }
 .trow-btn.active { background: var(--teal-50) !important; }
 #view-today .yourday .panel-head .ph svg, #view-today .rxpanel .panel-head .ph svg, #view-today .checklist .panel-head .ph svg, #view-today .panel.notes .panel-head .ph svg { background: var(--teal-50) !important; color: var(--teal) !important; stroke: var(--teal) !important; border-radius: 9px !important; }
-#view-today .ln-faxes .ln-ic { background: #647a4d !important; }
-#view-today .ln-emails .ln-ic { background: #a36b26 !important; }
 #today-next .ns-top b { font-size: 15px; font-weight: 600; }
 #today-next .ns-top em { color: var(--muted) !important; background: transparent !important; font-size: 12px; font-weight: 500; }
 body.mac .sidebar { background: rgba(246, 242, 236, .48) !important; border-right-color: rgba(70, 52, 30, .10) !important; }
@@ -92,3 +85,24 @@ body.mac .sidebar { background: rgba(246, 242, 236, .48) !important; border-righ
 .health.idle { background: #f0eee9 !important; color: #555e59 !important; }
 .trk-row { border-radius: 16px; border: 1px solid var(--line-2) !important; box-shadow: var(--shadow-1) !important; }
 .trk-row .small { color: var(--muted); font-size: 13px; }
+
+/* 3.9.9 (review 6): colour means something. Section icons are one quiet teal; terracotta, amber and sage are left for
+   what needs doing. Bigger, warmer conversation text. Calmer grouped Wrap Up. Same empty-state look everywhere. */
+#view-today .ln-ic, #view-today .rxpanel .panel-head .ph svg { background: #e6f1f0 !important; color: var(--teal) !important; }
+#view-today .ln-ic svg { color: inherit !important; stroke: currentColor; }
+#view-today .lane .ln-item .lni-t b { font-size: 14px; font-weight: 600; }
+#view-today .lane .ln-item p { font-size: 13.5px; line-height: 1.38; }
+#view-today .lni-age, .co-row b, #today-ready, .pt-row time, .jp-time { font-variant-numeric: tabular-nums; }
+#tx-body { background: #f8f6f2 !important; }
+#tx-body .bubble { font-size: 15px; line-height: 1.4; }
+#tx-body .bubble-row.in .bubble { background: #fff !important; border-color: #e8e3dc !important; color: var(--ink) !important; }
+#tx-body .bubble-row.out .bubble { background: var(--teal) !important; color: #fff !important; }
+#modal .co-row { border-radius: 9px; }
+#modal .co-row + .co-row { box-shadow: inset 0 1px rgba(70, 52, 30, .09); }
+#modal .co-row.bad { background: #fbe9dc; }
+#modal .co-row.bad :is(b, span) { color: #933d23; }
+#modal .co-row:is(:hover, :focus-visible) { background: #e6f1f0; }
+#modal .co-row:active { background: #d4e8e6; }
+#modal .co-note { font-size: 14px; line-height: 1.45; }
+:is(#tx-pane, #em-pane, #fx-pane) .empty-state svg { color: var(--teal); opacity: 1; }
+:is(#tx-pane, #em-pane, #fx-pane) .empty-state p { line-height: 1.45; }
