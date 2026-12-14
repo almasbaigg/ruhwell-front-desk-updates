@@ -124,13 +124,15 @@ async function autoSignIn(signal) {
   } finally { detach(); if (!win.isDestroyed()) win.destroy(); }
 }
 // Visible sign-in. What's typed is remembered in memory and saved (encrypted) only once Doximity lets you in.
+let signGen = 0, closeManual = null;   // 3.9.9 (review 6): a sign-out cancels a visible sign-in that is still finishing
 function signIn(parent) {
-  abort();   // a background read or quiet sign-in stops first: only one Doximity sign-in at a time (3.9.8)
+  abort(); const g = ++signGen;   // a background read or quiet sign-in stops first: only one Doximity sign-in at a time (3.9.8)
   faxManual = true;
   return new Promise((resolve) => {
     const win = makeWindow(true, parent);
     let done = false; const typed = { u: '', p: '' };
-    const finish = async (ok) => { if (done) return; done = true; faxManual = false; clearInterval(peek); if (ok) { if (typed.u && typed.p) saveLogin(typed.u, typed.p); await keepSignedIn(); last = { ...last, connected: true, error: null }; } if (!win.isDestroyed()) win.destroy(); resolve(ok); };
+    closeManual = () => { if (!done) { done = true; faxManual = false; clearInterval(peek); try { if (!win.isDestroyed()) win.destroy(); } catch {} resolve(false); } };
+    const finish = async (ok) => { if (done) return; done = true; faxManual = false; clearInterval(peek); if (ok && g !== signGen) ok = false; if (ok) { if (typed.u && typed.p) saveLogin(typed.u, typed.p); await keepSignedIn(); if (g !== signGen) { if (!win.isDestroyed()) win.destroy(); resolve(false); return; } last = { ...last, connected: true, error: null }; } if (!win.isDestroyed()) win.destroy(); resolve(ok); };
     win.on('closed', () => finish(false));
     const peek = setInterval(async () => {
       if (done || win.isDestroyed() || !AUTH_OK.test(win.webContents.getURL())) return;
@@ -145,7 +147,7 @@ function signIn(parent) {
     setTimeout(() => finish(false), 15 * 60000);
   });
 }
-async function signOut() { abort(); await session.fromPartition(PART).clearStorageData(); last = { connected: false, error: null, at: null, account: '', lastNewAt: last.lastNewAt }; }
+async function signOut() { signGen++; if (closeManual) { try { closeManual(); } catch {} closeManual = null; } abort(); await session.fromPartition(PART).clearStorageData(); last = { connected: false, error: null, at: null, account: '', lastNewAt: last.lastNewAt }; }
 
 /* ---------- Reading the inbox ---------- */
 // The sidebar list: day headings, then one link per fax (sender, fax number, pages, time).

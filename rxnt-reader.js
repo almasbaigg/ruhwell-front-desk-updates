@@ -520,7 +520,10 @@ function signIn(pid, parent) {
   return new Promise((resolve) => {
     const win = makeWindow(pid, true, parent);
     let done = false;
-    const finish = (ok) => { if (done) return; done = true; manual[pid] = false; if (!win.isDestroyed()) win.destroy(); resolve(ok); };
+    // 3.9.9 (review 6): a sign-out while this window is open (or finishing) closes it and it never reports success.
+    const g = signGen[pid] || 0;
+    const finish = (ok) => { if (done) return; done = true; manual[pid] = false; if ((signGen[pid] || 0) !== g) ok = false; if (manualWins[pid] === win) delete manualWins[pid]; if (!win.isDestroyed()) win.destroy(); resolve(ok); };
+    manualWins[pid] = win;
     win.on('closed', () => finish(false));
     // After sign-in the app takes RxNT to the schedule, but never fights the person: RxNT can show a page in
     // between (new terms, a password notice, choosing a practice). Twice at most on its own; after that only when
@@ -589,10 +592,12 @@ async function status(pid) {
   } finally { if (!win.isDestroyed()) win.destroy(); }
 }
 
+const manualWins = {};
 const signGen = {};   // sign-out generation: a quiet sign-in that began before a sign-out never counts after it
 async function logout(pid) {
   signGen[pid] = (signGen[pid] || 0) + 1;
   for (const w of quietWins[pid] || []) { try { if (!w.isDestroyed()) w.destroy(); } catch {} }   // a quiet sign-in under way stops now (3.9.7)
+  { const w = manualWins[pid]; if (w) { try { if (!w.isDestroyed()) w.destroy(); } catch {} } }   // and a visible one (3.9.9)
   await session.fromPartition(partitionFor(pid)).clearStorageData();
 }
 

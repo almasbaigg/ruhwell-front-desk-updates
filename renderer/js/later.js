@@ -52,7 +52,7 @@ async function showLater(sec, keepOpen) {
       toast(it.done ? 'Marked done' : 'Dismissed here. Still open in RxNT.'); paintLaterCounts(); refresh(); };
     row.querySelector('.lp-t').onclick = () => { const f = it.open || (it.action && it.action[1]); closeLater(sec); if (f) f(it); };
   });
-  const fresh = () => Promise.all([gatherToday().catch(() => ({ later: [] })), window.api.laterCounts().catch(() => ({}))]);
+  const fresh = () => Promise.all([gatherToday(loadToday.seq || 0).then((d) => d || { later: todayLater || [] }).catch(() => ({ later: [] })), window.api.laterCounts().catch(() => ({}))]);
   const refresh = async () => { const [d, c] = await fresh(); laterCounts0 = c; if (pane && pane.isConnected) fill(d, c); };
   if (!pane) {
     hideLater();

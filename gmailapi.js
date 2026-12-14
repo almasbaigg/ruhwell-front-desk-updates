@@ -112,7 +112,8 @@ async function api(path, opts = {}, retried) {
   const res = await fetch(path.startsWith('http') ? path : API + path, { ...opts, signal: AbortSignal.timeout(opts.timeout || 30000),
     headers: { Authorization: `Bearer ${await token()}`, ...(opts.body && !opts.raw ? { 'Content-Type': 'application/json' } : {}), ...(opts.headers || {}) } });
   // An expired access token: refresh once and try again (Google refused it, so nothing was done the first time).
-  if (res.status === 401) { access = null; if (!retried) return api(path, opts, true); throw new GmailError('Gmail sign-in expired.', 'SIGNED_OUT'); }
+  // 3.9.9: a send re-checks (sending hours, same sign-in) before the retry, like before the first try.
+  if (res.status === 401) { access = null; if (!retried) { if (opts.beforeRetry) opts.beforeRetry(); return api(path, opts, true); } throw new GmailError('Gmail sign-in expired.', 'SIGNED_OUT'); }
   // Google's per-minute limit: wait (as Google asks, or 1 s, 3 s, 8 s) and try again, only for reads (GET).
   // Sends are never repeated here (a send that hit the limit was refused, and the outbox retries it later).
   if (res.status === 429 && (!opts.method || opts.method === 'GET') && (opts.tries || 0) < 3) {
@@ -129,6 +130,9 @@ async function api(path, opts = {}, retried) {
 const connected = () => hasKey() && !!(tokens() && tokens().refresh);
 async function check() {
   if (!connected()) { last = { ...last, connected: false, error: hasKey() ? 'signin' : 'nokey' }; return last; }
+  // 3.9.9 (review 6): a check that was running when the sign-in changed (signed out, or signed in again) is dropped;
+  // it can't report "connected" after a sign-out.
+  const g0 = gen, stale = () => g0 !== gen || !connected();
   try {
     const [prof, inbox, sa] = await Promise.all([api('/profile'), api('/labels/INBOX'), api('/settings/sendAs')]);
     const hello = (sa.sendAs || []).find((x) => x.sendAsEmail.toLowerCase() === SENDER);
@@ -138,10 +142,11 @@ async function check() {
     const top = todoL ? { items: todoL.items.filter((m) => !mine(m)) } : null;
     // Some emails in the To Do list couldn't be read: the list is partial, and that counts as not fully checked (3.9.8).
     const partial = !!(todoL && todoL.missing);
+    if (stale()) return status();
     last = { connected: true, todoFailed: !todoL || partial, todoPartial: partial, todoAt: todoL && !partial ? new Date().toISOString() : last.todoAt || null, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, todo: top ? top.items.length : (last.todo != null ? last.todo : null), todoOthers: todoL ? todoL.others || 0 : (last.todoOthers || 0), todoMore: !!(todoL && todoL.more), at: new Date().toISOString(), error: null,
       top: top ? top.items.slice(0, 5).map((m) => ({ id: m.id, from: m.from.name || m.from.email, subject: m.subject, snippet: m.snippet, at: m.at, unread: m.unread })) : (last.top || []),
       sendAs: hello ? { email: hello.sendAsEmail, name: hello.displayName || '', ok: sendAsOk(hello, prof.emailAddress) } : null };
-  } catch (e) { last = { ...last, connected: e.code !== 'SIGNED_OUT', error: e.code === 'SIGNED_OUT' ? 'signin' : 'failed', at: new Date().toISOString() }; }
+  } catch (e) { if (stale()) return status(); last = { ...last, connected: e.code !== 'SIGNED_OUT', error: e.code === 'SIGNED_OUT' ? 'signin' : 'failed', at: new Date().toISOString() }; }
   return last;
 }
 const status = () => ({ ...last, hasKey: hasKey() });
@@ -273,14 +278,16 @@ async function send(msg) {
   const raw = mime({ ...msg, to: recips.join(', '), fromName: msg.fromName || store.settings.get().emailFromName || st.sendAs.name || 'Ruhwell Med' });
   const bound = 'rfdup' + crypto.randomBytes(8).toString('hex');
   const body = Buffer.concat([Buffer.from(`--${bound}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(msg.threadId ? { threadId: msg.threadId } : {})}\r\n--${bound}\r\nContent-Type: message/rfc822\r\n\r\n`), Buffer.from(raw), Buffer.from(`\r\n--${bound}--`)]);
+  const gs = gen;
   await token();   // a sign-in problem shows up here, before anything is submitted
-  if (msg.beforeSend) msg.beforeSend();   // last check right before Gmail gets it (sending hours; 3.9.7)
+  const recheck = () => { try { if (gs !== gen) throw new GmailError('Gmail sign-in changed. Nothing was sent.', 'SIGNED_OUT'); if (msg.beforeSend) msg.beforeSend(); } catch (e) { if (e && typeof e === 'object') e.notSent = true; throw e; } };   // nothing was submitted yet
+  recheck();   // last check right before Gmail gets it (sending hours; 3.9.7)
   let r;
-  try { r = await api('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart', { method: 'POST', raw: true, body, timeout: 120000, headers: { 'Content-Type': `multipart/related; boundary=${bound}` } }); }
+  try { r = await api('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart', { method: 'POST', raw: true, body, timeout: 120000, beforeRetry: recheck, headers: { 'Content-Type': `multipart/related; boundary=${bound}` } }); }
   catch (e) {
     // Google said no (4xx) or the sign-in was refused: nothing went out. Anything else (timeout, dropped connection,
     // server error) may have been accepted, so it is never sent again automatically.
-    if (e instanceof GmailError && (e.code === 'FAILED' || e.code === 'SIGNED_OUT')) throw e;
+    if ((e && e.notSent) || (e instanceof GmailError && (e.code === 'FAILED' || e.code === 'SIGNED_OUT'))) throw e;
     throw new GmailError("Not sure this email went out (the connection dropped while sending). Check Sent before sending again.", 'UNCERTAIN');
   }
   // Google answered but without a message id: it may still have been sent, so treat it as "not sure", never as a failure.

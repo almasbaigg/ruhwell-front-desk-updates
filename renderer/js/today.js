@@ -113,7 +113,7 @@ $('today-refresh').onclick = async () => {
   $('today-refresh').classList.remove('spin'); loadToday();
 };
 async function refreshTodayBadge() {
-  try { const d = await gatherToday(); todayLater = d.later || []; const c = laneCountsFrom(d); laneCounts = { at: Date.now(), ...c };
+  try { const d = await gatherToday(loadToday.seq || 0); if (!d) return; todayLater = d.later || []; const c = laneCountsFrom(d); laneCounts = { at: Date.now(), ...c };
     for (const L of LANES_ALL) navBadge(LANE_BADGE[L.k], c[L.k]); msgCounts.texts = c.textsOnly; msgCounts.portal = c.portal; paintMsgSwitch(); navBadge('nb-today', LANES_ALL.reduce((n, L) => n + c[L.k], 0) + d.items.filter((i) => i.lane === 'day').length); } catch {}
 }
 setInterval(() => { if (view === 'today') loadToday(); else if (!$('shell').classList.contains('hidden')) refreshTodayBadge(); }, 3 * 60000);

@@ -91,8 +91,8 @@ module.exports = function setup($) {
     // Everything Today counts, not just part of it (3.9.7): portal messages, faxes, emails, sends that need checking, and
     // any account that couldn't be checked (then it never says "All done").
     const unsure = (() => { try { return outbox.list().filter((x) => x.status === 'uncertain').length; } catch { return 0; } })();
-    const portalN = (st.portal && st.portal.waiting) || 0, faxN = (st.faxes && st.faxes.count) || 0, mailN = (st.gmail && st.gmail.unread) || 0;
-    const unchecked = Object.entries(st.accounts || {}).filter(([, a]) => a && ['needs', 'unconfirmed', 'offline'].includes(a.state)).map(([k]) => ({ rxnt: 'RxNT', ringrx: 'RingRx', gmail: 'Gmail', doximity: 'Doximity' }[k] || k));
+    const portalN = (st.portal && st.portal.waiting) || 0, faxN = (st.faxes && st.faxes.count) || 0, mailN = (st.gmail && (st.gmail.todo != null ? st.gmail.todo : st.gmail.unread)) || 0;   // the same To Do count as Today, starred included (3.9.9)
+    const unchecked = Object.entries(st.accounts || {}).filter(([k, a]) => a && (['needs', 'unconfirmed', 'offline', 'checking', 'retrying'].includes(a.state) || (k === 'gmail' && st.gmail && st.gmail.todoFailed))).map(([k]) => ({ rxnt: 'RxNT', ringrx: 'RingRx', gmail: 'Gmail', doximity: 'Doximity' }[k] || k));
     const left = [
       unsure && `${unsure} send${unsure > 1 ? 's' : ''} to check`,
       portalN && `${portalN} portal message${portalN > 1 ? 's' : ''}`,

@@ -61,12 +61,14 @@ function urgency(i) {
 const clip = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); if (s.length <= n) return s; const c = s.slice(0, n); return c.slice(0, Math.max(c.lastIndexOf(' '), n - 15)).replace(/[\s,.;:–-]+$/, '') + '…'; };
 const hk = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };   // short, one-way
 const DONE_HERE_MIN = 2 * 365 * 864e5, DONE_HERE = () => Date.now() + 10 * 365 * 864e5;
-async function gatherToday() {
+async function gatherToday(seq) {
   const today = ymd(), tomorrow = addDays(today, 1);
   const [texts, calls, alerts, hist, pats, range, rx, st, snoozed, portal, woke, laterN] = await Promise.all([
     window.api.textThreads(7), window.api.callList(7), window.api.watchAlerts(), window.api.history(), window.api.patients(),
     window.api.rxntRange(today, 8), window.api.rxList(), window.api.syncStatus(), window.api.snoozes(), window.api.portalList(), window.api.woke ? window.api.woke() : {}, window.api.laterCounts ? window.api.laterCounts() : {},
   ]);
+  // An older refresh that finished after a newer one never replaces the shared patient list and index (3.9.9).
+  if (seq !== undefined && seq !== (loadToday.seq || 0)) return null;
   history = hist; patients = pats; indexPatients(patients); Object.assign(dayStore, range);
   const items = [];
   const WEEK = 7 * 864e5;
@@ -201,7 +203,7 @@ async function gatherToday() {
   // dismissal goes, so a new request that looks the same is never hidden.
   if (rx && !rx.error && rx.at && rx.available !== false && Array.isArray(rx.items)) { const have = new Set(items.map((i) => i.key));
     for (const [k, t] of Object.entries(snoozed)) if (/^(rx|flag|todo):/.test(k) && t > Date.now() + DONE_HERE_MIN && !have.has(k)) { delete snoozed[k]; window.api.snooze(k, 0); } }
-  const visible = items.filter((i) => !(i.key && snoozed[i.key]));
+  const visible = items.filter((i) => i.unsure || !(i.key && snoozed[i.key]));   // a send to check can't be put off or hidden (3.9.9)
   const later = items.filter((i) => i.key && snoozed[i.key] && snoozed[i.key] < Date.now() + DONE_HERE_MIN).map((i) => ({ ...i, until: snoozed[i.key] })).sort((a, b) => a.until - b.until);
   visible.forEach((i) => { const L = i.key && laterN && laterN[i.key]; if (L) i.laterN = L.n;
     if (i.key && woke && woke[i.key]) { i.woke = true; i.tag = L && L.n > 1 ? `Back · put off ${L.n}×` : 'Back from Later'; if (L && L.n > 1) i.sub = `${i.sub} · first put off ${new Date(L.first).toLocaleDateString([], { weekday: 'short' })}`; } });
@@ -235,16 +237,22 @@ async function openCheckout() {
   const d = lastToday; if (!d) { loadToday(); return; }
   const c = laneCountsFrom(d), ob = await window.api.outboxList().catch(() => []);
   const unsure = (ob || []).filter((x) => x.status === 'uncertain').length, sched = (ob || []).filter((x) => x.status === 'scheduled').length;
-  const rows = [['Calls to return', c.calls, 'calls'], ['Messages', c.textsOnly, 'texts'], ['Portal messages', c.portal, 'portal'], ['Faxes', c.faxes, 'faxes'], ['Emails', c.emails, 'emails'], ['RxNT tasks', c.rxnt, 'rx'],
+  // A send to check has its own line; it isn't counted again under Messages or Emails (3.9.9).
+  const unsureIn = (lane) => d.items.filter((i) => i.unsure && i.lane === lane).length;
+  const rows = [['Calls to return', c.calls, 'calls'], ['Messages', Math.max(0, c.textsOnly - unsureIn('texts')), 'texts'], ['Portal messages', c.portal, 'portal'], ['Faxes', c.faxes, 'faxes'], ['Emails', Math.max(0, c.emails - unsureIn('emails')), 'emails'], ['RxNT tasks', c.rxnt, 'rx'],
     ['Schedule changes', d.items.filter((i) => i.lane === 'day' && i.sec !== 'fix').length, 'visits']].filter(([, n]) => n);
   const stl = staleSources(todaySync);
+  // Never "All done" while an account hasn't finished its check (3.9.9: Gmail's first check counted as done).
+  const N = { rxnt: 'RxNT', ringrx: 'RingRx', gmail: 'Gmail', doximity: 'Doximity faxes' };
+  const checking = Object.entries((todaySync || {}).accounts || {}).filter(([, a]) => a && ['checking', 'retrying'].includes(a.state)).map(([k]) => N[k] || k);
   const tm = addDays(ymd(), 1), tv = ((d.range[tm] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
-  const clear = !rows.length && !unsure && !stl.length;
-  openModal(`<div class="send-head"><h2>${clear ? 'All done for today' : 'Before you go'}</h2><button class="icon-btn" id="co-x">${I.x}</button></div>
+  const clear = !rows.length && !unsure && !stl.length && !checking.length;
+  openModal(`<div class="send-head"><h2>${clear ? 'All done for today' : !rows.length && !unsure && !stl.length ? 'Almost done' : 'Before you go'}</h2><button class="icon-btn" id="co-x">${I.x}</button></div>
     <div class="co-list">
       ${unsure ? `<button class="co-row bad" data-a="unsure"><span>${unsure} send${unsure > 1 ? 's' : ''} to check</span></button>` : ''}
       ${rows.map(([l, n, v]) => `<button class="co-row" data-v="${v}"><span>${esc(l)}</span><b>${n}</b></button>`).join('')}
       ${stl.length ? `<p class="co-note warn">Couldn't check ${esc(stl.map((x) => x.name).join(', '))}, so this list may be missing something.</p>` : ''}
+      ${checking.length ? `<p class="co-note">Still checking ${esc(checking.join(', '))}…</p>` : ''}
       ${clear ? '<p class="co-note">Nothing left waiting. Nice work.</p>' : ''}
       ${sched ? `<p class="co-note">${sched} scheduled send${sched > 1 ? 's' : ''} waiting to go out.</p>` : ''}
       <p class="co-note">${tv.length ? `Tomorrow: ${tv.length} visit${tv.length > 1 ? 's' : ''}, first at ${esc(fmtTime(new Date(tv[0].start)))}` : 'No visits tomorrow'}</p>
@@ -261,7 +269,8 @@ async function loadToday() {
   if (!$('today-lanes').children.length) $('today-lanes').innerHTML = '<div class="loading-line"><span class="spinner"></span>Getting your day ready…</div>';
   // Two refreshes at once (a timer and a click): only the newest one paints (3.9.8).
   const seq = loadToday.seq = (loadToday.seq || 0) + 1;
-  const d = await loading(gatherToday);
+  const d = await loading(() => gatherToday(seq));
+  if (!d) return;
   const sync = await window.api.syncStatus(), doneN = await window.api.doneGet().catch(() => 0);
   if (seq !== loadToday.seq) return;
   todayItems = d.items; todayLater = d.later || []; todaySync = sync;

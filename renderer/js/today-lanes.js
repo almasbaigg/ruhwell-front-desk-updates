@@ -84,9 +84,9 @@ function paintNext(d) {
   const sig = [top.key, top.title, top.sub, waited || quick, !!top.action, !!top.done, !!top.doneHere].join('|');
   if (el.dataset.sig === sig && el.firstElementChild) return; el.dataset.sig = sig;
   el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(top.sub.replace(/ · \d+\s?\w+ ago$/, ''))}</span></div>
-    <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}${top.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
+    <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key && !top.unsure ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}${top.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
   if (top.action) el.querySelector('.act').onclick = top.action[1];
-  if (top.key) el.querySelector('.later').onclick = (e) => laterMenu(e.currentTarget, top);
+  if (top.key && !top.unsure) el.querySelector('.later').onclick = (e) => laterMenu(e.currentTarget, top);
   if (top.done || top.doneHere) el.querySelector('.done').onclick = (e) => markTodayDone(top, e.currentTarget, el.firstElementChild);
 }
 
@@ -196,7 +196,7 @@ function bindLaneItems(scope, d) {
     row.onkeydown = (e) => { if (e.key === 'Enter') row.onclick(e); };
     // One always-visible ⋯ per card (Later / Mark Done or Dismiss Here) instead of hover buttons over the text.
     const mo = row.querySelector('.lni-more'); if (mo) mo.onclick = (e) => { e.stopPropagation(); const btn = e.currentTarget, P = $('popover'), r = btn.getBoundingClientRect();
-      P.innerHTML = `<div class="menu lni-menu">${it.key ? '<button data-a="later">Later…</button>' : ''}${it.done || it.doneHere ? `<button data-a="done">${it.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}${it.action ? `<button data-a="act">${esc(it.action[0])}</button>` : ''}</div>`;
+      P.innerHTML = `<div class="menu lni-menu">${it.key && !it.unsure ? '<button data-a="later">Later…</button>' : ''}${it.done || it.doneHere ? `<button data-a="done">${it.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}${it.action ? `<button data-a="act">${esc(it.action[0])}</button>` : ''}</div>`;
       P.style.width = '190px'; P.style.left = `${Math.max(8, Math.min(r.right - 190, innerWidth - 198))}px`; P.style.top = `${r.bottom + 4}px`; P.classList.remove('hidden');
       P.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { const a = b.dataset.a; hidePopover(); P.style.width = '';
         if (a === 'later') setTimeout(() => laterMenu(btn, it), 30); else if (a === 'done') markTodayDone(it, btn, row); else it.action[1](it); })); };

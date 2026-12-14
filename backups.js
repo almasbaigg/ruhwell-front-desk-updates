@@ -16,7 +16,12 @@ function snapshot() {
     inbound: store.inbound.get(), ringrxHistory: store.ringrxHistory.get(), calls: store.calls.get(),
     ringrxContacts: store.ringrxContacts.get(), callbacks: store.callbacks.get(), tracking: tracking.get(), personal: checklist.exportAll((s.profiles || []).map((x) => x.id)),
     // 3.9.8: also what's waiting or unsure in the outbox, email templates and saved email files.
-    outbox: ((store.raw.readSecure('outbox.bin', { items: [] }) || {}).items || []).filter((x) => ['scheduled', 'uncertain'].includes(x.status)),
+    // 3.9.9 (review 6): also sends in progress at that moment, and texts sent right away that hadn't finished (from the
+    // send journal); all come back as "check this one".
+    outbox: [...((store.raw.readSecure('outbox.bin', { items: [] }) || {}).items || []).filter((x) => ['scheduled', 'uncertain', 'sending'].includes(x.status)),
+      ...Object.entries((store.raw.readSecure('sendjournal.bin', { ops: {} }) || {}).ops || {}).flatMap(([opId, op]) => { const open = (op.items || []).filter((x) => ['sending', 'waiting'].includes(x.state));
+        return open.length ? [{ id: `jr-${opId}`, kind: 'text', label: 'Sending when the backup was made', to: open.length === 1 ? open[0].name : `${open.length} patients`, status: 'uncertain', createdAt: op.at,
+          payload: { items: open.map(({ state, ...x }) => x) }, error: 'This was being sent when the backup was made. Check Sent before sending again.' }] : []; })],
     emailTemplates: store.emailTemplates.get(),
     savedFiles: (store.raw.readSecure('saved-files.bin', []) || []).map((m) => ({ ...m, b64: store.raw.readSecure(`savedfile-${m.id}.bin`, null) })).filter((m) => m.b64),
   };
@@ -90,7 +95,7 @@ function restore(b) {
   if (Array.isArray(b.outbox) && b.outbox.length) {
     const ob = store.raw.readSecure('outbox.bin', { items: [] }) || { items: [] }, have = new Set((ob.items || []).map((x) => x.id));
     const add = b.outbox.filter((x) => x && x.id && !have.has(x.id)).map((x) => ({ ...x, status: 'uncertain', doneAt: new Date().toISOString(),
-      error: x.status === 'scheduled' ? 'Restored from a backup. It was waiting to go then: send it again only if it is still needed.' : (x.error || 'Not sure this went out. Check Sent before sending again.') }));
+      error: x.status === 'scheduled' ? 'Restored from a backup. It was waiting to go then: send it again only if it is still needed.' : x.status === 'sending' ? 'Restored from a backup. It was being sent then: check Sent before sending again.' : (x.error || 'Not sure this went out. Check Sent before sending again.') }));
     if (add.length) store.raw.writeSecure('outbox.bin', { items: [...(ob.items || []), ...add] });
   }
   if (Array.isArray(b.emailTemplates) && b.emailTemplates.length) {   // templates this computer doesn't have are added

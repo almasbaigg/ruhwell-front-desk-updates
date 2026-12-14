@@ -18,7 +18,7 @@ assert.ok(/x\.status === 'new' && !x\.referral/.test(today));
 assert.ok(/m\.from\.email === SENDER/.test(read('gmailapi.js')) && /TODO_Q = 'newer_than:14d -from:me/.test(read('gmailapi.js')), 'Emails to do: recent, not ours, not promotions');
 
 // Later hides; Done here hides until it changes (key carries the count); snoozed/done-here never in lanes or badges.
-assert.ok(/const visible = items\.filter\(\(i\) => !\(i\.key && snoozed\[i\.key\]\)\)/.test(today));
+assert.ok(/const visible = items\.filter\(\(i\) => i\.unsure \|\| !\(i\.key && snoozed\[i\.key\]\)\)/.test(today));
 assert.ok(/key: `todo:\$\{k\}:\$\{rc\[k\]\}`/.test(today) && /todo:\$\{k\}:\$\{n\}/.test(read('renderer/js/rx.js')), 'same Done-here keys on Today and RxNT');
 assert.ok(/Next Week/.test(today) && /Pick a Time/.test(today) && /Done Here/.test(today));
 

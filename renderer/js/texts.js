@@ -65,10 +65,12 @@ async function openThread(phone, keepDraft) {
   const same = txOpen === phone && keepDraft, pane = $('tx-pane'), wasAtEnd = (() => { const b = $('tx-body'); return !b || b.scrollHeight - b.scrollTop - b.clientHeight < 40; })(), keepTop = same && $('tx-body') ? $('tx-body').scrollTop : null;
   if (!same) { pane.inert = true; pane.classList.add('opening'); setTimeout(() => { if (seq === txSeq && pane.classList.contains('opening')) pane.innerHTML = '<div class="fx-loading"><span class="spin"></span>Opening conversation…</div>'; }, 260); }
   txOpen = phone;
-  const tr = txData.find((x) => x.phone === phone); if (tr && tr.unread) { tr.unread = 0; window.api.markSeen(phone); }
   renderTextList();
   const t = txData.find((x) => x.phone === phone) || { phone, who: { kind: 'unknown', name: '' }, needs: null };
-  const msgs = await window.api.thread(phone);
+  // 3.9.9 (review 6): a conversation counts as read only once it's on screen; if it can't load, the pane says so and works again.
+  let msgs;
+  try { msgs = await window.api.thread(phone); }
+  catch { if (txOpen === phone && seq === txSeq) { pane.inert = false; pane.classList.remove('opening'); pane.innerHTML = `<div class="empty-state">${I.msg}<h3>Couldn't open this conversation</h3><p>Try again in a moment.</p></div>`; } return; }
   if (txOpen !== phone || seq !== txSeq) return;   // another conversation (or a newer open of this one) came after
   const rec = recordFor({ phone });
   const draft = prevDraft;
@@ -91,6 +93,7 @@ async function openThread(phone, keepDraft) {
     <div class="convo-body" id="tx-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No texts yet.</p>'}</div>
     ${rec && rec.dnt ? '<div class="convo-foot dnt-foot"><span class="muted small">Marked do not text.</span><button class="btn small" id="tx-undnt">Allow Texts Again</button></div>' : `<div class="convo-foot" id="tx-comp">${composerHTML(p, { rows: 3, placeholder: 'Write a reply…' })}<div class="row-gap foot-actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><span class="to-chip">To ${esc(fmtPhone(phone))}</span><button class="btn primary" id="tx-send">${I.send}Send</button></div></div>`}`;
   // New conversation or reading the newest: go to the end. Reading older texts in this one: stay put (3.9.8).
+  { const tr = txData.find((x) => x.phone === phone); if (tr && tr.unread) { tr.unread = 0; window.api.markSeen(phone); renderTextList(); } }
   const body = $('tx-body'); body.scrollTop = same && !wasAtEnd && keepTop != null ? keepTop : body.scrollHeight;
   // Undo "do not text" right here; a number that replied STOP goes to its contact page, which asks first.
   if ($('tx-undnt')) $('tx-undnt').onclick = async () => {
