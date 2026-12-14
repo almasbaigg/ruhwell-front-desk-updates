@@ -1,8 +1,8 @@
-version: 3.9.7
+version: 3.9.8
 files:
-  - url: https://github.com/almasbaigg/ruhwell-front-desk-updates/releases/download/v3.9.7/RuhwellFrontDesk-Setup.exe
-    sha512: mvEqAceIngKOPxVHEk1x+YKwRlUw6kHrXH/1OUp5Rxa02MrbjbqcBwyaOwCwEdRJmLhAMdbKvBvHQQDbiIo80w==
-    size: 131082940
-path: https://github.com/almasbaigg/ruhwell-front-desk-updates/releases/download/v3.9.7/RuhwellFrontDesk-Setup.exe
-sha512: mvEqAceIngKOPxVHEk1x+YKwRlUw6kHrXH/1OUp5Rxa02MrbjbqcBwyaOwCwEdRJmLhAMdbKvBvHQQDbiIo80w==
-releaseDate: '2026-12-14T17:58:57.466Z'
+  - url: https://github.com/almasbaigg/ruhwell-front-desk-updates/releases/download/v3.9.8/RuhwellFrontDesk-Setup.exe
+    sha512: p84z2bNAo8p9t30g01LMc8HIT784ZdEbqxqGa2cB6ZoBMj58xosMC8TCuTvfveDTK4R+KOXWIjQnIXpSh4KjyA==
+    size: 131088408
+path: https://github.com/almasbaigg/ruhwell-front-desk-updates/releases/download/v3.9.8/RuhwellFrontDesk-Setup.exe
+sha512: p84z2bNAo8p9t30g01LMc8HIT784ZdEbqxqGa2cB6ZoBMj58xosMC8TCuTvfveDTK4R+KOXWIjQnIXpSh4KjyA==
+releaseDate: '2026-12-14T18:41:08.269Z'
