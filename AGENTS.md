@@ -29,7 +29,7 @@ RingRx (texts and calls) and Gmail, and puts the day's work in one calm, color-c
 - Changes are logged in `CHANGES.md` and committed, but **nothing is built or published until Almas asks for a build.**
 - A release builds Windows and Mac from the same commit and version (`.github/workflows/release.yml`, run manually in the
   public repo `almasbaigg/ruhwell-front-desk-updates`, branch `source`). The update feed is only updated if **both** succeed.
-- Update feed (main branch of that repo): `latest.yml` + `RuhwellFrontDesk-Setup.exe` (Windows installs on restart),
+- Update feed (main branch of that repo): `latest.yml`, which points Windows at `RuhwellFrontDesk-Setup.exe` on the GitHub Release (over 100 MB since 3.9.5, so it can't live on main; Windows installs on restart),
   `latest-mac.yml` (Mac downloads `RuhwellFrontDesk-<arch>.zip` from the GitHub Release `v<version>`, unpacks it and swaps
   itself in on "Restart to update"; downloads made by the app aren't flagged by macOS). DMGs and zips are attached to the Release.
 
