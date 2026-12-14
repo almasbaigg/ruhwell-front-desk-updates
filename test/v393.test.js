@@ -117,7 +117,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // #3 STOP and do-not-text are checked right before RingRx gets the text (after sign-in and the history read).
   const rr = require(APP + '/ringrx');
-  store.ringrx.set('p1', { username: 'u', refreshToken: 'r' });
+  store.ringrx.set('p1', { username: 'u', refreshToken: 'r' }); store.inbound.set({ ...store.inbound.get(), stopCheckedAt: new Date(Date.now() - 36e5).toISOString() });
   let posted = 0, dntNow = false;
   global.fetch = async (url, o) => {
     const u = String(url);
