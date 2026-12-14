@@ -7,7 +7,7 @@ assert.ok(/\['scheduled', 'uncertain', 'sending'\]/.test(R('backups.js')) && /se
 // H4: a Gmail send re-checks hours and sign-in before the retry after a 401; H5: a stale check can't say "connected".
 assert.ok(/beforeRetry: recheck/.test(gm) && /if \(opts\.beforeRetry\) opts\.beforeRetry\(\)/.test(gm) && /if \(stale\(\)\) return status\(\);/.test(gm));
 // H6, H7: a sign-out closes a visible Doximity or RxNT sign-in and it never reports success.
-assert.ok(/signGen\+\+; if \(closeManual\)/.test(R('faxes.js')) && /manualWins\[pid\]/.test(R('rxnt-reader.js')));
+assert.ok(/signGen\+\+; if \(closeManual\)/.test(R('faxes.js')) && /manualWins\[pid\]/.test(require('./rx-src')()));
 // H8: an older Today refresh never replaces the patient list and index.
 assert.ok(/if \(seq !== undefined && seq !== \(loadToday\.seq \|\| 0\)\) return null;\n  history = hist;/.test(data));
 // H9: read only once shown; a failed load frees the pane.

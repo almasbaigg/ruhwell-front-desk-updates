@@ -109,7 +109,7 @@ const T = ymdOf(tmr);
   assert.ok(!rx.sameChart({ chart: '', first: 'Avery', last: 'Stone', dob: '1989-03-15' }, { ...who, dob: '' }), 'missing DOB on our side fails closed');
 
   // J) The Save step exists and never clicks twice (1.6.2 test build shipped without it).
-  const src = require('fs').readFileSync(APP + '/rxnt-reader.js', 'utf8');
+  const src = require('./rx-src')();
   assert.ok(/step === 'save'/.test(src) && /__rmSaveClicked/.test(src), 'upload has a save step with a one-click guard');
   // K) Two cancellations/bookings with no patient ids are never paired as one reschedule.
   events.length = 0; Date.now = () => clock; clock += 5 * 60000;

@@ -2,7 +2,7 @@
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const APP = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
-const rx = read('rxnt-reader.js'), main = require('./main-src')(), tasks = read('rxtasks.js'), fax = read('renderer/js/faxes.js'), today = require('./today-src')();
+const rx = require('./rx-src')(), main = require('./main-src')(), tasks = read('rxtasks.js'), fax = read('renderer/js/faxes.js'), today = require('./today-src')();
 
 // RFC 6238 test vectors (SHA-1), 6 digits; setup keys pasted with spaces or as an otpauth link both work.
 const i = rx.indexOf('function parseTotpKey'), j = rx.indexOf('const savedTotp');

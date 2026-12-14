@@ -16,7 +16,7 @@ const p = Object.values(store.patients.all()).find((x) => x.chart === '5001');
 assert.ok(!p.email, 'a chart read with no email removes it');
 assert.ok(!('emailRead' in p), 'the marker is not stored');
 
-const rx = fs.readFileSync(APP + '/rxnt-reader.js', 'utf8'), main = require('./main-src')();
+const rx = require('./rx-src')(), main = require('./main-src')();
 // Chart detail must match the expected chart number (a blank one isn't proof).
 assert.ok(/if \(expectChart && chart !== String\(expectChart\)\) return \{ state: 'loading' \}/.test(rx));
 assert.ok(/timedOut: true/.test(rx), 'a search that timed out is not "no patients"');

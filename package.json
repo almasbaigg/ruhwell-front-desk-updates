@@ -38,6 +38,7 @@
       "tracking.js",
       "shared.js",
       "main/**",
+      "rxnt/**",
       "changes.js",
       "outbox-text.js",
       "migrations.js",

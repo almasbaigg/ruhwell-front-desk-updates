@@ -1,7 +1,7 @@
 // 3.9.6: review 4 fixes that live in screens or Electron windows (checked in the source; the rest run in e-review4/e-sending).
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const send = R('renderer/js/send.js'), rx = R('rxnt-reader.js'), main = require('./main-src')();
+const send = R('renderer/js/send.js'), rx = require('./rx-src')(), main = require('./main-src')();
 // One choice per preview window: Send/Schedule/Cancel switch each other off at once; the busy guard lasts as long as the send.
 assert.ok(/const lock = \(\) => \{ stop = true; \['m-now', 'm-wait', 'm-later', 'm-cancel', 'm-x'\]/.test(send));
 assert.ok(/\$\('m-now'\)\.onclick = \(\) => \{ if \(stop\) return;[^\n]*\n\s*lock\(\);/.test(send) && /const later = async \(when, rq\) => \{ if \(stop\) return; lock\(\);/.test(send));

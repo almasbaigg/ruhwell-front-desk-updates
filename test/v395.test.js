@@ -1,7 +1,7 @@
 // 3.9.5: RxNT sign-in can't loop; narrow windows don't cramp.
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const rx = R('rxnt-reader.js'), main = require('./main-src')(), today = R('renderer/styles/screens/today.css');
+const rx = require('./rx-src')(), main = require('./main-src')(), today = R('renderer/styles/screens/today.css');
 // While someone signs in, background checks, cookie rewrites, pings and queued reads all wait.
 for (const fn of ['status', 'keepSignedIn', 'ping']) assert.ok(new RegExp(`async function ${fn}\\(pid\\) \\{[\\s\\S]{0,260}if \\(manual\\[pid\\]\\) return`).test(rx), fn);
 assert.ok(/if \(rxnt\.manualActive\(pid\(\)\) && \(rx\.high\.length \|\| rx\.low\.length\)\)/.test(main));
