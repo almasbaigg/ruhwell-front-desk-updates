@@ -18,7 +18,7 @@ const LANES = LANES_ALL.filter((L) => L.k !== 'rxnt');
 let msgTab = null, lnSwPrev = null;   // Messages lane: 'text' or 'portal' (null = whichever has the longest wait)
 const LANE_BADGE = { calls: 'nb-calls', texts: 'nb-texts', faxes: 'nb-faxes', rxnt: 'nb-rx', emails: 'nb-emails' };
 // Rough minutes each kind of item takes, for "about 15 min to catch up" (rounded so it feels doable).
-const MINS = { call: 3, text: 2, email: 3, fax: 1.5, rx: 2, portal: 2, change: 2, batch: 3, fix: 2 };
+const MINS = { unsure: 1, call: 3, text: 2, email: 3, fax: 1.5, rx: 2, portal: 2, change: 2, batch: 3, fix: 2 };
 let laneForce = false, laneCounts = null, todayLater = [], laneHold = null, lanePending = null, laneGen = 0;
 function laneCountsFrom(d) {
   const by = {}; for (const L of LANES_ALL) by[L.k] = d.items.filter((i) => i.lane === L.k && !i.info).length;   // info lines (spam count, other emails) never count
@@ -64,7 +64,13 @@ function paintFocus(d, counts, total, doneN) {
   if (putOff) $('fm-left').textContent += ` · ${putOff} put off twice`;
   const td = ((d.range[ymd()] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
   const nextV = td.find((v) => new Date(v.start) > Date.now());
-  $('fm-sub').textContent = td.length ? `${td.length} visit${td.length > 1 ? 's' : ''} today${nextV ? ` · next at ${fmtTime(new Date(nextV.start))}` : ` · last was ${fmtTime(new Date(td[td.length - 1].start))}`}` : 'No visits today';
+  // Time before the next visit (3.10): how many of the next things in line fit, using the same rough minutes as above.
+  // Urgent ones stay first; the order is Today's own, so nothing reshuffles.
+  let fits = '';
+  if (nextV) { const gap = (new Date(nextV.start) - Date.now()) / 60000 - 2;
+    if (gap >= 3 && gap <= 60) { let t = 0, n = 0; for (const i of d.items.filter((x) => x.lane !== 'day' && !x.info)) { t += MINS[i.kind] || 2; if (t > gap) break; n++; }
+      fits = ` (in ${Math.round(gap + 2)} min${n ? `, ${n} quick one${n > 1 ? 's' : ''} fit${n > 1 ? '' : 's'}` : ''})`; } }
+  $('fm-sub').textContent = td.length ? `${td.length} visit${td.length > 1 ? 's' : ''} today${nextV ? ` · next at ${fmtTime(new Date(nextV.start))}${fits}` : ` · last was ${fmtTime(new Date(td[td.length - 1].start))}`}` : 'No visits today';
   // Click: what the "things left" are, by section; each line opens that section's To Do.
   el.title = 'What\'s left';
   el.onclick = (e) => { e.stopPropagation(); const P = $('popover'), r = el.getBoundingClientRect();

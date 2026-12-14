@@ -51,3 +51,7 @@
 .msg-switch i { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin: 0 !important; padding: 0 5px; box-sizing: border-box; }
 /* 3.9.9: more reading room for conversations on a small MacBook */
 @media (max-width: 1100px) { #tx-body .bubble-row { max-width: 86%; } #tx-pane .convo-body { padding: 12px 14px; } }
+/* 3.10: follow-up choice in the reply box */
+.fu-chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fu-chip input { margin: 0; }
+@media (max-width: 1180px) { .fu-chip { gap: 0; } }

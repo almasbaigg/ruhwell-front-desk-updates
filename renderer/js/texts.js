@@ -43,6 +43,7 @@ function renderTextList() {
   const pick = { needs: (t) => !t.spam && t.needs && t.last, unread: (t) => !t.spam && t.unread && t.lastIn, all: (t) => !t.spam && t.last, sent: (t) => t.lastSent, spam: (t) => t.spam && t.last }[txFilter] || ((t) => t.last);
   const match = (t) => !q || (t.who.name || '').toLowerCase().includes(q) || (qd.length >= 3 && t.phone.includes(qd));
   const list = txData.filter((t) => pick(t) && match(t)).sort((a, b) => new Date(pick(b).at) - new Date(pick(a).at));
+  renderTextList.list = list;   // as shown, for Done & Next
   // Grouped by day so a long list reads in chunks; in Needs reply, how long they've waited is colored by urgency.
   let lastDay = '';
   $('tx-list').innerHTML = list.length ? list.map((t) => { const m = txFilter === 'needs' ? t.last : pick(t);
@@ -58,6 +59,10 @@ function renderTextList() {
 }
 
 let txSeq = 0;
+function nextNeeding(phone) {
+  const l = renderTextList.list || [], i = l.findIndex((t) => t.phone === phone), rest = [...l.slice(i + 1), ...l.slice(0, Math.max(0, i))];
+  return rest.find((t) => t.phone !== phone && t.needs && !t.spam) || null;
+}
 // Drafts by number (3.10): leaving a conversation keeps what was typed; coming back brings it back. Cleared once sent.
 const txDrafts = {};
 async function openThread(phone, keepDraft) {
@@ -100,10 +105,10 @@ async function openThread(phone, keepDraft) {
   $('tx-pane').innerHTML = `
     <div class="convo-head"><${rec ? 'button class="ch-who" id="tx-patient" title="Open contact"' : 'div class="ch-who"'}><span class="avatar ${unknown ? 'unk' : ''}">${whoInitials(t.who)}</span>
       <div><h2>${esc(whoName(t.who, phone))} ${whoTag(t.who)}</h2>${unknown ? '' : `<p class="muted small">${esc(fmtPhone(phone))}</p>`}</div></${rec ? 'button' : 'div'}>
-      <div class="row-gap">${t.lastIn && !t.spam ? (t.needs ? `<button class="btn" id="tx-done">${I.check}Mark Done</button>` : t.doneAt ? `<span class="done-pill">${I.check}Done</span>` : '') : ''}${unknown ? `<button class="btn" id="tx-who">${I.user}Identify Number</button>` : ''}<div class="more-wrap"><button class="btn" id="tx-more">More ▾</button><div class="more-menu hidden" id="tx-menu"><button id="tx-unread">Mark Unread</button>${t.spam ? '<button id="tx-notspam">Not Spam</button><button id="tx-block">Block in RingRx</button>' : '<button id="tx-spam">Mark as Spam</button>'}</div></div></div></div>
+      <div class="row-gap">${t.lastIn && !t.spam ? (t.needs ? `<button class="btn" id="tx-done">${I.check}Mark Done</button>${nextNeeding(phone) ? '<button class="btn primary" id="tx-done-next" title="Mark done and open the next conversation that needs a reply">Done &amp; Next</button>' : ''}` : t.doneAt ? `<span class="done-pill">${I.check}Done</span>` : '') : ''}${unknown ? `<button class="btn" id="tx-who">${I.user}Identify Number</button>` : ''}<div class="more-wrap"><button class="btn" id="tx-more">More ▾</button><div class="more-menu hidden" id="tx-menu"><button id="tx-unread">Mark Unread</button>${t.spam ? '<button id="tx-notspam">Not Spam</button><button id="tx-block">Block in RingRx</button>' : '<button id="tx-spam">Mark as Spam</button>'}</div></div></div></div>
     ${t.closer && !t.doneAt ? `<div class="receipt-line soft-hint">Probably no reply needed. <button class="link-btn" id="tx-closer-done">Mark Done</button></div>` : t.doneAt ? `<div class="receipt-line">${stamp('Done', t.doneAt)}</div>` : ''}
     <div class="convo-body" id="tx-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No texts yet.</p>'}</div>
-    ${rec && rec.dnt ? '<div class="convo-foot dnt-foot"><span class="muted small">Marked do not text.</span><button class="btn small" id="tx-undnt">Allow Texts Again</button></div>' : `<div class="convo-foot" id="tx-comp">${composerHTML(p, { rows: 3, placeholder: 'Write a reply…' })}<div class="row-gap foot-actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><span class="to-chip">To ${esc(fmtPhone(phone))}</span><button class="btn primary" id="tx-send">${I.send}Send</button></div></div>`}`;
+    ${rec && rec.dnt ? '<div class="convo-foot dnt-foot"><span class="muted small">Marked do not text.</span><button class="btn small" id="tx-undnt">Allow Texts Again</button></div>' : `<div class="convo-foot" id="tx-comp">${composerHTML(p, { rows: 3, placeholder: 'Write a reply…' })}<div class="row-gap foot-actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><label class="fu-chip" title="A checklist reminder that checks itself off when they reply"><input type="checkbox" id="tx-fu">Follow up tomorrow if no reply</label><span style="flex:1"></span><span class="to-chip">To ${esc(fmtPhone(phone))}</span><button class="btn primary" id="tx-send">${I.send}Send</button></div></div>`}`;
   let keptComp = false;
   if (oldComp && $('tx-comp')) { $('tx-comp').replaceWith(oldComp); keptComp = true; if (hadFocus) { try { act.focus({ preventScroll: true }); if (selA) act.setSelectionRange(selA[0], selA[1]); } catch {} } }
   // New conversation or reading the newest: go to the end. Reading older texts in this one: stay put (3.9.8).
@@ -116,6 +121,13 @@ async function openThread(phone, keepDraft) {
     const i = patients.findIndex((x) => x.key === rec.key); if (i >= 0) Object.assign(patients[i], { dnt: false, dntReason: '' });
     toast('Texts turned back on for this number', async () => { await window.api.updatePatient(rec.key, { dnt: true }); if (i >= 0) patients[i].dnt = true; openThread(phone); });
     openThread(phone);
+  };
+  // Done & Next (3.10): marks this one done (with Undo) and opens the next one waiting for a reply, in the order shown.
+  // It never sends anything, and a conversation that arrives meanwhile isn't marked.
+  if ($('tx-done-next')) $('tx-done-next').onclick = async () => {
+    const nx = nextNeeding(phone); await window.api.markDone('t', phone); bumpDone();
+    toast('Marked done', async () => { await window.api.undoDone('t:' + phone); loadTexts(true); });
+    if (nx) { txOpen = null; openThread(nx.phone); } loadTexts(false);
   };
   if ($('tx-done')) $('tx-done').onclick = async () => { await window.api.markDone('t', phone); bumpDone(); toast('Marked done'); loadTexts(true); };
   if ($('tx-closer-done')) $('tx-closer-done').onclick = async () => { await window.api.markDone('t', phone); bumpDone(); toast('Marked done'); loadTexts(true); };
@@ -133,7 +145,9 @@ async function openThread(phone, keepDraft) {
       if (!finalMessage(p)) return toast('Write a message first.');
       // Only a reply that really went out clears the draft and marks the conversation done. A scheduled reply
       // leaves it in Needs you until it's sent; a failed one keeps the draft.
-      confirmAndSend([itemFor(p)], async (results, mode) => {
+      // Follow up from the reply box (3.10): the same "remind me if no reply" as the send window, tomorrow at 9.
+      const item = itemFor(p); if ($('tx-fu') && $('tx-fu').checked) item.follow = 't';
+      confirmAndSend([item], async (results, mode) => {
         // The reload keeps whatever is in the box, so empty the box itself first.
         const clearBox = () => { p.text = ''; delete txDrafts[phone]; const ta = $('tx-pane').querySelector('textarea'); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); } };
         if (mode === 'scheduled') { clearBox(); loadTexts(true); return; }
