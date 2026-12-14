@@ -180,7 +180,7 @@ const lockedFiles = () => [...locked];
 // never by clearing the list; returns the names that opened, so the app can reload them before saving anything.
 const retryLocked = () => { const opened = []; for (const n of [...locked]) { readSecure(n, null); if (!locked.has(n)) opened.push(n); } return opened; };
 // "Try again" after the Keychain said no: open the key again (async), then the files.
-async function retryKey() { if (!dataKey) { unlockResult = null; await unlock(); } return retryLocked(); }
+async function retryKey() { const before = [...locked]; if (!dataKey) { unlockResult = null; await unlock(); } retryLocked(); return before.filter((n) => !locked.has(n)); }
 
 const REVIEW = `Hi {first}, this is Ruhwell Med!
 
