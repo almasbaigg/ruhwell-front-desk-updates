@@ -2,36 +2,21 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
-- NEXT BUILD = cleanup only, "all sorts" (Almas, Dec 13). Nothing should look or behave differently; each step checked with the computed-style compare (21 states) and the 64 screenshots, plus npm test:
-  1. !important: remove the ~78 copies from the split, then the ~159 old ones screen by screen; lower the caps in test/v392 to the new counts.
-  2. CSS: merge duplicate rules and selectors, drop rules nothing uses, one place per component.
-  3. JS: unused functions, IPC handlers and preload APIs nothing calls; duplicate helpers merged; old migration code that has already run on both computers.
-  4. Dead files and assets; leftover test tools; tests that check removed code.
-  5. Diagnostics, complete (Almas, Dec 13), same privacy rules (no patient details, no message text, no keys):
-     - computer gone quiet: warn if a computer's daily check is 2+ days late;
-     - every error with where it happened (file:line, scrubbed) and what the user was doing (screen, last button);
-     - every failed read/sign-in/send with its reason and last steps, not just "failed";
-     - "screen didn't match": sent/done but still shown, counts that disagree with the source;
-     - week-over-week trends (slow reads, failures), app memory and CPU over the day, sleep/wake gaps;
-     - update status per computer (version, when installed), settings that changed;
-     - Findings grouped by what needs a person vs what fixed itself.
-  6. ChatGPT review of 3.9.2 (Dec 13), checked against the code. Fix in the next build, each with a behaviour test (not a source-text test):
-     Sending: uncertain recipient in a scheduled batch retried after a sign-out (#1); outbox sends even if "sending" wasn't saved (#2); do-not-text/STOP/sending hours re-checked right before the RingRx post (#3); queued text keeps the patient key and checks that patient at send time (#5); portal reply "unconfirmed" instead of "not sent", no retry until checked (#11).
-     Consent/data: restore never undoes a newer do-not-text or newer typed contact details (#4); "Try again" on locked files re-reads every locked file before allowing writes (#9); no silent 3,000 cap on tracking (#10); callbacks.json encrypted, patient names out of item keys (#19); history migration (#22) removed in cleanup.
-     Accounts: sign-out cancels sign-ins/token refreshes in progress (#12); Gmail Send-as: exact hello@ address and accepted/primary/same-domain only (#6, careful: Workspace aliases can have no status).
-     Lists: RxNT corrections remove the no-show from Tracking (#13); schedule changes cleared only for the exact patient/appointment, scheduled sends too (#14); shared phone numbers never guessed (#15); review list only from attended visits, and lastVisit only from checked-in visits (#16); "Done here" keyed by the RxNT item, expires when it's gone (#18); stale deferred Today repaint (#20); Gmail To Do reads past 100 (#21); scheduled emails fail if an attachment is missing, packet fixed at scheduling, template files saved (#17); billing note edit keeps typed text; new-patient alerts not lost when a contacts read stops early; schedule refresh recalculates who needs a text.
-     Decided by Almas (Dec 13): remove screenshots from problem reports (#7); only Maria's Mac sends scheduled texts (two-computer duplicates); activity log keeps patient names, local and encrypted (#8).
-  7. ChatGPT review 2 (sign-in, design, motion; Dec 13), checked against the code. Correct, fixing in 3.9.3: a failed sign-in check sends a returning user back to the setup screen (#1); startup waits for Gmail (#2); RxNT stays "not connected" with no retry until someone signs in (#3, likely why the daily checks showed days of "sign-in needed"); Doximity signed out hides its Sign In button (#5); Gmail To Do can fail while showing connected (#6); RingRx check uses a 30-min-old answer (#7); manual RxNT sign-in can be raced by the quiet one (#8); New Text cut off at the narrowest window; names cut short on Today cards; low-contrast counters and selected tabs; in-app pop-ups showed patient names on schedule changes (breaks the pop-up rule); sync rows keep spinning after they finish; opening Changes animates the whole schedule; Reduce Motion overridden by some menus.
-     Not doing: keyboard focus trap in dialogs (Almas, Dec 2: not wanted). Not now: full connection manager / per-capability status table (bigger design job), official RxNT/Doximity APIs (ask the vendors).
-  8. Review 3 leftovers: RxNT Rx-tab timing (#22), portal >300 conversations (#24), backups with scheduled items/templates/saved files (#35), outbox read count (#50).
-  9. Repos: delete the old review-1.5.0 / review-1.5.2 branches in the public updates repo (needs Almas's yes); tidy old diagnostics.
+- NEXT BUILD (Almas, Dec 14): the unfinished items from 3.9.3. Each with a behaviour test; risky ones in their own small build.
+  1. RxNT prescription tabs: make sure the rows read belong to the tab that was asked for (a slow tab could show the previous tab's rows); if not sure, keep the counts and mark details incomplete (review 3 #22). Needs a live RxNT check.
+  2. Patient Portal: read every page of conversations (an unread one past the first 300 could be missed); if a read is incomplete, keep what was there and say so (review 3 #24). Needs a live RxNT check.
+  3. Backups: also save scheduled texts/emails (restored as "check before sending", never sent on their own), "not sure" sends and fax filing records, email templates and saved files; test a restore into a clean profile (review 3 #35).
+  4. Outbox: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
+  5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager").
+  6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
+  Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
+- Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
-- !important outside theme/motion: 237 left in layout files, counted by the guard test and can only go down.
-- After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (3.9.2's done).
+- After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.9.3 (not built yet)
+## 3.9.3 (released Dec 14)
 Safety fixes from the review (ChatGPT, Dec 13; each checked against the code and tested by what it does, test/v393):
 - Texts never go twice: in a scheduled batch, a text the app isn't sure went out is never sent again on its own (even if the batch is retried after a sign-out); the item ends as "check this one". A scheduled item is claimed as "sending" and read back before anything goes; if that can't be saved, nothing is sent.
 - Do-not-text, STOP and sending hours are checked again right before RingRx gets the text (after sign-in and the history read), and a STOP that arrived minutes ago but wasn't processed yet still counts.
