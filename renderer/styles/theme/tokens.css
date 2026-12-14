@@ -1,0 +1,78 @@
+/* THEME · tokens — the only place colours, fonts, radii, shadows and curves are defined (one :root).
+   Change the palette or the fonts here; the rest of the theme only uses these names (plus a few fixed accents). */
+
+@font-face { font-family: "Plus Jakarta Sans"; src: url("../../fonts/PlusJakartaSans.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "DM Serif Display"; src: url("../../fonts/DMSerifDisplay.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Ruhwell Serif"; src: url("../../fonts/DMSerifDisplay.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+
+:root {
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --white: #fff;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --side: 224px;
+  --spring: cubic-bezier(.34,1.56,.64,1);
+  --glide: cubic-bezier(.2,.8,.2,1);
+  --e1: 0 1px 2px rgba(60, 60, 67, .05), 0 3px 10px rgba(60, 60, 67, .05);
+  --e2: 0 1px 0 rgba(255,255,255,.75) inset, 0 2px 4px rgba(60, 60, 67, .04), 0 10px 28px rgba(60, 60, 67, .08), 0 24px 48px -24px rgba(60, 60, 67, .10);
+  --e3: 0 3px 8px rgba(60, 60, 67, .07), 0 22px 54px rgba(60, 60, 67, .18);
+  --page: #f6f2ec;
+  --ivory: #f6f2ec;
+  --porcelain: #ffffff;
+  --card: #ffffff;
+  --card-edge: rgba(70, 52, 30, .08);
+  --ink: #1f2a29;
+  --ink-2: #3b4746;
+  --muted: #707a77;
+  --faint: #a7aeab;
+  --line: rgba(70, 52, 30, .13);
+  --line-2: rgba(70, 52, 30, .07);
+  --hover: rgba(70, 52, 30, .045);
+  --shadow-1: 0 1px 2px rgba(60, 40, 20, .05);
+  --shadow-2: 0 1px 2px rgba(60, 40, 20, .04), 0 8px 24px rgba(60, 40, 20, .06);
+  --shadow-3: 0 2px 8px rgba(60, 40, 20, .07), 0 22px 54px rgba(60, 40, 20, .16);
+  --teal: #005758;
+  --teal-hi: #0b6e6f;
+  --teal-deep: #00444a;
+  --teal-ink: #00444a;
+  --teal-50: #eaf3f2;
+  --teal-100: #d6e9e7;
+  --teal-200: #b6d4d1;
+  --teal-bg: #eaf3f2;
+  --terra: #e4926e;
+  --terra-ink: #b4502c;
+  --terra-50: #fcefe8;
+  --terra-100: #f8dccd;
+  --terra-soft: #fae6db;
+  --terra-softer: #fdf4ef;
+  --brick: #c4462f;
+  --brick-50: #fbebe7;
+  --sage: #a3b18a;
+  --sage-ink: #56693c;
+  --sage-50: #f1f5ea;
+  --sage-100: #e2ead5;
+  --sage-bg: #eef3e5;
+  --soon: #b4502c;
+  --soon-bg: #fcefe8;
+  --info: #5d6866;
+  --info-bg: #f2eee8;
+  --u-red: #c4462f;
+  --u-red-bg: #fbebe7;
+  --u-amber: #c97a2e;
+  --u-amber-bg: #fcf1e3;
+  --u-green: #56693c;
+  --u-green-bg: #eef3e5;
+  --st-seen: #4f6b31;
+  --st-seen-bg: #eef3e5;
+  --st-booked: #a8572f;
+  --st-booked-bg: #fcefe7;
+  --st-conf: #005758;
+  --st-conf-bg: #e6f1f0;
+  --st-notin: #6c7470;
+  --st-notin-bg: #f0eeea;
+  --st-cancel: #b4432f;
+  --st-cancel-bg: #fbebe7;
+  --ring: 0 0 0 3px rgba(0, 87, 88, .16);
+}

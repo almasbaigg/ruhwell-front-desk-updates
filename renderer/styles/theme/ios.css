@@ -1,0 +1,138 @@
+/* THEME · ios — the iOS look (3.9.5): white cards, hairlines, capsule buttons, grey-filled fields, iOS segmented
+   controls, frosted sidebar, Messages-style rows, flat squircle icons. Structure of the look, not the palette. */
+
+/* =====================================================================================================================
+   iOS look (3.9.5, Almas Dec 14): "match iOS 27 as much as possible". The system font, a light grey page with white
+   cards, hairline separators, capsule buttons, grey-filled fields, flat icons, frosted sidebar, iOS system colours for
+   status. Ruhwell teal stays the one tint colour (like an iOS app's accent). Everything below wins over the older rules.
+   ===================================================================================================================== */
+body, .content, body.mac .content, body:has(#shell:not(.hidden)) .dragbar { background: var(--ivory); }
+body.mac:has(#shell:not(.hidden)) .dragbar { background: linear-gradient(to right, transparent var(--side), var(--ivory) var(--side)) !important; }
+h1 { font: 700 30px/1.15 var(--display) !important; letter-spacing: -.022em; color: var(--ink) !important; }
+.eyebrow { color: var(--muted) !important; letter-spacing: .06em; font-weight: 600; }
+:focus-visible { outline: 3px solid rgba(0, 105, 107, .28); outline-offset: 1px; }
+/* Surfaces: white, quiet, 16–20 px corners, no gradients */
+.card, .panel, .pane, .tile, .summary, .modal, .lane, .sync-card, .all-clear, .closing.open, .closing.clear, .next-strip,
+#view-today .panel.yourday, #view-today .panel.rxpanel, #view-today .panel.checklist, .panel.pad {
+  background: #fff !important; border: 1px solid rgba(60, 60, 67, .07) !important; box-shadow: var(--shadow-2) !important; }
+.card, .panel, .pane, .tile, .summary { border-radius: 18px; }
+.modal { border-radius: 22px !important; box-shadow: var(--shadow-3) !important; }
+/* Sidebar: frosted, like macOS/iOS sidebars */
+.sidebar { background: rgba(246, 246, 248, .82) !important; border-right: 1px solid rgba(60, 60, 67, .1) !important; }
+body.mac .sidebar { background: rgba(240, 240, 244, .62) !important; -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8); }
+.sidebar .nav { color: var(--ink) !important; font-weight: 500 !important; border-radius: 10px; }
+.sidebar .nav svg { color: var(--teal); }
+.sidebar .nav:hover:not(.active) { background: rgba(60, 60, 67, .06) !important; }
+.sidebar .nav.active, .sidebar .nav.on { background: rgba(60, 60, 67, .11) !important; color: var(--ink) !important; box-shadow: none !important; }
+.sidebar .nav.active .nl { font-weight: 600; }
+.sidebar .nav-label { color: var(--muted) !important; font-weight: 600 !important; letter-spacing: .02em !important; }
+.sidebar .clock, .side-sync, .status-line { background: rgba(255, 255, 255, .7) !important; border-color: rgba(60, 60, 67, .07) !important; box-shadow: none !important; }
+/* Badges: iOS red dot-badges */
+.badge, .sidebar .nav .badge, .sidebar .nav [id^="nb-"] { background: #ff3b30 !important; color: #fff !important; box-shadow: none !important; font-weight: 600 !important; }
+/* Buttons: capsules. Primary is filled with the tint; the rest are soft grey fills. */
+.btn { border-radius: 999px !important; border: 0 !important; background: rgba(120, 120, 128, .12) !important; color: var(--teal) !important; box-shadow: none !important; font-weight: 600 !important; }
+.btn:hover { background: rgba(120, 120, 128, .18) !important; }
+.btn.primary { background: var(--teal) !important; color: #fff !important; }
+.btn.primary:hover { background: #00696b !important; }
+.btn.soft, .btn.outline-teal, .btn.white { background: rgba(0, 105, 107, .1) !important; color: var(--teal) !important; }
+.btn.ghost, .btn.link { background: transparent !important; color: var(--muted) !important; }
+.btn.ghost:hover { color: var(--brick) !important; background: var(--brick-50) !important; }
+.btn.danger, .btn.warn { color: var(--brick) !important; }
+.icon-btn { border-radius: 50% !important; border: 0 !important; background: rgba(120, 120, 128, .12) !important; color: var(--ink-2) !important; box-shadow: none !important; }
+.icon-btn:hover { background: rgba(120, 120, 128, .2) !important; color: var(--teal) !important; }
+.link-btn { color: var(--teal) !important; }
+/* Fields: grey-filled, no borders; search boxes are capsules with a tint ring when focused */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
+  background: rgba(118, 118, 128, .1) !important; border: 1px solid transparent !important; border-radius: 10px !important; box-shadow: none !important; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, select:focus, textarea:focus { background: #fff !important; border-color: rgba(0, 105, 107, .45) !important; box-shadow: 0 0 0 3px rgba(0, 105, 107, .14) !important; }
+.search-box input { border-radius: 999px !important; }
+.search-box { border-radius: 999px; }
+::placeholder { color: #8e8e93 !important; font-style: normal !important; }
+/* Segmented controls (Texts | Portal, view switches): iOS style */
+.ln-switch, .seg-toggle, .msg-switch, .comm-filter { background: rgba(118, 118, 128, .12) !important; border: 0 !important; box-shadow: none !important; border-radius: 10px !important; }
+.ln-switch button.on, .seg-thumb, .msg-switch .on, .comm-filter .on { background: #fff !important; color: var(--ink) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 0 0 .5px rgba(0, 0, 0, .04) !important; border-radius: 8px !important; }
+/* Pills, chips and tags: quiet text on a faint fill */
+.pill, .cat-chip, .tpl-chip, .file-chip, .st-tag { box-shadow: none !important; border-color: transparent !important; }
+/* Menus and pop-overs: white, soft, rounded */
+.menu, .more-menu, .popover, .later-pop { background: rgba(255, 255, 255, .96) !important; border: 1px solid rgba(60, 60, 67, .08) !important; border-radius: 14px !important; box-shadow: var(--shadow-3) !important; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+/* Today: section icons as flat iOS-style squircles in system colours */
+#view-today .ln-ic, #view-today .board4 .panel-head .ph svg { border-radius: 9px !important; background-image: none !important; }
+#view-today .ln-calls .ln-ic { background: #34c759 !important; }
+#view-today .ln-texts .ln-ic { background: #0a84ff !important; }
+#view-today .ln-faxes .ln-ic { background: #8e8e93 !important; }
+#view-today .ln-emails .ln-ic { background: #ff9f0a !important; }
+#view-today .ln-rxnt .ln-ic, #view-today .rxpanel .panel-head .ph svg { background: #5e5ce6 !important; }
+#view-today .yourday .panel-head .ph svg { background: #ff3b30 !important; }
+#view-today .checklist .panel-head .ph svg { background: #30b0c7 !important; }
+#view-today .panel.notes .panel-head .ph svg { background: #ffcc00 !important; }
+#view-today .panel.notes { background: #fff !important; border: 1px solid rgba(60, 60, 67, .07) !important; box-shadow: var(--shadow-2) !important; }
+#view-today .panel.notes::before { display: none; }
+.panel.notes textarea, #nt-text { color: var(--ink) !important; background: transparent !important; }
+/* Banners: flat tinted strips */
+.needs-banner, .stale-banner, #today-needs, #today-stale { background: #fff4e5 !important; border: 1px solid rgba(255, 149, 0, .18) !important; box-shadow: none !important; }
+/* Urgency colours from iOS */
+#view-today .ln-item.u-red::before { background: #ff3b30; }
+#view-today .ln-item.u-amber::before { background: #ff9500; }
+#view-today .lni-age.a-red { color: #d70015; }
+#view-today .lni-tag { color: var(--muted); }
+/* iOS tokens (3.9.5): last word on every colour token, so older blocks above can't bring the warm palette back. */
+.sidebar .nav.active svg, .sidebar .nav.on svg { color: #fff !important; background: var(--teal) !important; box-shadow: none !important; }
+/* Segmented controls: one white thumb, dark text, no coloured fills or dots */
+.seg-thumb, .seg-thumb[class*="tone-"] { background: #fff !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04) !important; border-radius: 8px !important; }
+.comm-filter button, .seg-toggle button { color: var(--ink-2) !important; font-weight: 500 !important; }
+.comm-filter button.on, .seg-toggle button.on, .comm-filter button.on[data-f] { color: var(--ink) !important; font-weight: 600 !important; background: transparent !important; box-shadow: none !important; }
+.comm-filter button::before { display: none !important; }
+.comm-filter button.on .cnt, .comm-filter button.on b, .comm-filter button.on em { background: rgba(120, 120, 128, .16) !important; color: var(--ink) !important; }
+.comm-filter .later-tab.on, .seg-toggle .later-tab.on { background: transparent !important; box-shadow: none !important; color: var(--ink) !important; }
+/* Search: one grey capsule (the box), the field inside is plain */
+.search-box { background: rgba(118, 118, 128, .1) !important; border: 1px solid transparent !important; box-shadow: none !important; border-radius: 999px !important; }
+.search-box:focus-within { background: #fff !important; border-color: rgba(0, 109, 112, .45) !important; box-shadow: 0 0 0 3px rgba(0, 109, 112, .14) !important; }
+.search-box input, .search-box input:focus { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+/* Empty states and placeholders: no dashed outlines */
+.empty-state, .open-line, .lg.open, .fx-found, .tpl-chip.more { border-style: solid !important; border-color: rgba(60, 60, 67, .08) !important; }
+/* Lists (texts, calls, faxes, emails, patients): iOS Messages rows */
+.avatar { background: linear-gradient(180deg, #a9a9b0, #8a8a91) !important; color: #fff !important; font-weight: 600 !important; letter-spacing: .01em; }
+.avatar.unk { background: rgba(120, 120, 128, .14) !important; color: var(--muted) !important; }
+.trow-btn { border-radius: 12px; }
+.trow-btn:hover { background: rgba(60, 60, 67, .045) !important; }
+.trow-btn.active { background: rgba(0, 109, 112, .1) !important; }
+.trow-btn .mid b, .trow-btn .nm { font-weight: 600 !important; font-size: 14px; color: var(--ink); }
+.trow-btn .prev { font-size: 13px !important; color: #7c7c82 !important; font-weight: 400 !important; }
+.trow-btn.unread .prev { color: var(--ink-2) !important; }
+.trow-btn .when, .trow-btn .wait { background: none !important; box-shadow: none !important; font-size: 12.5px !important; font-weight: 500 !important; color: #8e8e93 !important; }
+.trow-btn .wait.u-red { color: #d70015 !important; }
+.trow-btn .wait.u-amber { color: #c25400 !important; }
+.rstat, #tx-list .rstat.wait, #tx-list .nm-line .rstat { background: none !important; font-weight: 600 !important; font-size: 11.5px !important; color: var(--muted) !important; }
+.rstat.wait, #tx-list .rstat.wait { color: #c25400 !important; }
+.dot-new { background: #0a84ff !important; box-shadow: none !important; }
+/* Sidebar icons: plain tinted glyphs (no tiles), like the macOS sidebar */
+.nav svg, .sidebar .nav svg { background: none !important; box-shadow: none !important; color: var(--teal) !important; }
+.sidebar .nav.active svg, .sidebar .nav.on svg { background: none !important; color: var(--teal) !important; }
+/* Sidebar clock: quiet grey controls, plain next-visit line */
+.dc-zone, .dc-timer, .dc-btn { background: rgba(120, 120, 128, .1) !important; border: 0 !important; box-shadow: none !important; color: var(--ink-2) !important; }
+.dc-zone small { color: var(--muted) !important; }
+.dc-timer svg { color: var(--teal) !important; }
+.dc-city { color: var(--muted) !important; }
+#clock-date { color: var(--muted) !important; }
+#clock-next:not(:empty), #clock-next.u-amber { background: rgba(120, 120, 128, .08) !important; border-left: 0 !important; }
+#clock-next b { color: var(--ink) !important; }
+#clock-next span { color: var(--muted) !important; }
+#clock-next.u-red { background: #ff3b30 !important; }
+#clock-next.u-red b, #clock-next.u-red span { color: #fff !important; }
+/* Today: banners, Next up, To send, chips — quiet iOS surfaces */
+.nb-row { background: #fff !important; border: 1px solid rgba(60, 60, 67, .07) !important; box-shadow: var(--shadow-2) !important; }
+.nb-ic { background: #ff9500 !important; }
+.nb-t b { color: var(--ink) !important; }
+.nb-t span { color: var(--muted) !important; }
+.next-strip, .next-strip.u-amber, #view-today .next-strip { background: #fff !important; border: 1px solid rgba(60, 60, 67, .07) !important; box-shadow: var(--shadow-2) !important; }
+.ns-tag, .next-strip.u-amber .ns-tag { background: #ff3b30 !important; box-shadow: none !important; letter-spacing: .06em !important; font-weight: 700 !important; }
+.next-strip.u-amber .ns-tag { background: #ff9500 !important; }
+.pt-send, .pt-send.quiet { background: rgba(120, 120, 128, .08) !important; border: 0 !important; box-shadow: none !important; }
+.lane-chip, .lane-chip.lc-emails { background: #fff !important; border: 1px solid rgba(60, 60, 67, .08) !important; color: var(--ink-2) !important; box-shadow: var(--shadow-1) !important; }
+.lane-chip .lc-ic, .lane-chip.lc-emails .lc-ic { background: #34c759 !important; color: #fff !important; }
+.call-row, .rx-row, .lp-row { box-shadow: none !important; }
+/* Calls and dialogs */
+.call-row, .call-row.due { background: #fff !important; border: 1px solid rgba(60, 60, 67, .07) !important; box-shadow: none !important; }
+.call-row em.vm { background: rgba(120, 120, 128, .08) !important; font-style: normal !important; color: var(--ink-2) !important; }
+.modal::before { display: none !important; }
+.overlay { background: rgba(0, 0, 0, .18) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
