@@ -45,7 +45,13 @@ jobs:
           M=$(grep -m1 '^version:' out/latest-mac.yml | awk '{print $2}')
           [ "$V" = "$M" ] || { echo "Version mismatch $V vs $M"; exit 1; }
           gh release create "v$V" out/* --title "Ruhwell Front Desk $V" --notes "Windows: RuhwellFrontDesk-Setup.exe · Mac: RuhwellFrontDesk-arm64.dmg (Apple Silicon) or -x64.dmg (Intel)" --latest || gh release upload "v$V" out/* --clobber
-          cp out/RuhwellFrontDesk-Setup.exe out/latest.yml out/latest-mac.yml .
+          # The Windows installer is over GitHub's 100 MB file limit since Electron 45, so it's no longer kept on main:
+          # latest.yml points Windows at the installer on this Release (like the Mac feed does). A failed push now fails the run.
+          REL="https://github.com/${{ github.repository }}/releases/download/v$V/RuhwellFrontDesk-Setup.exe"
+          sed -e "s#url: RuhwellFrontDesk-Setup.exe#url: $REL#" -e "s#^path: RuhwellFrontDesk-Setup.exe#path: $REL#" out/latest.yml > latest.yml
+          grep -q "$REL" latest.yml || { echo "latest.yml not rewritten"; exit 1; }
+          cp out/latest-mac.yml .
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
-          git add RuhwellFrontDesk-Setup.exe latest.yml latest-mac.yml
-          git commit -m "$V" && git push origin main || echo "feed already current"
+          git rm -q --cached --ignore-unmatch RuhwellFrontDesk-Setup.exe; rm -f RuhwellFrontDesk-Setup.exe
+          git add latest.yml latest-mac.yml
+          if git commit -m "$V"; then git push origin main; else echo "feed already current"; fi

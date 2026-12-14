@@ -1,5 +1,5 @@
 // Automatic updates from the public "ruhwell-front-desk-updates" repository (installers only, no code):
-// latest.yml + RuhwellFrontDesk-Setup.exe sit on its main branch and are read as plain files.
+// latest.yml sits on its main branch; since 3.9.5 it points Windows at the installer on the GitHub Release (over 100 MB).
 // Checks at start and every 4 hours, downloads quietly, then the app shows "Update ready – Restart".
 // If you don't restart, it installs the next time the app quits.
 // Windows and Mac: download quietly, then "Restart to update". (Mac apps from older versions fall back to a download link.)
