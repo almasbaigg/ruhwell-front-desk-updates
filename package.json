@@ -32,6 +32,7 @@
       "winbits.js",
       "ringrx.js",
       "store.js",
+      "defaults.js",
       "renderer/**",
       "assets/**",
       "watcher.js",

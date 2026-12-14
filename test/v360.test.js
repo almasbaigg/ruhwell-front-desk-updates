@@ -1,7 +1,7 @@
 // 3.6.0: report sends double-check GitHub, portal replies only count when RxNT shows them, clock/timer, defaults.
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const APP = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
-const main = require('./main-src')(), rx = require('./rx-src')(), shell = read('renderer/js/shell.js'), portal = read('renderer/js/portal.js'), store = read('store.js');
+const main = require('./main-src')(), rx = require('./rx-src')(), shell = read('renderer/js/shell.js'), portal = read('renderer/js/portal.js'), store = read('store.js') + read('defaults.js');
 assert.ok(/GitHub sometimes saves the file but times out/.test(main) && /const there = async/.test(main), 'look before calling a report failed');
 assert.ok(/It counts as sent only when the thread now has this reply from us/.test(rx), 'portal reply verified by re-reading');
 assert.ok(/'reply not sent', \{ status: r\.status, shape: r\.shape \}/.test(main), 'logs status only, never the text');

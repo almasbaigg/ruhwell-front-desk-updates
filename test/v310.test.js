@@ -2,7 +2,7 @@
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const APP = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
-const main = require('./main-src')(), rr = read('ringrx.js'), gm = read('gmailapi.js'), rx = require('./rx-src')(), st = read('store.js');
+const main = require('./main-src')(), rr = read('ringrx.js'), gm = read('gmailapi.js'), rx = require('./rx-src')(), st = read('store.js') + read('defaults.js');
 const texts = read('renderer/js/texts.js'), emails = read('renderer/js/emails.js'), today = require('./today-src')(), faxesR = read('renderer/js/faxes.js'), html = read('renderer/index.html');
 
 // A history write that fails after RingRx accepted a text can't turn it into a failure (and a resend).
