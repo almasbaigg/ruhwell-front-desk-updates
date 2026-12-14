@@ -6,7 +6,7 @@
 // Plus the 3.9.2 fixes: Texts box clears after sending, To Do email count, schedule Changes, Tracking.
 const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const ORDER = R('renderer/styles/ORDER').trim().split('\n'), html = R('renderer/index.html');
+const ORDER = R('renderer/styles/ORDER').trim().split(/\r?\n/).map((x) => x.trim()), html = R('renderer/index.html');
 
 // Loaded in this order, and nothing else.
 const links = [...html.matchAll(/<link rel="stylesheet" href="styles\/([^"]+)">/g)].map((m) => m[1]);
