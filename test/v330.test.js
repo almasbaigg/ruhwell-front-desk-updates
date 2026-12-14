@@ -2,7 +2,7 @@
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const APP = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
-const today = read('renderer/js/today.js'), shell = read('renderer/js/shell.js'), core = read('renderer/js/core.js'), html = read('renderer/index.html'), main = read('main.js');
+const today = read('renderer/js/today.js'), shell = read('renderer/js/shell.js'), core = read('renderer/js/core.js'), html = read('renderer/index.html'), main = require('./main-src')();
 const js = fs.readdirSync(path.join(APP, 'renderer/js')).map((f) => read('renderer/js/' + f)).join('\n');
 
 // Lanes in a fixed order; lane counts drive the sidebar badges (and the sync's numbers only when Today's are stale).

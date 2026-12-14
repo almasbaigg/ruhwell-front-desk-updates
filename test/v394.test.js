@@ -1,7 +1,7 @@
 // 3.9.4: audit Phase A (least privilege, safe file opening, own pages only) and later phases' shared rules.
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const main = R('main.js'), cap = R('preload-capture.js'), capJs = R('renderer/js/capture.js');
+const main = require('./main-src')(), cap = R('preload-capture.js'), capJs = R('renderer/js/capture.js');
 // The quick-capture window gets only the three things it uses.
 const capApis = [...cap.matchAll(/^\s{2}(\w+): /gm)].map((m) => m[1]).sort();
 assert.deepStrictEqual(capApis, ['captureClose', 'checklistAdd', 'checklistParse']);

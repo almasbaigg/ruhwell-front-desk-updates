@@ -1,7 +1,7 @@
 // 3.8.0: feedback for every action, activity pill, Later tabs, heartbeat, layout.
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const APP = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
-const pre = read('preload.js'), fb = read('renderer/js/feedback.js'), html = read('renderer/index.html'), core = read('renderer/js/core.js'), main = read('main.js');
+const pre = read('preload.js'), fb = read('renderer/js/feedback.js'), html = read('renderer/index.html'), core = read('renderer/js/core.js'), main = require('./main-src')();
 
 // Every bridge call that changes something reports start and end (so the pressed button, the pill and a card show it).
 const names = [...pre.matchAll(/^  (\w+): \(/gm)].map((m) => m[1]);

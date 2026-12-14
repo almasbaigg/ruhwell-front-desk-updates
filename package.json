@@ -37,6 +37,7 @@
       "watcher.js",
       "tracking.js",
       "shared.js",
+      "main/**",
       "changes.js",
       "outbox-text.js",
       "migrations.js",

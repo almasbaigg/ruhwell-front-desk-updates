@@ -104,7 +104,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // #16 A cancelled visit never becomes "last visit"; only a checked-in one is "seen".
   store.patients.upsert([{ patientId: 88, chart: 'C88', first: 'S', last: 'V', seenAt: '2026-01-01T15:00:00Z', visitAt: '2026-01-01T15:00:00Z' }]);
   assert.strictEqual(Object.values(store.patients.all()).find((p) => p.patientId === 88).lastSeenAt, '2026-01-01T15:00:00Z');
-  const mainSrc = fs.readFileSync(APP + '/main.js', 'utf8');
+  const mainSrc = require('./main-src')();
   assert.ok(/attended\(i\) \? \{ visitAt: i\.start, seenAt: i\.start \}/.test(mainSrc), 'schedule reads pass a visit only when attended');
 
   // #6 Gmail sender: exact address; accepted, primary, or (no status) the account's own domain.

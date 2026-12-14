@@ -62,7 +62,7 @@ const store = require(APP + '/store');
   assert.strictEqual(dxStep('u', 'p', false).step, 'in', 'Doximity: empty inbox counts as signed in');
 
   // The planner: only an explicit success counts.
-  const main = fs.readFileSync(APP + '/main.js', 'utf8');
+  const main = require('./main-src')();
   assert.ok(/function outcomeOf/.test(main) && /r\.ok === true/.test(main), 'explicit success contract');
   assert.ok(!/await mail\.signOut\(\); \}/.test(main), 'Gmail sign-out no longer calls itself');
   assert.ok(/DEADLINE_MIN/.test(main), 'every part has a time limit');
