@@ -341,3 +341,13 @@ details.history { transition: height .3s var(--glide); }
 @media (prefers-reduced-motion: reduce) {
   *:not(#rm-x), *:not(#rm-x)::before, *:not(#rm-x)::after { animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; transition-delay: 0s !important; }
 }
+
+/* Calm look (3.9.5): nothing jumps. Cards and rows only fade; no slide-ins, bounces, lifts or heartbeat pulses. */
+@keyframes calm-in { from { opacity: 0; } }
+.lanes.enter .lane, .lanes.enter .lane-chip, .lane-chip { animation: calm-in .25s ease-out both !important; }
+#view-today .ln-item.new { animation: calm-in .25s ease-out both; }
+.lane { transition: box-shadow .2s ease-out; }
+.ln-head .ln-ic, .board4 .panel-head .ph svg { transition: none; }
+#view-today .ln-item { transition: background-color .15s ease-out, opacity .25s ease; }
+@keyframes calm-beat { 0%, 100% { background-color: transparent; } 40% { background-color: rgba(228, 146, 110, .16); } }
+.ln-item.beat2 { animation: calm-beat 1.6s ease-in-out .4s 2 both; }

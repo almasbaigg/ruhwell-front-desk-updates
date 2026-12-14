@@ -515,10 +515,21 @@ function signIn(pid, parent) {
     let done = false;
     const finish = (ok) => { if (done) return; done = true; manual[pid] = false; if (!win.isDestroyed()) win.destroy(); resolve(ok); };
     win.on('closed', () => finish(false));
-    // Only jump to the scheduler once RxNT has landed on its dashboard after sign-in.
+    // After sign-in the app takes RxNT to the schedule, but never fights the person: RxNT can show a page in
+    // between (new terms, a password notice, choosing a practice). Twice at most on its own; after that only when
+    // nobody has touched the window for 30 s and the last try was over 45 s ago (3.9.5: Maria was stuck in a loop).
+    const steps = [], t0 = Date.now(); let jumps = 0, lastJump = 0, touchedAt = 0;
+    const where = (u) => { try { const x = new URL(u); return x.host.replace('.rxnt.com', '') + x.pathname.slice(0, 40); } catch { return '?'; } };
+    // Landing on the dashboard is progress (the page in between was dealt with): allowed again after 20 s.
+    const mayJump = (why) => !done && !win.isDestroyed() && (jumps < 2 ? Date.now() - lastJump > 6000
+      : why === 'dashboard' ? Date.now() - lastJump > 20000 : Date.now() - touchedAt > 30000 && Date.now() - lastJump > 45000);
+    const jump = (why) => { if (!mayJump(why)) return false; jumps++; lastJump = Date.now(); steps.push('to-schedule:' + why); win.loadURL(SCHEDULER).catch(() => {}); return true; };
     win.webContents.on('did-navigate', (_e, url) => {
-      if (/app2\.rxnt\.com\/Dashboard/i.test(url)) win.loadURL(SCHEDULER);
+      if (steps.length < 40) steps.push(where(url));
+      if (/app2\.rxnt\.com\/Dashboard/i.test(url)) jump('dashboard');
     });
+    win.webContents.on('before-input-event', () => { touchedAt = Date.now(); });
+    win.on('closed', () => diag('rxnt', 'sign-in window steps', { result: steps.includes('schedule-ok') ? 'signed in' : 'closed before the schedule opened', jumps, ms: Date.now() - t0, steps: steps.join(' > ').slice(0, 380) }));
     // F5 / Ctrl+R / Cmd+R reloads if a page gets stuck.
     win.webContents.on('before-input-event', (_e, input) => {
       if (input.type === 'keyDown' && (input.key === 'F5' || ((input.control || input.meta) && input.key.toLowerCase() === 'r'))) win.webContents.reload();
@@ -535,7 +546,7 @@ function signIn(pid, parent) {
     win.loadURL('https://auth.rxnt.com/auth/login').catch(() => {});
     (async () => {
       const end = Date.now() + 15 * 60 * 1000;
-      let lastJump = 0, codeTried = 0;
+      let codeTried = 0;
       while (!done && Date.now() < end) {
         if (win.isDestroyed()) return;
         if (/^https:\/\/auth\.rxnt\.com\//i.test(win.webContents.getURL()) && savedTotp(pid) && Date.now() - codeTried > 20000) {
@@ -543,11 +554,9 @@ function signIn(pid, parent) {
           if (look.step === 'code') { codeTried = Date.now(); await call(win, fillCode, await freshCode(pid)); }
         }
         const r = await evaluate(win);
-        if (r.state === 'ok') { clearInterval(peek); saveLogin(pid, typed.u, typed.p); await sleep(800); return finish(true); }
+        if (r.state === 'ok') { clearInterval(peek); saveLogin(pid, typed.u, typed.p); steps.push('schedule-ok'); await sleep(800); return finish(true); }
         // Signed in but landed on another RxNT page (EHR, billing…): go to the scheduler.
-        if (r.state === 'elsewhere' && String(r.url || '').startsWith('https://app2.rxnt.com/') && Date.now() - lastJump > 6000) {
-          lastJump = Date.now(); win.loadURL(SCHEDULER).catch(() => {});
-        }
+        if (r.state === 'elsewhere' && String(r.url || '').startsWith('https://app2.rxnt.com/')) jump('elsewhere');
         await sleep(1000);
       }
       finish(false);

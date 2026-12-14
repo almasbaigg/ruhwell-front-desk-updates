@@ -187,7 +187,7 @@
 #view-today .board.board3.board4 { display: grid; grid-template-rows: minmax(0, 1fr) !important; gap: 14px; }
 #view-today .board.board4 .board-col { display: contents; }
 #view-today .board.board4 .panel { grid-row: auto; grid-column: auto; min-width: 0; }
-@media (max-width: 1250px) { #view-today .board.board3.board4 { grid-template-rows: minmax(240px, 1fr) minmax(240px, 1fr) !important; } #view-today .board.board4 .yourday { grid-row: auto; } }
+@media (max-width: 1440px) { #view-today .board.board3.board4 { grid-template-rows: minmax(240px, 1fr) minmax(240px, 1fr) !important; } #view-today .board.board4 .yourday { grid-row: auto; } }
 .today-div { flex: none; height: 1px; margin: 4px auto 16px; width: 46%; }
 #view-today .lanes:not(.all-clear-mode) { padding: 6px 20px 46px; margin: -6px -20px -32px; }
 #view-today .today-div { position: relative; z-index: 1; margin: 2px auto 18px; }
@@ -229,20 +229,16 @@ body.mac #view-today .hero { margin-bottom: 10px !important; }
 #view-today .board.board3.board4 { flex: 1 1 0; }
 #view-today:not(.hidden) { height: calc(100vh - 60px) !important; }
 #view-today .board.board3.board4 { grid-template-columns: minmax(0, 24fr) minmax(0, 24fr) minmax(0, 26fr) minmax(0, 26fr) !important; }
-@media (max-width: 1250px) { #view-today .board.board3.board4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; } }
+@media (max-width: 1440px) { #view-today .board.board3.board4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; } }
 .today-hero #today-focus { margin-left: auto; margin-bottom: 0; }
 #view-today .ln-items { gap: 8px; }
 .panel.refreshing .scroll { pointer-events: auto; }
 .pt-next { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 9px 12px; } .pt-next:hover span { transform: translateX(3px); }
-.ln-head:hover .ln-ic { transform: scale(1.14) rotate(-5deg); }
-.ln-head:active .ln-ic { transform: scale(.96); }
 .nt-search .search-box { position: relative; display: flex; align-items: center; padding-right: 34px; }
 .nt-back.hidden { display: none; }
 #view-today .board4 .panel-head .ph svg { width: 30px; height: 30px; padding: 7px; box-sizing: border-box; }
-#view-today .board4 .panel-head .ph:hover svg { transform: scale(1.14) rotate(-5deg); }
 #view-today .pt-row .pt-tag { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
 @container (max-width: 330px) { #view-today .pt-row .pt-tag ~ .pt-tag { display: none; } }
-.ln-head:hover .ln-ic, #view-today .board4 .panel-head .ph:hover svg { transform: translateY(-1px) scale(1.06) !important; }
 #view-today .board4 .panel-head .ph { overflow: visible; }
 #today-visits, .rxp-list, #cl-list { overflow-x: hidden; }
 .left-menu button { display: flex !important; justify-content: space-between; align-items: center; width: 100%; }
@@ -279,3 +275,19 @@ body > .ln-item.lni-peek.measure { height: auto !important; interpolate-size: nu
 /* Names first (review 2): on a narrow card the name keeps at least a few letters' room and the tag shrinks first. */
 #view-today .ln-item .lni-t b { flex: 1 1 auto; min-width: min(6em, 55%); }
 #view-today .ln-item .lni-t .lni-tag { flex: 0 1 auto; min-width: 1.8em; }
+
+/* Narrow cards (3.9.5): a tag is either whole or just its icon, never cut mid-word; headings never wrap. */
+#view-today .ln-items, #view-today #today-rx { container-type: inline-size; }
+@container (max-width: 300px) {
+  #view-today .ln-item .lni-t .lni-tag:has(svg) { gap: 0; padding: 2px 5px; min-width: 0; }
+}
+#view-today .panel-head .ph, #view-today .lane .ln-head b { white-space: nowrap; }
+#view-today .rxpanel .panel-head .count { white-space: nowrap; }
+@container (max-width: 320px) { .rxpanel .panel-head .count { display: none; } }
+/* Calm look (3.9.5): Messages-style rows: two-line preview, hairline between rows, urgency dot on the left. */
+#view-today .ln-item { padding: 9px 10px 9px 18px; }
+#view-today .ln-item p { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#view-today .ln-item + .ln-item::after { content: ""; position: absolute; top: 0; left: 18px; right: 10px; height: 1px; }
+#view-today .ln-item.u-red::before, #view-today .ln-item.u-amber::before { content: ""; position: absolute; left: 6px; top: 15px; width: 7px; height: 7px; }
+#view-today .ln-item .lni-age svg { display: none; }
+#view-today .ln-items { gap: 0; }

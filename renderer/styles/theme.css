@@ -1669,3 +1669,38 @@ details.history > summary { cursor: pointer; }
 .seg-thumb.tone-needs, .comm-filter button.on[data-f="needs"] { background: linear-gradient(135deg, #b9562f, #a8492a); }
 .seg-thumb.tone-sent, .seg-thumb.tone-done, .seg-thumb.tone-outgoing, .comm-filter button.on[data-f="sent"], .comm-filter button.on[data-f="done"] { background: linear-gradient(135deg, #5f7044, #4d5f33); }
 .seg-thumb.tone-spam, .comm-filter button.on[data-f="spam"] { background: linear-gradient(135deg, #7a756d, #5f5a53); }
+
+/* ---------- Calm look (3.9.5, Almas Dec 14): like Apple Messages. Quiet white cards, rows divided by hairlines
+   instead of boxes, time on the right as plain text, a small dot for urgency, flat icons, nothing glowing. ---------- */
+#view-today .lane, #view-today .panel.yourday, #view-today .panel.rxpanel, #view-today .panel.checklist,
+#view-today .ln-calls, #view-today .ln-texts, #view-today .ln-faxes, #view-today .ln-emails {
+  background: rgba(255, 255, 255, .9) !important; border: 1px solid rgba(18, 48, 47, .07) !important;
+  box-shadow: 0 1px 2px rgba(18, 48, 47, .04), 0 10px 28px rgba(18, 48, 47, .05) !important; }
+#view-today .lane:hover { box-shadow: 0 1px 2px rgba(18, 48, 47, .04), 0 10px 28px rgba(18, 48, 47, .05) !important; }
+#view-today .lane, #view-today .board4 .panel { border-radius: 22px; }
+#view-today .ln-ic, #view-today .board4 .panel-head .ph svg { box-shadow: none !important; }
+#view-today .ln-head:hover .ln-ic, #view-today .board4 .panel-head .ph:hover svg { box-shadow: none !important; }
+#view-today .ln-head b, #view-today .board4 .panel-head .ph { font-size: 16px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+#view-today .ln-head em { background: none; box-shadow: none; color: var(--muted) !important; font-weight: 600; font-size: 13px; }
+/* Rows */
+#view-today .ln-item { background: transparent !important; box-shadow: none !important; border-radius: 12px; }
+#view-today .ln-item:hover { background: rgba(18, 48, 47, .04) !important; box-shadow: none !important; }
+#view-today .ln-item + .ln-item::after { background: rgba(18, 48, 47, .08); }
+#view-today .ln-item:hover::after, #view-today .ln-item:hover + .ln-item::after { background: transparent; }
+#view-today .ln-item .lni-t b { font-size: 14px; font-weight: 650; color: var(--ink); }
+#view-today .ln-item.u-red .lni-t b { color: var(--ink); }
+#view-today .ln-item p { font-size: 13px; line-height: 1.38; color: #6b7a76; }
+#view-today .ln-item.u-red::before { background: #d4643f; }
+#view-today .ln-item.u-amber::before { background: #d9a441; }
+/* Time and tags as quiet text */
+#view-today .lni-age, #view-today .lni-age.a-red, #view-today .lni-age.a-amber { background: none; font-size: 12px; font-weight: 500; color: #7d8a86; }
+#view-today .lni-age.a-red { color: #b4532f; }
+#view-today .lni-tag { background: none; font-size: 11.5px; font-weight: 600; color: #8a6a52; }
+#view-today .lni-more { color: #9aa6a2; }
+#view-today .ln-more { font-weight: 700; font-size: 13px; color: var(--teal); }
+/* Next up strip and the checklist: same quiet surface */
+#view-today .next-strip { background: rgba(255, 255, 255, .9); border-color: rgba(18, 48, 47, .07); box-shadow: 0 1px 2px rgba(18, 48, 47, .04), 0 8px 22px rgba(18, 48, 47, .05); }
+#view-today .panel.checklist .cl-item { border-bottom: 1px solid rgba(18, 48, 47, .07) !important; }
+#view-today .panel.checklist #cl-form { border-top: 1px solid rgba(18, 48, 47, .07) !important; }
+#view-today .ln-item.u-red::before, #view-today .ln-item.u-amber::before { border-radius: 50%; }
+@container (max-width: 300px) { #view-today .ln-item .lni-t .lni-tag:has(svg) { font-size: 0; } }
