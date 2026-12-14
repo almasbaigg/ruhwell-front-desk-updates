@@ -18,7 +18,7 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.9.6 (not built yet)
+## 3.9.6 (released Dec 14)
 Ruhwell iOS look and the theme in four files:
 - The iOS layout, icons and calm motion in Ruhwell's colours: warm page, teal accent, terracotta/amber/sage urgency, Ruhwell serif for the greeting and welcome, section icons in the palette.
 - Theme split by job: styles/theme/tokens.css (the one place colours and fonts are defined), base.css, ios.css, brand.css. Same look, checked screen by screen.
