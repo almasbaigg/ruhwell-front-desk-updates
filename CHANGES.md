@@ -17,7 +17,7 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.9.4 (not built yet) — code audit and clean-up (Almas, Dec 14). No change to what the app does.
+## 3.9.4 (released Dec 14) — code audit and clean-up (Almas, Dec 14). No change to what the app does.
 Phase A, safety:
 - The quick-capture box gets only the three things it uses (add a task, read a task, close), not the whole app.
 - Requests are answered only for the app's own window (and the capture box for its three); anything else is refused.
