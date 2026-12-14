@@ -1,6 +1,7 @@
 // Sending: the outbox (scheduled texts and emails), Send now, and the text sender with its last-moment checks.
 // Moved out of main.js in 3.9.4 (no behaviour change). main.js passes in what this part uses; names that
 // main.js changes later (or sets up after this part) are read through $ so they are always current.
+const { d10 } = require('../shared');
 module.exports = function setup($) {
   const { activity, app, changes, comms, diag, gapi, ipcMain, outbox, packet, pid, powerMonitor, ringrx, savedLoad, send, sendOps, sendsScheduledTexts, store, syncStatus, textSender, watcher } = $;
   // Outbox
@@ -75,7 +76,6 @@ module.exports = function setup($) {
     const id = pid();
     // Blocked numbers, read fresh before every single text (a STOP can arrive mid-batch): anyone marked
     // do-not-text (main or extra numbers) and every number that replied STOP. All compared as 10 digits.
-    const { d10 } = require('../shared');
     // If the patient list or the STOP list can't be unlocked, nothing is sent (an unreadable list must never read as "nobody opted out").
     const unreadable = () => { const l = store.raw.lockedFiles(); return l.includes('patients.bin') || l.includes('inbound.bin'); };
     const blocked = () => { const b = new Set(Object.values(store.patients.all()).filter((p) => p.dnt).flatMap((p) => [p.phone, p.cell, p.home, p.preferred, p.listedPhone, ...(p.otherPhones || [])]).map(d10).filter((x) => x.length === 10)); Object.keys(store.inbound.get().optOut || {}).forEach((ph) => b.add(d10(ph))); return b; };
