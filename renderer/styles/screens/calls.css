@@ -1,14 +1,13 @@
 /* SCREEN: calls — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
 #ca-due { margin-bottom: 16px; }
-.call-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 150px 70px auto; gap: 12px; align-items: center; padding: 10px 12px; margin-bottom: 6px; }
-.call-row .who { min-width: 0; display: grid; }
+.call-row { display: grid; margin-bottom: 6px; }
+.call-row .who { min-width: 0; }
 .call-row .who span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .call-row .vm { flex-basis: 100%; }
 .call-row .kind { display: inline-flex; align-items: center; gap: 6px; }
 .call-row .kind svg { width: 14px; height: 14px; }
 .call-row time { text-align: right; }
-.call-row .acts { display: flex; gap: 6px; }
 .call-row .acts .btn { height: 30px; padding: 0 10px; }
 .call-row .acts .icon-btn { width: 30px; height: 30px; }
 .call-row.due { position: relative; }
@@ -23,7 +22,6 @@
 .vm-time{min-width:32px}
 .vm-speed{display:flex;gap:2px}
 .vm-speed button{padding:3px 6px}
-.call-row { grid-template-columns: 78px minmax(0, 1fr) minmax(170px, 260px) auto; }
 .call-row .kind { white-space: normal; }
 .call-row { grid-template-columns: 78px minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 12px 14px; }
 .call-row .c-time { padding-top: 1px; }
@@ -46,7 +44,6 @@
 .ca-more { display: block; margin: 12px auto 20px; }
 .ca-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .search-box.ca-search { width: 300px; max-width: 40%; flex: none; height: 38px; }
-#ca-list, #view-calls .ca-tools { max-width: 1120px; }
 #ca-list > * { box-sizing: border-box; }
 @media (max-width: 980px) {
   #ca-list .row-actions, #ca-list [class*="acts"] { flex-wrap: wrap; }

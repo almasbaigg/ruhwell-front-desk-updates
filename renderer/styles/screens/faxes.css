@@ -1,6 +1,6 @@
 /* SCREEN: faxes — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-.fx-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;flex:1;min-height:0;padding:12px 16px 16px}
+.fx-body{grid-template-columns:minmax(0,1fr) 300px;gap:16px}
 .fx-prev{min-height:0;overflow:hidden}
 .fx-noprev{padding:24px;display:grid;gap:10px;justify-items:start}
 .fx-side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
@@ -19,8 +19,7 @@
 .fx-tools .icon-btn{width:28px;height:28px}
 .fx-pages{flex:1;overflow:auto;display:grid;justify-items:center;gap:12px;padding:12px}
 .fx-pages canvas{max-width:none}
-.fx-chips{gap:6px;padding:4px 6px 10px}
-.fx-chips button{padding:4px 10px}
+.fx-chips{padding:4px 6px 10px}
 .fx-chips em{margin-left:2px}
 .fx-cat-tag{padding:1px 7px;margin-right:6px}
 .fx-sug{display:block;margin-top:2px}
@@ -29,7 +28,6 @@
 .fx-side .search-box svg{width:16px;height:16px;flex:none}
 .fx-side .search-box input{flex:1;padding:0;height:100%}
 @media (max-width: 1180px) { .fx-body { grid-template-columns: minmax(0, 1fr) 260px; } }
-#view-faxes .split.comms { grid-template-columns: 300px minmax(0, 1fr); }
 .fx-head { display: flex; align-items: center; gap: 14px; padding: 16px 18px 6px; }
 .fx-title { flex: 1; min-width: 0; }
 .fx-title h2 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -44,11 +42,9 @@
 .fx-sheet .fx-side { flex: 1; }
 .fx-chips { overflow-x: auto; scrollbar-width: none; }
 .fx-chips::-webkit-scrollbar { display: none; }
-.fx-chips button { white-space: nowrap; flex: none; }
 .fx-times { display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-sheet-x { position: absolute; top: 10px; right: 10px; }
 .fx-sheet .fx-q { padding-right: 36px; margin-top: 4px; }
-#view-faxes .split.comms { grid-template-columns: 330px minmax(0, 1fr); }
 #view-faxes .split.comms { grid-template-columns: minmax(330px, 380px) minmax(0, 1fr); }
 .fx-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; overflow: visible; }
 .fx-chips button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; white-space: nowrap; flex: none; }

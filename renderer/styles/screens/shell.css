@@ -1,7 +1,6 @@
 /* SCREEN: shell — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
 html, body { margin: 0; height: 100%; }
-body { overflow: hidden; }
 .eyebrow { margin-bottom: 4px; white-space: nowrap; }
 .badge { margin-left: auto; padding: 1px 7px; }
 .sidebar { padding: 50px 14px 14px; display: flex; flex-direction: column; gap: 16px; }
@@ -13,9 +12,7 @@ body { overflow: hidden; }
 .status-line { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 11px; text-align: left; }
 .status-line #status-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-settings { margin-bottom: 2px; }
-
-.content { overflow: auto; padding: 8px 32px 90px; }
-.view { max-width: 1060px; margin: 0 auto; }
+.view { margin: 0 auto; }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin-bottom: 18px; min-height: 40px; }
 .head-actions { display: flex; gap: 8px; align-items: center; }
 .hero { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 14px; }
@@ -96,7 +93,7 @@ html, body { overflow: clip; overscroll-behavior: none; }
 @media (max-height: 820px) {
   .sidebar .nav { height: 31px; min-height: 31px; }
 }
-.dl-item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; }
+.dl-item { display: grid; gap: 10px; align-items: center; padding: 8px 10px; }
 .dl-ic { width: 30px; height: 30px; display: grid; place-items: center; }
 .dl-ic svg { width: 15px; height: 15px; }
 .dl-w { min-width: 0; display: grid; }
@@ -109,17 +106,17 @@ html, body { overflow: clip; overscroll-behavior: none; }
 @media (max-width: 1360px) { .sidebar .nav .badge, .sidebar .nav [id^="nb-"] { min-width: 16px; height: 16px; padding: 0 4px; } }
 .sidebar .nav .badge:not(.hidden), .sidebar .nav [id^="nb-"]:not(.hidden) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; text-align: center; }
 @media (max-width: 1360px) { .sidebar .nav .badge:not(.hidden), .sidebar .nav [id^="nb-"]:not(.hidden) { min-width: 17px; height: 17px; padding: 0 4px; } }
-.dial-clock { margin: 0; padding: 10px 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 0; }
-.dial-clock .dial { width: 100%; max-width: 176px; height: auto; aspect-ratio: 1; display: block; }
+.dial-clock { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0; }
+.dial-clock .dial { width: 100%; height: auto; aspect-ratio: 1; display: block; }
 .dc-city { padding: 0 4px; }
 .dc-date { margin-top: 1px; }
-.dc-row { display: flex; justify-content: center; align-items: stretch; gap: 6px; margin-top: 9px; width: 100%; }
+.dc-row { display: flex; justify-content: center; align-items: stretch; gap: 6px; width: 100%; }
 .dc-zone { flex: 0 1 auto; min-width: 0; display: grid; gap: 0; padding: 5px 9px; text-align: center; }
 .dc-zone small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dc-zone b { white-space: nowrap; }
 .dc-timer { flex: none; display: flex; align-items: center; gap: 5px; padding: 5px 9px; }
 .dc-timer svg { width: 14px; height: 14px; flex: none; }
-.dial-clock em { margin-top: 8px; align-self: stretch; text-align: center; width: auto; }
+.dial-clock em { align-self: stretch; text-align: center; width: auto; }
 .zone-menu { max-height: 360px; overflow: auto; } .zone-menu hr { margin: 4px 0; }
 @media (max-height: 820px) { .dial-clock .dial { max-width: 146px; } }
 .sidebar { overflow-x: hidden; min-width: 0; }
@@ -134,10 +131,10 @@ html, body { overflow: clip; overscroll-behavior: none; }
 @media (min-width: 1900px) { .view:not(.hidden) { max-width: 1760px; } }
 @media (max-width: 1280px) { .dial-clock { padding: 6px 4px; } .dial-clock .dial { max-width: 56px; } .dc-city, .dc-date, .dc-zone, .dial-clock em { display: none !important; } .dc-row { margin-top: 4px; } .dc-timer { padding: 4px 6px; } }
 .dc-zone small { max-width: 64px; }
-.act-pill { z-index: 950; display: flex; align-items: center; gap: 6px; -webkit-app-region: no-drag; }
+.act-pill { display: flex; align-items: center; gap: 6px; }
 body.mac .act-pill { right: 18px; }
 body:has(#shell.hidden) .act-pill, body:has(#shell.hidden) .ap-cards { display: none; }
-.act-pill .side-sync { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; }
+.act-pill .side-sync { padding: 0; display: grid; place-items: center; }
 .act-pill .side-sync svg { width: 14px; height: 14px; }
 #jobs-pane { top: 44px !important; right: 152px !important; bottom: auto !important; }
 body.mac #jobs-pane { right: 18px !important; }

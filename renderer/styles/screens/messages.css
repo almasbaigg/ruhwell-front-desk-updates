@@ -9,7 +9,6 @@
 .bubble-row.in { align-self: flex-start; }
 .bubble-row.out { align-self: flex-end; align-items: flex-end; }
 .bubble { white-space: pre-wrap; word-break: break-word; padding: 9px 13px; }
-.convo-foot { padding: 10px 14px 12px; }
 .convo-foot .composer textarea { min-height: 64px; }
 .split.comms .list-pane .tlist { flex: 1; min-height: 0; overflow-y: auto; }
 

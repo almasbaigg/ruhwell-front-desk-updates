@@ -4,13 +4,13 @@
 #view-history .cat-chips { flex: none; margin-bottom: 10px; }
 .hi-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 2px 20px; }
 .hi-day { position: sticky; top: 0; z-index: 2; }
-.hi-row { display: grid; align-items: center; gap: 12px; margin: 0 0 6px; }
+.hi-row { display: grid; align-items: center; margin: 0 0 6px; }
 .hi-row:hover { transform: translateY(-1px); }
 .hi-ic { width: 32px; height: 32px; display: grid; place-items: center; }
 .hi-ic svg { width: 16px; height: 16px; }
 .hi-t { display: grid; min-width: 0; }
 .hi-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hi-det { grid-column: 2 / 4; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 2px; padding: 10px 12px; }
+.hi-det { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 2px; padding: 10px 12px; }
 .hi-det dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
 .hi-filters { flex: none; display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
 #view-history .hi-filters .cat-chips { flex: 1; flex-wrap: wrap; margin: 0; overflow: visible; }
@@ -21,7 +21,6 @@
 .hi-det, .hi-sub { grid-column: 3 / 5; }
 .hi-sub { display: grid; gap: 6px; margin-top: 4px; max-height: 320px; overflow: auto; }
 .hi-sub > div { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; align-items: start; }
-.hi-sub > div > span { padding-top: 10px; }
 .hi-sub .hi-det { margin: 0; }
 .hi-sub .hi-det { grid-column: auto; padding: 6px 10px; }
 .hi-sub > div > span { padding-top: 6px; }

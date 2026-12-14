@@ -5,14 +5,11 @@
 @keyframes shimmer { to { background-position: -200% 0; } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.btn { transition: background .15s, border-color .15s, box-shadow .15s, transform .12s cubic-bezier(.32,.72,0,1); }
-.icon-btn { transition: all .15s; }
 .spin svg { animation: spin 1s linear infinite; }
 input, select, textarea { transition: border-color .15s, box-shadow .15s; }
 .check span { transition: all .15s; }
 .switch > span { transition: background .2s; }
 .switch > span::after { transition: left .22s cubic-bezier(.32,.72,0,1); }
-.seg-toggle button { transition: color .15s; }
 .nav { transition: background .15s, color .15s; }
 .nav svg { transition: all .15s; }
 .status-line { transition: background .15s; }
@@ -22,13 +19,10 @@ input, select, textarea { transition: border-color .15s, box-shadow .15s; }
 .topbar-progress span { animation: slide 1.1s ease-in-out infinite; }
 @keyframes slide { from { left: -30%; } to { left: 100%; } }
 .spinner { animation: spin .8s linear infinite; }
-.tile { transition: transform .18s cubic-bezier(.32,.72,0,1), box-shadow .18s; }
-.todo { transition: background .15s, opacity .18s, transform .18s; }
 .item { transition: box-shadow .15s; }
 .sk { animation: shimmer 1.2s infinite; }
 .actionbar { transition: transform .25s cubic-bezier(.32,.72,0,1), opacity .2s, visibility .25s; }
 .tpl-row .chev { transition: transform .15s; }
-.modal { animation: rise .2s ease both; }
 .progress div { transition: width .3s; }
 .ring .fg { transition: stroke-dashoffset 1s linear; }
 .disc { transition: background .4s; }
@@ -36,7 +30,6 @@ input, select, textarea { transition: border-color .15s, box-shadow .15s; }
 @keyframes tm-pulse { 50% { opacity: .55; } }
 .tip { animation: rise .2s ease both; }
 .vm-track i{transition:width .2s linear}
-.sync-card{transition:opacity .35s ease,transform .45s cubic-bezier(.2,.8,.2,1)}
 .sc-fill{transition:transform 1.1s cubic-bezier(.3,.7,.2,1)}
 .sc-wave{animation:sc-wave 2.4s linear infinite}
 @keyframes sc-wave{from{transform:translateX(0)}to{transform:translateX(70px)}}
@@ -55,9 +48,7 @@ input, select, textarea { transition: border-color .15s, box-shadow .15s; }
 @media (prefers-reduced-motion: reduce){.boot-bar i{animation:none}}
 .fx-loading .spin{animation:sc-spin .9s linear infinite}
 .changes-today summary::before{transition:transform .2s}
-.panel.refreshing .scroll { transition: opacity .3s; }
 .side-sync.spin svg { animation: spin 1s linear infinite; }
-.btn { transition: background .15s, border-color .15s, box-shadow .2s, transform .12s; }
 i.info::after { transition: opacity .15s, transform .15s; }
 .sync-veil { transition: opacity .35s ease; }
 .sync-card { transition: opacity .35s ease, transform .5s cubic-bezier(.2,.8,.2,1), right .5s cubic-bezier(.2,.8,.2,1), bottom .5s cubic-bezier(.2,.8,.2,1); }
@@ -67,13 +58,10 @@ i.info::after { transition: opacity .15s, transform .15s; }
 i.info::before { transition: opacity .15s; }
 .view:not(.hidden) { animation: view-in .26s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.btn, .icon-btn { transition: transform .12s ease, background-color .15s ease, box-shadow .15s ease, border-color .15s ease; }
-.modal { animation: sheet-in .28s cubic-bezier(.2,.9,.25,1) both; }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(6px) scale(.995); } to { opacity: 1; transform: none; } }
 .todo { transition: opacity .3s ease, transform .3s cubic-bezier(.4,0,.2,1), max-height .3s ease .1s, margin .3s ease .1s, padding .3s ease .1s; }
 .icon-btn.done.ticked svg { animation: draw-check .3s ease forwards; }
 @keyframes draw-check { to { stroke-dashoffset: 0; } }
-.nav .badge.roll, .roll { animation: roll .35s cubic-bezier(.32,.72,0,1); }
 @keyframes roll { 0% { transform: translateY(-40%); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .panel.refreshing .scroll { transition: filter .4s ease, opacity .4s ease; }
 .panel .scroll { transition: filter .4s ease, opacity .4s ease; }
@@ -89,7 +77,6 @@ i.info::before { transition: opacity .15s; }
 .cat-chip, .fx-chips button { transition: background .15s, transform .15s; }
 #popover.cal-pop { animation: sheet-in .22s cubic-bezier(.2,.9,.25,1) both; }
 #popover.cal-pop .mini-grid button { transition: background .12s, transform .12s; }
-.ws-day { transition: transform .15s, background .15s, box-shadow .15s; }
 .al-tg span { transition: background .15s, color .15s, border-color .15s, transform .15s; }
 .pill.woke { animation: woke-in .5s cubic-bezier(.32,.72,0,1) both; }
 @keyframes woke-in { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -106,11 +93,6 @@ i.info::before { transition: opacity .15s; }
 @keyframes fx-right { to { opacity: 0; transform: translateX(60px); } }
 @keyframes fx-down { to { opacity: 0; transform: translateY(14px) scale(.98); } }
 @keyframes fx-file { to { opacity: 0; transform: translate(-40px, 10px) scale(.7); } }
-#greet { transition: opacity .4s ease, transform .4s ease; }
-#greet .g-logo { animation: g-in .6s cubic-bezier(.2,1,.3,1) both; }
-#greet h1 { animation: g-in .7s .12s cubic-bezier(.2,1,.3,1) both; }
-#greet p { animation: g-in .7s .24s cubic-bezier(.2,1,.3,1) both; }
-#greet .g-line { animation: g-line 1s .2s cubic-bezier(.5,0,.2,1) forwards; }
 @keyframes g-in { from { opacity: 0; transform: translateY(14px); } }
 @keyframes g-line { to { width: 160px; } }
 #greet.still * { animation: none !important; }
@@ -161,11 +143,10 @@ i.info::before { transition: opacity .15s; }
 .tpl-view, .tpl-edit { animation: fade .2s ease both; }
 @keyframes jd-spin { to { transform: rotate(360deg); } }
 @keyframes jd-bump { 40% { transform: scale(1.18); } }
-#jobs-pane { animation: sheet-pop .28s cubic-bezier(.32,.72,0,1) both; transform-origin: bottom right; }
+#jobs-pane { animation: sheet-pop .28s cubic-bezier(.32,.72,0,1) both; }
 @media (prefers-reduced-motion: reduce) { #jobs-dot.busy .jd-fill { animation: none; } }
 .jp-ic .spin { animation: spin .8s linear infinite; }
 .hi-row { transition: box-shadow .15s, transform .15s; }
-.hi-det { animation: fade .2s ease both; }
 #greet .g-brief { transition: opacity .5s, transform .5s; }
 #greet .g-go { animation: g-in .8s 1s cubic-bezier(.2,1,.3,1) both; }
 .wb-banner { animation: drop-in .45s cubic-bezier(.2,.9,.25,1) both; transition: opacity .3s, transform .3s; }
@@ -190,11 +171,8 @@ i.info::after { animation: none !important; }
 .focus-meter { transition: background .2s; }
 .fm-fg { transition: stroke-dashoffset .9s cubic-bezier(.2,.9,.25,1); }
 .next-strip { animation: drop-in .5s cubic-bezier(.2,.9,.25,1) both; }
-.lane { transition: flex-grow .45s cubic-bezier(.2,.9,.25,1), box-shadow .2s, transform .2s; }
-.lanes.enter .lane, .lanes.enter .lane-chip { animation: lane-in .5s cubic-bezier(.2,.9,.25,1) both; }
 @keyframes lane-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes item-in { from { opacity: 0; transform: translateY(-6px); } }
-.lane-chip { animation: chip-in .45s cubic-bezier(.32,.72,0,1) both; }
 @keyframes chip-in { from { opacity: 0; transform: scale(.85); } }
 .caught { animation: drop-in .6s cubic-bezier(.2,.9,.25,1) both; }
 .caught.cheer .cu-ic { animation: cheer-pop .8s cubic-bezier(.32,.72,0,1) both; }
@@ -229,9 +207,6 @@ button.ch-who { transition: background .15s; }
 @media (prefers-reduced-motion: reduce) { #send-bar.wait i { animation: none; } }
 #up-card { transition: opacity .16s ease-out, transform .16s ease-out; }
 @keyframes tm-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
-.dc-zone { transition: background .1s ease-out; }
-.dc-timer { transition: background .1s ease-out; }
-.ln-switch button { transition: background .1s ease-out, color .1s ease-out; }
 .cl-item .txt { transition: background-size .35s cubic-bezier(.2,.8,.2,1), color .2s; }
 .cl-item.done.inked .txt { animation: cl-ink .4s cubic-bezier(.2,.8,.2,1) both; } @keyframes cl-ink { from { background-size: 0% 1.6px; } to { background-size: 100% 1.6px; } }
 .send-btn, .send-split .type-btn, .btn.primary { transition: filter .12s ease-out !important; }
@@ -246,10 +221,8 @@ button.fb-busy::after, .btn.fb-busy::after { transform-origin: left center; anim
 button.fb-ok, .btn.fb-ok { transition: background .3s; }
 .fb-l { animation: fb-word .25s ease both; }
 @keyframes fb-word { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-.dc-btn { transition: background .2s, border-color .2s; }
 @keyframes hb { 0% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(220,120,90,0)); } 14% { transform: scale(1.045); filter: drop-shadow(0 0 10px rgba(220,120,90,.55)); } 28% { transform: scale(1); filter: drop-shadow(0 0 2px rgba(220,120,90,.2)); } 42% { transform: scale(1.03); filter: drop-shadow(0 0 8px rgba(220,120,90,.45)); } 70%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(220,120,90,0)); } }
 .beat { animation: hb 1.05s cubic-bezier(.3,.6,.3,1) both !important; transform-origin: center; }
-.ln-item.beat2 { animation: hb 1.05s cubic-bezier(.3,.6,.3,1) .5s 2 both; }
 .badge.beat { animation-duration: .9s !important; }
 body.timeup-glow::after { animation: glow-beat 4s ease-in-out infinite; }
 @keyframes glow-beat { 0%, 100% { opacity: .35; } 10% { opacity: 1; } 20% { opacity: .5; } 30% { opacity: .95; } 50% { opacity: .35; } }
@@ -265,19 +238,16 @@ body.timeup-glow::after { animation: glow-beat 4s ease-in-out infinite; }
 @keyframes dc-tap { 0% { box-shadow: 0 0 0 0 rgba(220,120,90,.35); } 100% { box-shadow: 0 0 0 10px rgba(220,120,90,0); } }
 .pt-next { transition: background .2s, border-color .2s; }
 .pt-next span { transition: transform .2s; }
-.ln-head .ln-ic, .board4 .panel-head .ph svg { transition: transform .28s cubic-bezier(.32,.72,0,1), box-shadow .28s ease; }
 .act-pill .side-sync { transition: transform .35s cubic-bezier(.32,.72,0,1), background .2s, box-shadow .2s; }
 .act-pill .side-sync.spin svg { animation: spin 1s linear infinite; }
 .sidebar .nav { transition: background .2s ease, color .2s ease; }
 .pt-row { transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease !important; }
 #rx-groups .rx-row { transition: box-shadow .25s ease; }
-.later-pop { animation: lp-in .22s cubic-bezier(.2,.9,.3,1) both; transform-origin: top right; }
+.later-pop { animation: lp-in .22s cubic-bezier(.2,.9,.3,1) both; }
 .later-pop.closing { animation: lp-out .18s ease both; }
 @keyframes lp-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes lp-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
 .lp-x { transition: background .15s; }
-#view-today .ln-item { transition: box-shadow .25s ease, background-color .25s ease, opacity .25s ease; }
-#view-today .ln-item.new { animation: item-in .16s cubic-bezier(.2,.9,.25,1) both; }
 #view-today .ln-item p { transition: none; }
 #view-today .ln-item .lni-more { transition: opacity .2s; }
 #jobs-dot { transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s, background .3s, color .3s; }
@@ -298,20 +268,15 @@ body > .ln-item.lni-peek.measure { transition: none; }
 .later-pop .lp-body { transition: opacity .12s ease; }
 @keyframes press-in { to { scale: .955; } }
 @keyframes press-out { 0% { scale: .955; } 55% { scale: 1.025; } 100% { scale: 1; } }
-.is-pressing { animation: press-in .11s var(--glide) forwards !important; }
-.was-pressed { animation: press-out .38s var(--spring) both !important; }
 @keyframes icon-pop { 0% { scale: 1; } 45% { scale: 1.18; } 100% { scale: 1; } }
-:is(button, .btn):not(:disabled):hover > svg:first-child, .nav:hover .ni svg, .ln-head:hover .ln-ic svg { animation: icon-pop .42s var(--spring); }
 @keyframes fly-send { 0% { translate: 0 0; opacity: 1; } 45% { translate: 11px -11px; opacity: 0; } 46% { translate: -9px 9px; opacity: 0; } 100% { translate: 0 0; opacity: 1; } }
 @keyframes drop-save { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 3px; } }
 @keyframes spin-sync { to { rotate: 360deg; } }
 @keyframes beat-done { 0%, 100% { scale: 1; } 50% { scale: 1.22; } }
 @keyframes shake-no { 0%, 100% { translate: 0; } 20% { translate: -4px; } 40% { translate: 4px; } 60% { translate: -3px; } 80% { translate: 2px; } }
 @keyframes draw-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
-.fb-busy.v-send .fb-ic svg { animation: fly-send 1s var(--glide) infinite; }
 .fb-busy.v-save .fb-ic svg { animation: drop-save .9s ease-in-out infinite; }
 .fb-busy.v-sync .fb-ic svg { animation: spin-sync .9s linear infinite; }
-.fb-busy.v-done .fb-ic svg { animation: beat-done .8s var(--spring) infinite; }
 .fb-ok .fb-l svg path { animation: draw-tick .35s var(--glide) both; }
 .fb-ok { animation: press-out .45s var(--spring) both; }
 .fb-bad { animation: shake-no .42s ease both; }
@@ -324,14 +289,8 @@ details.history { transition: height .3s var(--glide); }
 .popover:not(.hidden), .more-menu:not(.hidden) { animation: menu-in .2s var(--spring) both !important; transform-origin: top left; }
 @media (prefers-reduced-motion: reduce) { .is-pressing, .was-pressed, .fb-ok, .fb-bad, .fb-busy .fb-ic svg, :is(button, .btn):hover > svg:first-child { animation: none !important; } }
 @keyframes swap-in { from { opacity: .35; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
-.swap-in { animation: swap-in .28s var(--glide) both; }
-.msg-switch::before { transition: translate .34s var(--spring); }
-.msg-switch button { animation: none !important; transition: color .2s; }
 .seg-toggle.has-thumb > button, .seg-toggle.has-thumb > button.on { animation: none !important; transition: color .25s ease; }
-.seg-thumb { transition: transform .38s var(--spring), width .38s var(--spring), background .3s ease, opacity .2s; }
-.ln-switch::before, .msg-switch::before { transition: translate .38s var(--spring); }
 .ln-switch button, .ln-switch button.on, .msg-switch button, .msg-switch button.on { animation: none !important; transition: color .25s ease; }
-.ln-switch::before, .msg-switch::before { transition: translate .36s cubic-bezier(.32,.72,0,1); }
 @keyframes press-in-big { to { scale: .992; } }
 @keyframes press-out-big { from { scale: .992; } to { scale: 1; } }
 .press-big.is-pressing { animation: press-in-big .1s var(--glide) forwards !important; }

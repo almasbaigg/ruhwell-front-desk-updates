@@ -1,26 +1,23 @@
 /* SCREEN: settings — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-.tpl-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.tpl-bar > span { margin-right: 2px; }
-.tpl-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; }
+.tpl-bar { display: flex; flex-wrap: wrap; }
+.tpl-chip { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; }
 .tpl-chip svg { width: 12px; height: 12px; }
-.tpl-row { width: 100%; display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) 14px; align-items: center; gap: 10px; padding: 11px 14px; text-align: left; }
+.tpl-row { width: 100%; grid-template-columns: auto auto auto minmax(0, 1fr) 14px; padding: 11px 14px; text-align: left; }
 .tpl-aud { white-space: nowrap; }
 .tpl-prev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tpl-row .chev { width: 8px; height: 8px; transform: rotate(45deg); justify-self: end; }
 .tpl.open .tpl-row .chev { transform: rotate(-135deg); }
-.tpl-edit { display: grid; gap: 8px; padding: 0 14px 14px; }
+.tpl-edit { display: grid; gap: 8px; }
 .tpl-top { display: flex; gap: 10px; align-items: center; }
 .tpl-top input[type=text] { flex: 1; }
-#view-settings .card { max-width: 860px; }
 #view-settings .row-line strong { display: inline-flex; align-items: center; }
 #view-settings .sub-h { margin: 18px 0 8px; }
 .tpl-open svg { width: 17px; height: 17px; }
-#view-settings .card { max-width: 1040px; }
-.tpl-row { display: flex; align-items: center; gap: 10px; }
+.tpl-row { display: flex; align-items: center; }
 .tpl-row > b, .tpl-row .pill, .tpl-row .tpl-aud { flex: none; white-space: nowrap; }
 .tpl-row .tpl-prev { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tpl-row .chev { flex: none; margin-left: auto; }
+.tpl-row .chev { flex: none; }
 .tpl-bar { margin: 0; padding: 0; gap: 6px; align-items: center; }
 .tpl-bar > span { margin-right: 4px; }
 .tpl-chip { height: 28px; }

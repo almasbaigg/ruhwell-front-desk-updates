@@ -7,11 +7,9 @@
 .em-subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .em-row .tr-snip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .em-more { margin: 8px auto; }
-.em-thread { display: grid; gap: 10px; padding: 4px 2px 20px; overflow-y: auto; }
-.em-mh { display: flex; align-items: baseline; gap: 8px; }
-.em-mh .t { margin-left: auto; }
+.em-thread { gap: 10px; overflow-y: auto; }
 .em-msg.old .em-frame, .em-msg.old .ec-files { display: none; }
-.em-frame { min-height: 60px; margin-top: 6px; }
+.em-frame { margin-top: 6px; }
 .em-setup { max-width: 520px; margin: 30px auto; text-align: center; display: grid; gap: 10px; justify-items: center; }
 .em-setup .ic svg { width: 40px; height: 40px; }
 .em-setup .steps { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; width: 100%; text-align: left; counter-reset: s; }
@@ -23,9 +21,7 @@
 .em-setup .steps li .btn { grid-column: 3; grid-row: 1 / 3; }
 #es-conn .em-setup { margin: 6px 0 12px; max-width: none; }
 #es-conn .em-setup .ic, #es-conn .em-setup h2, #es-conn .em-setup > p { display: none; }
-
-.modal:has(.em-compose) { width: 760px; }
-.em-compose { display: grid; gap: 10px; }
+.em-compose { display: grid; }
 .modal:has(.em-compose) { width: 820px; padding: 0; overflow: hidden; }
 .em-compose { gap: 0; }
 .em-compose > .chan-tabs { margin: 18px 22px 0; }
@@ -40,10 +36,10 @@
 .em-row.unread::before { content: ""; position: absolute; left: 3px; top: 50%; width: 6px; height: 6px; margin-top: -3px; }
 .em-av { width: 34px; height: 34px; display: grid; place-items: center; flex: none; }
 #em-pane { overflow-y: auto; padding: 0; }
-.em-read-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 18px 24px 14px; }
+.em-read-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; }
 .em-read-head h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .em-read-head .row-gap { flex: none; align-items: center; }
-.em-thread { display: block; overflow: visible; padding: 0 24px 28px; }
+.em-thread { display: block; overflow: visible; }
 .em-mh { display: flex; align-items: center; gap: 10px; }
 .em-mh .em-av { width: 32px; height: 32px; }
 .em-from { display: grid; min-width: 0; }

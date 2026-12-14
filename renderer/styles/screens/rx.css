@@ -13,9 +13,9 @@
   #rx-groups .rx-row { grid-template-columns: 36px minmax(0, 1fr); }
   #rx-groups .rx-row > :nth-child(n+3) { grid-column: 2 / -1; justify-self: start; }
 }
-#rx-groups { max-width: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+#rx-groups { max-width: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1250px) { #rx-groups { grid-template-columns: minmax(0, 1fr); } }
-#rx-groups .rx-group { margin: 0; padding: 14px 14px 16px; min-height: 220px; }
+#rx-groups .rx-group { margin: 0; padding: 14px 14px 16px; }
 #rx-groups .group-title { margin: 2px 4px 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #rx-groups .group-title em { flex-basis: 100%; margin: 0; }
 #rx-groups .list { display: grid; gap: 8px; }
