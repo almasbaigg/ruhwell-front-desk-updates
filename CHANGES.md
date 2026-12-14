@@ -18,7 +18,7 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.9.8 (not released yet)
+## 3.9.8 (released Dec 14)
 One larger build so everything can be tested in one sitting (Almas, Dec 14). Tests: e-sending, e-faxes, e-review4, v398.
 Safety and reliability:
 - Sending: each text in a batch is written to a small send journal on disk before it goes. If the app or computer stops mid-send, the next start shows those as "not sure" (never re-sent by themselves).
