@@ -174,7 +174,9 @@ async function migrate() {
       atomicWrite(cand, seal(text), 0o600);
       if (open3(fs.readFileSync(cand)) !== text) throw new Error('check failed');
       fs.renameSync(cand, f);
-      if (open3(fs.readFileSync(f)) !== text) { fs.copyFileSync(bak, f); throw new Error('check failed after move'); }
+      // In place: must open and match; if it throws or differs, the original comes back (3.10, review 7: a throw skipped this).
+      let good = false; try { good = open3(fs.readFileSync(f)) === text; } catch {}
+      if (!good) { atomicWrite(f, fs.readFileSync(bak), 0o600); throw new Error('check failed after move'); }
       locked.delete(rel); res.moved++;
     } catch { res.failed++; try { fs.unlinkSync(cand); } catch {} }
   }

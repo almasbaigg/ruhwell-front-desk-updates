@@ -22,11 +22,15 @@ async function markSpamFlow(t, after) {
   doIt();
 }
 async function loadTexts(keep) {
+  // Only the newest read fills the list (3.10, review 7: a slow older read could put back rows a newer one had cleared).
+  const seq = loadTexts.seq = (loadTexts.seq || 0) + 1;
   const days = +$('tx-range').value;
   $('tx-range-label').textContent = `${new Date(Date.now() - days * 864e5).toLocaleDateString([], { month: 'short', day: 'numeric' })} – today`;
-  txData = await loading(() => window.api.textThreads(days));
+  const list = await loading(() => window.api.textThreads(days));
   // Put on Later (from Today): not in To Do until it comes back.
-  { const sn = await window.api.snoozes().catch(() => ({})); txData.forEach((t) => { if (t.needs && sn['t:' + t.phone]) { t.needs = false; t.laterUntil = sn['t:' + t.phone]; } }); }
+  { const sn = await window.api.snoozes().catch(() => ({})); list.forEach((t) => { if (t.needs && sn['t:' + t.phone]) { t.needs = false; t.laterUntil = sn['t:' + t.phone]; } }); }
+  if (seq !== loadTexts.seq || days !== +$('tx-range').value) return;
+  txData = list;
   if (!patients.length) { patients = await window.api.patients(); indexPatients(patients); }
   filterCounts('tx-filter', { needs: txData.filter((t) => t.needs).length, unread: txData.filter((t) => !t.spam && t.unread).length });
   renderTextList();
@@ -54,11 +58,14 @@ function renderTextList() {
 }
 
 let txSeq = 0;
+// Drafts by number (3.10): leaving a conversation keeps what was typed; coming back brings it back. Cleared once sent.
+const txDrafts = {};
 async function openThread(phone, keepDraft) {
   if (view !== 'texts') { go('texts'); await new Promise((r) => setTimeout(r, 60)); }
+  { const ta = txOpen && txOpen !== phone && $('tx-pane').querySelector('#tx-comp textarea'); if (ta) { if (ta.value.trim()) txDrafts[txOpen] = ta.value; else delete txDrafts[txOpen]; } }
   // Keep a typed draft only when re-opening the same conversation; then clear the pane right away, so the
   // previous conversation's message box can't be used while the new one loads.
-  const prevDraft = keepDraft && txOpen === phone && $('tx-pane').querySelector('textarea') ? $('tx-pane').querySelector('textarea').value : '';
+  const prevDraft = keepDraft && txOpen === phone && $('tx-pane').querySelector('textarea') ? $('tx-pane').querySelector('textarea').value : txOpen !== phone ? txDrafts[phone] || '' : '';
   const seq = ++txSeq;
   // Smoother open (3.9.8): the previous conversation dims and can't be used at once (inert), and "Opening…"
   // shows only if loading takes longer than a moment, so a quick open never flashes a spinner.
@@ -84,6 +91,11 @@ async function openThread(phone, keepDraft) {
     return `${sep}<div class="bubble-row ${m.inbound ? 'in' : 'out'}"><div class="bubble">${esc(m.body)}</div><span class="meta-line">${esc(fmtTime(d))}${m.inbound ? '' : ` · ${esc(m.via === 'Front Desk' ? 'Front Desk' : 'RingRx app')}`}</span></div>`;
   }).join('');
   const unknown = t.who.kind === 'unknown';
+  // Refreshing the conversation that's open keeps the reply box itself (3.10, review 7): what's typed while the refresh
+  // loads, the cursor and the selection all stay. Only the messages and header are rebuilt.
+  const oldComp = same ? $('tx-comp') : null, act = document.activeElement, hadFocus = !!(oldComp && act && oldComp.contains(act));
+  const selA = hadFocus && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null;
+  if (oldComp) oldComp.remove();
   pane.inert = false; pane.classList.remove('opening'); pane.classList.toggle('refresh', same);   // a refresh of the open conversation doesn't fade in again
   $('tx-pane').innerHTML = `
     <div class="convo-head"><${rec ? 'button class="ch-who" id="tx-patient" title="Open contact"' : 'div class="ch-who"'}><span class="avatar ${unknown ? 'unk' : ''}">${whoInitials(t.who)}</span>
@@ -92,6 +104,8 @@ async function openThread(phone, keepDraft) {
     ${t.closer && !t.doneAt ? `<div class="receipt-line soft-hint">Probably no reply needed. <button class="link-btn" id="tx-closer-done">Mark Done</button></div>` : t.doneAt ? `<div class="receipt-line">${stamp('Done', t.doneAt)}</div>` : ''}
     <div class="convo-body" id="tx-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No texts yet.</p>'}</div>
     ${rec && rec.dnt ? '<div class="convo-foot dnt-foot"><span class="muted small">Marked do not text.</span><button class="btn small" id="tx-undnt">Allow Texts Again</button></div>' : `<div class="convo-foot" id="tx-comp">${composerHTML(p, { rows: 3, placeholder: 'Write a reply…' })}<div class="row-gap foot-actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><span class="to-chip">To ${esc(fmtPhone(phone))}</span><button class="btn primary" id="tx-send">${I.send}Send</button></div></div>`}`;
+  let keptComp = false;
+  if (oldComp && $('tx-comp')) { $('tx-comp').replaceWith(oldComp); keptComp = true; if (hadFocus) { try { act.focus({ preventScroll: true }); if (selA) act.setSelectionRange(selA[0], selA[1]); } catch {} } }
   // New conversation or reading the newest: go to the end. Reading older texts in this one: stay put (3.9.8).
   { const tr = txData.find((x) => x.phone === phone); if (tr && tr.unread) { tr.unread = 0; window.api.markSeen(phone); renderTextList(); } }
   const body = $('tx-body'); body.scrollTop = same && !wasAtEnd && keepTop != null ? keepTop : body.scrollHeight;
@@ -112,7 +126,7 @@ async function openThread(phone, keepDraft) {
   if ($('tx-block')) $('tx-block').onclick = () => { window.api.openRingrx('block'); toast('Opened RingRx. Add the number to your block list there.'); };
   if ($('tx-notspam')) $('tx-notspam').onclick = async () => { await window.api.markSpam(phone, false); toast('Moved out of Spam'); loadTexts(true); };
   if ($('tx-who')) $('tx-who').onclick = () => whoIsThis(phone, () => loadTexts(true));
-  if ($('tx-comp')) {
+  if ($('tx-comp') && !keptComp) {
     const rebind = () => { $('tx-comp').querySelector('.composer').outerHTML = composerHTML(p, { rows: 3, placeholder: 'Write a reply…' }); bindComposer($('tx-comp'), p, rebind); };
     bindComposer($('tx-comp'), p, rebind);
     $('tx-send').onclick = () => {
@@ -121,7 +135,7 @@ async function openThread(phone, keepDraft) {
       // leaves it in Needs you until it's sent; a failed one keeps the draft.
       confirmAndSend([itemFor(p)], async (results, mode) => {
         // The reload keeps whatever is in the box, so empty the box itself first.
-        const clearBox = () => { p.text = ''; const ta = $('tx-pane').querySelector('textarea'); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); } };
+        const clearBox = () => { p.text = ''; delete txDrafts[phone]; const ta = $('tx-pane').querySelector('textarea'); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); } };
         if (mode === 'scheduled') { clearBox(); loadTexts(true); return; }
         if (!results || !results.length || !results.every((r) => r.ok)) return;
         clearBox(); const sentText = results[0] && results[0].message;

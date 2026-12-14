@@ -5,7 +5,7 @@ const { d10 } = require('../shared');
 module.exports = function setup($) {
   const { activity, app, changes, comms, diag, gapi, ipcMain, outbox, packet, pid, powerMonitor, ringrx, savedLoad, send, sendOps, sendsScheduledTexts, store, syncStatus, textSender, watcher } = $;
   // Outbox
-  const outboxEvent = () => { send('outbox', { pending: outbox.pending(), email: outbox.pending('email'), text: outbox.pending('text') }); send('sync', syncStatus()); };
+  const outboxEvent = () => { const c = outbox.counts(); send('outbox', c); send('sync', syncStatus(c)); };
   const packetHash = (pk) => require('crypto').createHash('sha256').update(String(pk.b64 || '')).digest('hex').slice(0, 16);
   async function sendEmailNow(p, item) {
     // What was confirmed is what goes: every attachment must load, and the welcome packet must be the one it was set

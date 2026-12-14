@@ -59,6 +59,9 @@ function list() {
 }
 // Counts messages, not jobs: a batch of three scheduled texts counts as 3.
 const size = (x) => (x.kind !== 'email' && x.payload && Array.isArray(x.payload.items) ? x.payload.items.filter((i) => !i.sentAt && !i.uncertainAt).length : 1);   // still to go (3.9.6)
+// All three counts from one read of the outbox (3.10, review 7: six reads of the same file per change).
+function counts() { const sch = all().filter((x) => x.status === 'scheduled'); const n = (f) => sch.filter(f).reduce((a, x) => a + size(x), 0);
+  return { pending: n(() => true), email: n((x) => x.kind === 'email'), text: n((x) => x.kind !== 'email') }; }
 const pending = (kind) => all().filter((x) => x.status === 'scheduled' && (!kind || (kind === 'email' ? x.kind === 'email' : x.kind !== 'email'))).reduce((n, x) => n + size(x), 0);
 
 async function tick() {
@@ -121,4 +124,4 @@ function setPayload(id, payload) {
   try { store.raw.writeSecure(FILE, { items }); } catch { return false; }
   const back = all().find((x) => x.id === id); return !!back && JSON.stringify(back.payload) === JSON.stringify(payload);
 }
-module.exports = { get, setPayload, start, add, addUncertain, cancel, sendNow, reschedule, list, pending, allowed, nextAllowed, quiet, tick, dismiss: (id) => update(id, { status: 'checked', doneAt: new Date().toISOString() }) };
+module.exports = { get, setPayload, start, add, addUncertain, cancel, sendNow, reschedule, list, pending, counts, allowed, nextAllowed, quiet, tick, dismiss: (id) => update(id, { status: 'checked', doneAt: new Date().toISOString() }) };

@@ -63,9 +63,16 @@ const hk = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) {
 const DONE_HERE_MIN = 2 * 365 * 864e5, DONE_HERE = () => Date.now() + 10 * 365 * 864e5;
 async function gatherToday(seq) {
   const today = ymd(), tomorrow = addDays(today, 1);
+  // Each read stands alone (3.10, review 7): one that fails keeps its last good answer (or nothing) and is named in
+  // d.failed, so the rest of Today still updates and Wrap Up never gives an all-clear on a part it couldn't read.
+  const last = gatherToday.last || (gatherToday.last = {}), failed = [];
+  const one = (name, label, fn, empty) => Promise.resolve().then(fn).then((v) => { last[name] = v; return v; }, () => { if (label) failed.push(label); return last[name] !== undefined ? last[name] : empty; });
   const [texts, calls, alerts, hist, pats, range, rx, st, snoozed, portal, woke, laterN] = await Promise.all([
-    window.api.textThreads(7), window.api.callList(7), window.api.watchAlerts(), window.api.history(), window.api.patients(),
-    window.api.rxntRange(today, 8), window.api.rxList(), window.api.syncStatus(), window.api.snoozes(), window.api.portalList(), window.api.woke ? window.api.woke() : {}, window.api.laterCounts ? window.api.laterCounts() : {},
+    one('texts', 'Texts', () => window.api.textThreads(7), []), one('calls', 'Calls', () => window.api.callList(7), []), one('alerts', '', () => window.api.watchAlerts(), []),
+    one('hist', '', () => window.api.history(), []), one('pats', '', () => window.api.patients(), patients || []),
+    one('range', 'Schedule', () => window.api.rxntRange(today, 8), {}), one('rx', 'Prescriptions', () => window.api.rxList(), {}), one('st', '', () => window.api.syncStatus(), {}),
+    one('snoozed', '', () => window.api.snoozes(), {}), one('portal', 'Patient Portal', () => window.api.portalList(), {}),
+    one('woke', '', () => (window.api.woke ? window.api.woke() : {}), {}), one('laterN', '', () => (window.api.laterCounts ? window.api.laterCounts() : {}), {}),
   ]);
   // An older refresh that finished after a newer one never replaces the shared patient list and index (3.9.9).
   if (seq !== undefined && seq !== (loadToday.seq || 0)) return null;
@@ -210,7 +217,7 @@ async function gatherToday(seq) {
   visible.forEach((i) => { i.urg = i.urg || urgency(i); });
   const RANK = { red: 0, amber: 1, green: 2 };
   visible.sort((a, b) => RANK[a.urg] - RANK[b.urg] || new Date(b.at) - new Date(a.at));
-  return { items: visible, later, alerts, range, texts, calls, rx, st };
+  return { items: visible, later, alerts, range, texts, calls, rx, st, failed };
 }
 
 // Morning readiness (3.9.8): one quiet line under the greeting until the first visit starts (or noon):
@@ -234,8 +241,10 @@ function paintReady(d, sync) {
 // that need a check, what's scheduled to go out, accounts that couldn't be checked, and tomorrow at a glance.
 let lastToday = null;
 async function openCheckout() {
-  const d = lastToday; if (!d) { loadToday(); return; }
-  const c = laneCountsFrom(d), ob = await window.api.outboxList().catch(() => []);
+  if (!lastToday) await loadToday();   // opened before Today had loaded (evening pop-up at start-up): wait for it
+  const d = lastToday; if (!d) return;
+  // Couldn't read Scheduled: unknown, not empty (3.10, review 7); no all-clear then.
+  const c = laneCountsFrom(d), ob = await window.api.outboxList().catch(() => null), obFailed = ob === null;
   const unsure = (ob || []).filter((x) => x.status === 'uncertain').length, sched = (ob || []).filter((x) => x.status === 'scheduled').length;
   // A send to check has its own line; it isn't counted again under Messages or Emails (3.9.9).
   const unsureIn = (lane) => d.items.filter((i) => i.unsure && i.lane === lane).length;
@@ -246,16 +255,20 @@ async function openCheckout() {
   const N = { rxnt: 'RxNT', ringrx: 'RingRx', gmail: 'Gmail', doximity: 'Doximity faxes' };
   const checking = Object.entries((todaySync || {}).accounts || {}).filter(([, a]) => a && ['checking', 'retrying'].includes(a.state)).map(([k]) => N[k] || k);
   const tm = addDays(ymd(), 1), tv = ((d.range[tm] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
-  const clear = !rows.length && !unsure && !stl.length && !checking.length;
-  openModal(`<div class="send-head"><h2>${clear ? 'All done for today' : !rows.length && !unsure && !stl.length ? 'Almost done' : 'Before you go'}</h2><button class="icon-btn" id="co-x">${I.x}</button></div>
+  const tomorrowKnown = !!d.range[tm];
+  const unread = d.failed || [];
+  const clear = !rows.length && !unsure && !stl.length && !checking.length && !obFailed && !unread.length;
+  openModal(`<div class="send-head"><h2>${clear ? "You're all caught up" : !rows.length && !unsure && !stl.length ? 'Still checking' : 'Before you go'}</h2><button class="icon-btn" id="co-x">${I.x}</button></div>
     <div class="co-list">
       ${unsure ? `<button class="co-row bad" data-a="unsure"><span>${unsure} send${unsure > 1 ? 's' : ''} to check</span></button>` : ''}
       ${rows.map(([l, n, v]) => `<button class="co-row" data-v="${v}"><span>${esc(l)}</span><b>${n}</b></button>`).join('')}
       ${stl.length ? `<p class="co-note warn">Couldn't check ${esc(stl.map((x) => x.name).join(', '))}, so this list may be missing something.</p>` : ''}
+      ${unread.length ? `<p class="co-note warn">Couldn't read ${esc(unread.join(', '))} just now, so this list may be missing something.</p>` : ''}
+      ${obFailed ? `<p class="co-note warn">Couldn't read Scheduled, so sends waiting or to check aren't shown.</p>` : ''}
       ${checking.length ? `<p class="co-note">Still checking ${esc(checking.join(', '))}…</p>` : ''}
       ${clear ? '<p class="co-note">Nothing left waiting. Nice work.</p>' : ''}
       ${sched ? `<p class="co-note">${sched} scheduled send${sched > 1 ? 's' : ''} waiting to go out.</p>` : ''}
-      <p class="co-note">${tv.length ? `Tomorrow: ${tv.length} visit${tv.length > 1 ? 's' : ''}, first at ${esc(fmtTime(new Date(tv[0].start)))}` : 'No visits tomorrow'}</p>
+      <p class="co-note">${!tomorrowKnown ? "Tomorrow's schedule hasn't loaded yet" : tv.length ? `Tomorrow: ${tv.length} visit${tv.length > 1 ? 's' : ''}, first at ${esc(fmtTime(new Date(tv[0].start)))}` : 'No visits tomorrow'}</p>
     </div>
     <div class="actions"><span style="flex:1"></span><button class="btn primary" id="co-done">Close</button></div>`);
   $('co-x').onclick = $('co-done').onclick = closeModal;

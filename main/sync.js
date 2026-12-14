@@ -5,8 +5,8 @@ module.exports = function setup($) {
   const { activity, app, backups, comms, dayCache, diag, faxes, ipcMain, isMac, mail, net, outbox, pid, powerMonitor, powerSaveBlocker, refreshRx, ringrx, rx, rxQueue, rxnt, rxntSignedOut, rxtasks, send, store, userOut, watcher, ymd } = $;
   // ---------- Sync status + patient directory sync ----------
   let patientSync = { running: false, progress: null };
-  function syncStatus() {
-    const st = store.syncState.get(), id = pid(), all = Object.values(store.patients.all());
+  function syncStatus(oc0) {
+    const st = store.syncState.get(), id = pid(), all = Object.values(store.patients.all()), oc = oc0 && typeof oc0.pending === "number" ? oc0 : outbox.counts();
     return {
       rxnt: !!store.settings.get().rxntConnected?.[id],
       ringrx: id ? ringrx.status(id).connected : false,
@@ -14,7 +14,7 @@ module.exports = function setup($) {
       schedule: st.schedule || null,
       alerts: watcher.status(),
       gmail: mail.status(),
-      outbox: outbox.pending(), outboxEmail: outbox.pending('email'), outboxText: outbox.pending('text'),
+      outbox: oc.pending, outboxEmail: oc.email, outboxText: oc.text,
       // What each part last read and whether it's reading right now (Today shows "Updated 9:42" / "Updating…").
       fresh: { schedule: (dayCache[ymd(new Date())] || {}).at || null, comms: Date.parse(store.ringrxHistory.get().at || '') || null, rx: lastOk.rx || null, gmail: lastOk.gmail || null, faxes: lastOk.faxes || null, portal: lastOk.portal || null },
       running: { ...syncRunning },
