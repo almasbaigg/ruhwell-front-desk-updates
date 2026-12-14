@@ -519,3 +519,6 @@ function paintAccountNames(st) {
 }
 window.api.onSync((st) => paintAccountNames(st));
 window.api.syncStatus().then(paintAccountNames).catch(() => {});
+
+// A pop-up the computer refused (Mac without a developer signature): shown here instead, so nothing is missed.
+window.api.onNotice((n) => { if (n && n.title) toast(`${n.title}: ${n.body || ''}`.replace(/:\s*$/, '')); });

@@ -177,6 +177,21 @@ function createTray() {
 }
 
 const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
+// Pop-ups that the computer refuses (3.9.5, Electron 45). On the Mac, Electron 42+ shows notifications through Apple's
+// notification centre, which can refuse an app without a developer signature. Then the same message (titles and text
+// never carry names) shows inside the app, the Dock icon bounces, and it's logged once per kind. Covers every pop-up.
+const notifFails = {};
+{ const show = Notification.prototype.show;
+  Notification.prototype.show = function () {
+    if (!this.__rfWatch) { this.__rfWatch = true;
+      this.on('failed', (_e, err) => {
+        const k = String(err || 'failed').slice(0, 60); if (!notifFails[k]) { notifFails[k] = 1; diag('notify', 'pop-up refused by the computer', { why: k }); } else notifFails[k]++;
+        send('notice', { title: this.title, body: this.body });
+        try { if (process.platform === 'darwin' && app.dock) app.dock.bounce('informational'); } catch {}
+      });
+    }
+    return show.call(this);
+  }; }
 const pid = () => store.settings.get().currentProfile;
 // A single "sign in" page can be a blip (RxNT bouncing through its login server). Only treat RxNT as
 // signed out after a fresh check agrees, so you aren't asked to sign in again for nothing.
@@ -441,7 +456,7 @@ function applyLoginItem() {
   if (!app.isPackaged) return;
   try {
     cleanOldLoginItems();
-    const opts = { openAtLogin: true, args: ['--hidden'], openAsHidden: true };   // always opens at login
+    const opts = { openAtLogin: true, args: ['--hidden'] };   // always opens at login (openAsHidden was removed in Electron 44; --hidden does it)
     if (process.platform === 'win32') Object.assign(opts, { name: LOGIN_NAME, path: process.execPath });
     app.setLoginItemSettings(opts);
   } catch {}

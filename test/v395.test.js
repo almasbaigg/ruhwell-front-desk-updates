@@ -10,4 +10,10 @@ assert.ok(/ipcMain\.handle\('rxnt:signin'[\s\S]{0,260}rx\.win\.destroy\(\)/.test
 assert.ok(/jumps < 2 \? Date\.now\(\) - lastJump > 6000/.test(rx) && /touchedAt > 30000/.test(rx) && /'sign-in window steps'/.test(rx));
 // Narrow windows: four bottom cards only when there's room; tags whole or icon only.
 assert.ok(/@media \(max-width: 1440px\) \{ #view-today \.board\.board3\.board4 \{ grid-template-columns/.test(today));
+// Electron 45: pop-ups the computer refuses (unsigned Mac app) show inside the app instead.
+const pkg = require('../package.json');
+assert.ok(/^\^45\./.test(pkg.devDependencies.electron), 'Electron 45');
+assert.ok(/Notification\.prototype\.show = function/.test(main) && /send\('notice'/.test(main));
+assert.ok(/onNotice: \(cb\) => ipcRenderer\.on\('notice'/.test(R('preload.js')) && /window\.api\.onNotice/.test(R('renderer/js/shell.js')));
+assert.ok(!/openAsHidden:/.test(main), 'openAsHidden was removed in Electron 44');
 console.log('v395 ok');

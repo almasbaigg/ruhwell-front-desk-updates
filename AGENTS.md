@@ -61,6 +61,7 @@ Don't change app code from the Mac build chat. Code changes happen in Almas's ch
 - `tracking.js`: Tracking lists (no-shows/courtesy, reviews, billing notes), encrypted, never logged. `renderer/js/tracking.js` is its screen.
 - `renderer/styles/`: theme.css (the look), motion.css (all motion), components.css, screens/*.css (layout only). Feature work never edits theme/motion; `test/v392.test.js` enforces it. See `renderer/styles/README.md`.
 - `renderer/`: one page app. `js/today-data.js` + `js/today-lanes.js` + `js/today.js` (home, one scope, loaded in that order), `js/pad.js` (checklist + notes), `js/rx.js` (RxNT), `js/faxes.js` (Faxes), `js/texts.js`, `js/calls.js`, `js/settings.js`.
+- Electron 45 (3.9.5). safeStorage's sync methods are deprecated (removed in 46): move to the async ones before upgrading again. The Mac app is self-signed ("-"): macOS can refuse its pop-ups; main.js shows refused ones inside the app.
 - Tests: `npm test` (must pass before any release). `test/e-*.test.js` run the real code with fakes (sending, fax filing, reminders); add one for any risky change.
 
 ## Style

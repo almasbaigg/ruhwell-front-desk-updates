@@ -21,6 +21,7 @@ const API = {
   syncPatients: () => ipcRenderer.invoke('sync:patients'),
   syncPart: (k) => ipcRenderer.invoke('sync:part', k),
   onSync: (cb) => ipcRenderer.on('sync', (_e, d) => cb(d)),
+  onNotice: (cb) => ipcRenderer.on('notice', (_e, d) => cb(d)),
   history: () => ipcRenderer.invoke('history:list'),
   sendBatch: (items, opId, opts) => ipcRenderer.invoke('send:batch', items, opId, opts),
   onSendProgress: (cb) => ipcRenderer.on('send:progress', (_e, d) => cb(d)),
