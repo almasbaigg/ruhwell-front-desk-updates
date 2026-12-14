@@ -1864,3 +1864,71 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, sele
 .call-row em.vm { background: rgba(120, 120, 128, .08) !important; font-style: normal !important; color: var(--ink-2) !important; }
 .modal::before { display: none !important; }
 .overlay { background: rgba(0, 0, 0, .18) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* =====================================================================================================================
+   Ruhwell iOS (3.9.6, Almas Dec 14): the iOS layout, icons and calm motion, in Ruhwell's own colours. A soft warm page,
+   white cards, teal as the accent, terracotta / amber / sage for urgency, and the Ruhwell serif for the greeting and
+   welcome screen. Last word over everything above.
+   ===================================================================================================================== */
+@font-face { font-family: "Ruhwell Serif"; src: url("../fonts/DMSerifDisplay.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+:root {
+  --page: #f6f2ec; --ivory: #f6f2ec; --porcelain: #ffffff; --card: #ffffff; --card-edge: rgba(70, 52, 30, .08);
+  --ink: #1f2a29; --ink-2: #3b4746; --muted: #707a77; --faint: #a7aeab;
+  --line: rgba(70, 52, 30, .13); --line-2: rgba(70, 52, 30, .07); --hover: rgba(70, 52, 30, .045);
+  --shadow-1: 0 1px 2px rgba(60, 40, 20, .05);
+  --shadow-2: 0 1px 2px rgba(60, 40, 20, .04), 0 8px 24px rgba(60, 40, 20, .06);
+  --shadow-3: 0 2px 8px rgba(60, 40, 20, .07), 0 22px 54px rgba(60, 40, 20, .16);
+  --teal: #005758; --teal-hi: #0b6e6f; --teal-deep: #00444a; --teal-ink: #00444a; --teal-50: #eaf3f2; --teal-100: #d6e9e7; --teal-200: #b6d4d1; --teal-bg: #eaf3f2;
+  --terra: #e4926e; --terra-ink: #b4502c; --terra-50: #fcefe8; --terra-100: #f8dccd; --terra-soft: #fae6db; --terra-softer: #fdf4ef;
+  --brick: #c4462f; --brick-50: #fbebe7;
+  --sage: #a3b18a; --sage-ink: #56693c; --sage-50: #f1f5ea; --sage-100: #e2ead5; --sage-bg: #eef3e5;
+  --soon: #b4502c; --soon-bg: #fcefe8; --info: #5d6866; --info-bg: #f2eee8;
+  --u-red: #c4462f; --u-red-bg: #fbebe7; --u-amber: #c97a2e; --u-amber-bg: #fcf1e3; --u-green: #56693c; --u-green-bg: #eef3e5;
+  --st-seen: #4f6b31; --st-seen-bg: #eef3e5; --st-booked: #a8572f; --st-booked-bg: #fcefe7; --st-conf: #005758; --st-conf-bg: #e6f1f0;
+  --st-notin: #6c7470; --st-notin-bg: #f0eeea; --st-cancel: #b4432f; --st-cancel-bg: #fbebe7;
+  --ring: 0 0 0 3px rgba(0, 87, 88, .16);
+}
+/* The Ruhwell serif where it greets you; everything you read is the system font */
+#today-hello, #greet h1, .gate h1, #onboarding h1 { font-family: "Ruhwell Serif", Georgia, serif !important; font-weight: 400 !important; letter-spacing: -.005em !important; }
+#today-hello { font-size: 34px !important; }
+/* Sidebar: frosted warm glass */
+.sidebar { background: rgba(246, 242, 236, .86) !important; border-right-color: rgba(70, 52, 30, .09) !important; }
+body.mac .sidebar { background: rgba(246, 242, 236, .6) !important; }
+.sidebar .nav:hover:not(.active) { background: rgba(70, 52, 30, .05) !important; }
+.sidebar .nav.active, .sidebar .nav.on { background: rgba(0, 87, 88, .1) !important; color: var(--teal-deep) !important; }
+/* Surfaces and lines in warm neutrals */
+.card, .panel, .pane, .tile, .summary, .modal, .lane, .sync-card, .all-clear, .next-strip, .nb-row, .call-row, .call-row.due,
+#view-today .lane, #view-today .panel.yourday, #view-today .panel.rxpanel, #view-today .panel.checklist, #view-today .panel.notes, .panel.pad {
+  border-color: rgba(70, 52, 30, .07) !important; }
+#view-today .ln-item + .ln-item::after { background: rgba(70, 52, 30, .08); }
+#view-today .panel.checklist .cl-item { border-bottom-color: rgba(70, 52, 30, .07) !important; }
+/* Fills (buttons, fields, segmented controls) warm grey */
+.btn, .icon-btn, .dc-zone, .dc-timer, .dc-btn { background: rgba(70, 52, 30, .07) !important; }
+.btn:hover, .icon-btn:hover { background: rgba(70, 52, 30, .11) !important; }
+.btn.primary { background: var(--teal) !important; } .btn.primary:hover { background: var(--teal-hi) !important; }
+.btn.soft, .btn.outline-teal, .btn.white { background: rgba(0, 87, 88, .09) !important; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea, .search-box { background: rgba(70, 52, 30, .06) !important; }
+.search-box input { background: transparent !important; }
+.ln-switch, .seg-toggle, .msg-switch, .comm-filter { background: rgba(70, 52, 30, .07) !important; }
+/* Badges and urgency in Ruhwell colours */
+.badge, .sidebar .nav .badge, .sidebar .nav [id^="nb-"] { background: #d4643f !important; }
+#view-today .ln-item.u-red::before { background: #c4462f; } #view-today .ln-item.u-amber::before { background: #d9963f; }
+#view-today .lni-age.a-red, .trow-btn .wait.u-red { color: #b4402a !important; }
+.trow-btn .wait.u-amber, .rstat.wait, #tx-list .rstat.wait { color: #b5661f !important; }
+.dot-new { background: var(--teal) !important; }
+.nb-ic { background: var(--terra) !important; }
+.ns-tag { background: #c4462f !important; } .next-strip.u-amber .ns-tag { background: #d9963f !important; }
+#clock-next.u-red { background: #c4462f !important; }
+.trow-btn.active { background: rgba(0, 87, 88, .08) !important; }
+.avatar { background: linear-gradient(180deg, #b9c3b0, #96a48a) !important; }
+/* Section icons: flat squircles in the Ruhwell palette */
+#view-today .ln-calls .ln-ic { background: #e08a64 !important; }
+#view-today .ln-texts .ln-ic { background: #0b6e6f !important; }
+#view-today .ln-faxes .ln-ic { background: #8fa173 !important; }
+#view-today .ln-emails .ln-ic { background: #d6a14f !important; }
+#view-today .ln-rxnt .ln-ic, #view-today .rxpanel .panel-head .ph svg { background: #6f6a9e !important; }
+#view-today .yourday .panel-head .ph svg { background: #005758 !important; }
+#view-today .checklist .panel-head .ph svg { background: #7c9a57 !important; }
+#view-today .panel.notes .panel-head .ph svg { background: #d9b45a !important; }
+.lane-chip .lc-ic, .lane-chip.lc-emails .lc-ic { background: #7c9a57 !important; }
+.needs-banner, .stale-banner, #today-needs, #today-stale { background: #fdf3ec !important; border-color: rgba(228, 146, 110, .25) !important; }
