@@ -10,7 +10,7 @@ Still to build:
   5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager").
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
   7. From reviews 4–5: done in 3.9.8.
-  8. Before Electron 46: safeStorage's sync encrypt/decrypt (store.js and the sign-in stores) must move to the async versions (deprecated in 45, removed in 46; old data still reads). Check Maria's Mac gets pop-ups on 3.9.5 (if refused, diagnostics say "pop-up refused"; a developer signature would fix it). Later: turn more source-text tests into tests that run the code.
+  8. Before Electron 46: done in 3.9.8 (new keychain calls). Still check pop-ups on Maria's Mac.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
@@ -38,7 +38,12 @@ Today and Schedule:
 - Contacts lists every patient (was cut at 600).
 - Texts: opening a conversation no longer flashes "Opening…"; the old one dims and can't be used while the new one loads. A refresh keeps your place when reading older texts.
 - Reduce Motion: the visit timer ring appears and clears at once.
-Not in this build: safeStorage async encryption (its own build before Electron 46).
+Saved data encryption (needed before Electron 46, which removes the old keychain calls; Almas, Dec 14: do it now):
+- One random data key, locked by the Mac Keychain / Windows with the new calls (datakey.bin). Every saved file is locked with that key (AES-256-GCM, "RFE3").
+- On the first start, older files are moved over one by one and each is checked after writing. The originals stay in "Encryption upgrade backup" for 30 days. A file that can't be moved stays as it was and still opens.
+- If the Keychain says no, everything stays locked and nothing is saved over it; the key is never replaced. "Try again" opens it.
+- The Mac may ask once to allow the Keychain ("Always Allow"). Signing in again is not needed, but any sign-in that doesn't open can simply be redone.
+- Going back to 3.9.7 or older after this: those versions can't open the new files (they show as locked, nothing is lost).
 
 ## 3.9.7 (released Dec 14)
 From review 5 (ChatGPT, Dec 14; each checked against the code; tests e-review4, e-sending, v397):

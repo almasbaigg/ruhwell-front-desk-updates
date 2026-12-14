@@ -42,6 +42,9 @@ if (process.platform === 'win32' && app.isPackaged) {
 }
 
 const store = require('./store');
+// 3.9.8: saved data is unlocked (and older files moved to the new keychain format, once) before anything else
+// starts, so every "when ready" step below runs after it.
+{ const ready0 = app.whenReady.bind(app), unlocked = ready0().then(() => store.raw.unlock()).then(() => {}, () => {}); app.whenReady = () => unlocked; }
 const { ymd, d10, attended, cxOrMissed } = require('./shared');
 const rxnt = require('./rxnt-reader');
 const ringrx = require('./ringrx');
@@ -464,7 +467,7 @@ function applyLoginItem() {
 
 // Saved data that can't be unlocked (e.g. the Mac Keychain said no after an update) is never treated
 // as empty or overwritten. Ask the user to allow access, then try again.
-function unlockCheck() {
+async function unlockCheck() {
   const touch = () => { store.patients.all(); store.syncState.get(); store.inbound.get(); store.ringrxHistory.get(); store.calls.get(); };
   touch();
   while (store.raw.lockedFiles().length) {
@@ -477,12 +480,12 @@ function unlockCheck() {
     if (r === 2) { quitting = true; app.exit(0); return; }
     if (r === 1) return;   // stays locked: shows in the status line, nothing is overwritten
     // Files that open now are read back into memory before anything can be saved over them.
-    const opened = store.raw.retryLocked(); touch();
+    const opened = await store.raw.retryKey(); touch();
     if (opened.includes('daycache.bin')) loadDayCacheFile(); if (opened.includes('portal.bin')) loadPortalFile();
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // When this computer got this version (for the daily check: who is on what, since when).
   try { const st = store.settings.get(), v = app.getVersion(); if (st.lastVersion !== v) store.settings.set({ ...st, prevVersion: st.lastVersion || null, lastVersion: v, versionAt: new Date().toISOString() }); } catch {}
   applyLoginItem();
@@ -507,7 +510,7 @@ app.whenReady().then(() => {
     }
   }
   if (isMac) app.dock?.setIcon(path.join(__dirname, 'assets', 'icon-256.png'));
-  unlockCheck();
+  await unlockCheck();
   createWindow();
   createTray();
   updater.init((st) => send('update', st));

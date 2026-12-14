@@ -45,10 +45,29 @@ function writePlain(name, data) {
 /* Encrypted files. Patient data is never saved unencrypted, and data that can't be unlocked is never
    treated as empty: if a file exists but can't be decrypted (for example the Mac Keychain refused access
    after an update), it's marked locked, reads return nothing, and saving over it is refused until access
-   comes back. Format: "RFE1" + encrypted bytes. Older files (no header) are read the old way. */
-const ENC = Buffer.from('RFE1'), DEV = Buffer.from('RFP1');
+   comes back.
+   3.9.8 (Electron's old one-step keychain calls go away in Electron 46): the app keeps one random data key,
+   itself locked by the Mac Keychain / Windows (datakey.bin, using the new keychain calls). Every file is
+   locked with that key: "RFE3" + iv + tag + AES-256-GCM. Files from older versions ("RFE1", or no header) are
+   moved over once at start-up; each original is kept in "Encryption upgrade backup" for 30 days, and a file
+   that can't be moved stays as it was and is still read the old way. */
+const crypto = require('crypto');
+const ENC = Buffer.from('RFE1'), ENC3 = Buffer.from('RFE3'), DEV = Buffer.from('RFP1');
+const KEYFILE = 'datakey.bin', MARK = 'encryption.json', UPBAK = 'Encryption upgrade backup';
 const locked = new Set();
 const devMode = () => !app.isPackaged;   // tests and development only: no OS keychain there
+let dataKey = null, keyLocked = false;
+const syncOld = () => typeof safeStorage.decryptString === 'function';   // gone in Electron 46
+function seal(text) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', dataKey, iv);
+  const body = Buffer.concat([c.update(text, 'utf8'), c.final()]);
+  return Buffer.concat([ENC3, iv, c.getAuthTag(), body]);
+}
+function open3(buf) {
+  if (!dataKey) throw new Error('no key');
+  const iv = buf.subarray(4, 16), tag = buf.subarray(16, 32), d = crypto.createDecipheriv('aes-256-gcm', dataKey, iv);
+  d.setAuthTag(tag); return Buffer.concat([d.update(buf.subarray(32)), d.final()]).toString('utf8');
+}
 function readSecure(name, fallback) {
   const f = file(name);
   let buf;
@@ -58,10 +77,11 @@ function readSecure(name, fallback) {
   try {
     let text;
     const head = buf.subarray(0, 4);
-    if (head.equals(ENC)) text = safeStorage.decryptString(buf.subarray(4));
+    if (head.equals(ENC3)) text = open3(buf);
+    else if (head.equals(ENC)) { if (!syncOld()) throw new Error('old format'); text = safeStorage.decryptString(buf.subarray(4)); }
     else if (head.equals(DEV)) text = buf.subarray(4).toString('utf8');
     else {   // older file without a header
-      try { text = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8'); }
+      try { text = syncOld() && safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8'); }
       catch { text = buf.toString('utf8'); }
     }
     const v = JSON.parse(text);
@@ -83,16 +103,82 @@ function writeSecure(name, data) {
   if (locked.has(name)) throw Object.assign(new Error(`Saved data (${name}) is locked, not overwriting it.`), { code: 'LOCKED' });
   const text = JSON.stringify(data);
   let out;
-  if (safeStorage.isEncryptionAvailable()) out = Buffer.concat([ENC, safeStorage.encryptString(text)]);
-  else if (devMode()) out = Buffer.concat([DEV, Buffer.from(text, 'utf8')]);
+  if (dataKey) out = seal(text);
+  // Safety net while Electron 45 still has the old calls: if the new keychain calls aren't available on this
+  // computer (and no key exists), save the old way rather than not at all; it moves over on a later start.
+  else if (!keyLocked && !fs.existsSync(file(KEYFILE)) && syncOld() && safeStorage.isEncryptionAvailable()) out = Buffer.concat([ENC, safeStorage.encryptString(text)]);
+  else if (devMode() && !keyLocked) out = Buffer.concat([DEV, Buffer.from(text, 'utf8')]);
   else throw Object.assign(new Error('Encryption is not available, so patient data was not saved.'), { code: 'NOENC' });
   atomicWrite(file(name), out, 0o600);
+}
+// Unlock at start-up, before anything reads saved data (main.js makes app.whenReady wait for this).
+// A key file that exists but can't be opened is never replaced: everything stays locked until it opens.
+async function loadKey() {
+  const kf = file(KEYFILE);
+  if (typeof safeStorage.isAsyncEncryptionAvailable !== 'function') return false;
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) { keyLocked = fs.existsSync(kf); return false; }
+  if (fs.existsSync(kf)) {
+    try {
+      const r = await safeStorage.decryptStringAsync(fs.readFileSync(kf)), k = Buffer.from(r.result, 'base64');
+      if (k.length !== 32) throw new Error('bad key');
+      dataKey = k; keyLocked = false;
+      if (r.shouldReEncrypt) { try { atomicWrite(kf, await safeStorage.encryptStringAsync(r.result), 0o600); } catch {} }
+      return true;
+    } catch { keyLocked = true; return false; }
+  }
+  const k = crypto.randomBytes(32), enc = await safeStorage.encryptStringAsync(k.toString('base64'));
+  const back = await safeStorage.decryptStringAsync(enc);   // check it opens before using it
+  if (Buffer.from(back.result, 'base64').compare(k) !== 0) throw new Error('key check failed');
+  atomicWrite(kf, enc, 0o600); dataKey = k; keyLocked = false; return true;
+}
+// Older files ("RFE1") move to the new format once. Each is checked after writing; any that fails stays as it was.
+const SKIP = new Set(['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'Local Storage', 'Session Storage', 'IndexedDB', 'Service Worker', 'blob_storage', 'Partitions', 'Network', 'Shared Dictionary', 'Crashpad', 'WebStorage', 'shared_proto_db', 'VideoDecodeStats', 'databases', UPBAK]);
+function oldFiles(rel = '', out = []) {
+  let ents = []; try { ents = fs.readdirSync(file(rel), { withFileTypes: true }); } catch { return out; }
+  for (const e of ents) {
+    const r = rel ? path.join(rel, e.name) : e.name;
+    if (e.isDirectory()) { if (!SKIP.has(e.name) && r.split(path.sep).length < 4) oldFiles(r, out); continue; }
+    if (!e.isFile() || e.name === KEYFILE) continue;
+    try { const fd = fs.openSync(file(r), 'r'), h = Buffer.alloc(4); fs.readSync(fd, h, 0, 4, 0); fs.closeSync(fd); if (h.equals(ENC)) out.push(r); } catch {}
+  }
+  return out;
+}
+async function migrate() {
+  const res = { moved: 0, failed: 0 };
+  for (const rel of oldFiles()) {
+    try {
+      const buf = fs.readFileSync(file(rel)), r = await safeStorage.decryptStringAsync(buf.subarray(4)), text = r.result;
+      JSON.parse(text);   // must be real saved data
+      const bak = path.join(dir(), UPBAK, rel);
+      if (!fs.existsSync(bak)) { fs.mkdirSync(path.dirname(bak), { recursive: true }); fs.copyFileSync(file(rel), bak); }
+      const out = seal(text); atomicWrite(file(rel), out, 0o600);
+      if (open3(fs.readFileSync(file(rel))) !== text) throw new Error('check failed');
+      locked.delete(rel); res.moved++;
+    } catch { res.failed++; }
+  }
+  return res;
+}
+let unlockResult = null;
+async function unlock() {
+  if (unlockResult) return unlockResult;
+  try {
+    const ok = await loadKey();
+    const res = ok ? await migrate() : { moved: 0, failed: 0 };
+    const m = readPlain(MARK, {});
+    writePlain(MARK, { v: 3, firstAt: m.firstAt || new Date().toISOString(), at: new Date().toISOString(), moved: (m.moved || 0) + res.moved, failed: res.failed, keyLocked });
+    // The upgrade backup goes after 30 days, once nothing failed.
+    if (!res.failed && m.firstAt && Date.now() - Date.parse(m.firstAt) > 30 * 864e5) { try { fs.rmSync(path.join(dir(), UPBAK), { recursive: true, force: true }); } catch {} }
+    unlockResult = { ok, keyLocked, ...res };
+  } catch (e) { unlockResult = { ok: false, keyLocked: !dataKey && fs.existsSync(file(KEYFILE)), error: String(e && e.message || e) }; }
+  return unlockResult;
 }
 // Files that exist but couldn't be unlocked. Clearing lets the app try again (e.g. after "Always Allow").
 const lockedFiles = () => [...locked];
 // Try every locked file again, one by one. A file is unlocked only when it actually opened (readSecure does that),
 // never by clearing the list; returns the names that opened, so the app can reload them before saving anything.
 const retryLocked = () => { const opened = []; for (const n of [...locked]) { readSecure(n, null); if (!locked.has(n)) opened.push(n); } return opened; };
+// "Try again" after the Keychain said no: open the key again (async), then the files.
+async function retryKey() { if (!dataKey) { unlockResult = null; await unlock(); } return retryLocked(); }
 
 const REVIEW = `Hi {first}, this is Ruhwell Med!
 
@@ -376,6 +462,6 @@ module.exports = {
     set: (v) => writeSecure('inbound.bin', v),
   },
   // Raw access for backup/restore.
-  raw: { version: () => writes, readSecure, peekSecure, writeSecure, readPlain, writePlain, file, lockedFiles, retryLocked },
+  raw: { version: () => writes, readSecure, peekSecure, writeSecure, readPlain, writePlain, file, lockedFiles, retryLocked, retryKey, unlock, keyState: () => ({ key: !!dataKey, keyLocked }) },
   DEFAULT_TEMPLATES,
 };
