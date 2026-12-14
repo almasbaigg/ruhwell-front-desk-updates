@@ -13,7 +13,7 @@ module.exports = function setup($) {
     const saved = (p.savedFiles || []).map(savedLoad);
     if (saved.some((f) => !f)) return { ok: false, code: 'ATTACH', error: "An attached file couldn't be opened, so nothing was sent. Check the attachments and send again." };
     const files = [...(p.files || []), ...saved];
-    if (p.packet) { const pk = packet(); if (p.packetHash && packetHash(pk) !== p.packetHash) return { ok: false, code: 'ATTACH', error: 'The welcome packet changed since this was set up, so nothing was sent. Check it and send again.' }; files.unshift(pk); }
+    if (p.packet) { let pk; try { pk = packet(); } catch (e) { return { ok: false, code: 'ATTACH', error: e.message }; } if (p.packetHash && packetHash(pk) !== p.packetHash) return { ok: false, code: 'ATTACH', error: 'The welcome packet changed since this was set up, so nothing was sent. Check it and send again.' }; files.unshift(pk); }
     try {
       const r = await gapi.send({ to: p.to, cc: p.cc, subject: p.subject, html: p.html, files, threadId: p.threadId, inReplyTo: p.inReplyTo, refs: p.refs });
       // Once Gmail has it, a local logging hiccup must never turn it into a "failed" (and a second send).
@@ -25,8 +25,13 @@ module.exports = function setup($) {
   ipcMain.handle('outbox:add', async (_e, item) => {
     if (!item || !['text', 'email'].includes(item.kind)) return { error: 'bad' };
     if (item.kind === 'text' && !sendsScheduledTexts()) return { error: "Texts that wait go from Maria's Mac." };
-    if (item.kind === 'text') item.payload = { items: (item.payload.items || []).slice(0, 200) };
-    if (item.kind === 'email' && item.payload && item.payload.packet) item.payload = { ...item.payload, packetHash: packetHash(packet()) };   // the packet as it is now
+    if (item.kind === 'text') {
+      const list = item.payload.items || [];
+      if (list.length > 200) return { error: 'Too many texts in one batch (over 200). Split it into smaller batches.' };   // never quietly cut
+      // Each recipient row gets its own id, so its "sent" / "not sure" mark can never land on a twin row (3.9.6).
+      item.payload = { items: list.map((x, i) => ({ ...x, rid: x.rid || `r${i}-${Math.random().toString(36).slice(2, 8)}` })) };
+    }
+    if (item.kind === 'email' && item.payload && item.payload.packet) { let pk; try { pk = packet(); } catch (e) { return { error: e.message }; } item.payload = { ...item.payload, packetHash: packetHash(pk) }; }   // the packet as it is now
     const it = outbox.add(item);
     activity.add(item.kind === 'email' ? 'Gmail' : 'RingRx', 'scheduled', { kind: item.kind, at: it.sendAt }, true);
     // "Now": wait for it, so the window can say Sent or what went wrong.
@@ -79,10 +84,14 @@ module.exports = function setup($) {
     // If the patient list or the STOP list can't be unlocked, nothing is sent (an unreadable list must never read as "nobody opted out").
     const unreadable = () => { const l = store.raw.lockedFiles(); return l.includes('patients.bin') || l.includes('inbound.bin'); };
     const blocked = () => { const b = new Set(Object.values(store.patients.all()).filter((p) => p.dnt).flatMap((p) => [p.phone, p.cell, p.home, p.preferred, p.listedPhone, ...(p.otherPhones || [])]).map(d10).filter((x) => x.length === 10)); Object.keys(store.inbound.get().optOut || {}).forEach((ph) => b.add(d10(ph))); return b; };
-    const results = [];
+    const results = [], seen = new Set();
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       let res;
+      // The same text to the same number twice in one batch (e.g. two patients sharing a phone) goes once (3.9.6).
+      const twin = `${d10(it.phone)}|${String(it.message || '').trim()}`;
+      if (seen.has(twin)) { res = { ...it, ok: false, code: 'DUPLICATE', error: 'Same text to the same number is already in this batch, so it went once.' }; results.push(res); progress({ done: i + 1, total: items.length, last: res }); continue; }
+      seen.add(twin);
       try {
         // Read both lists, then check that both reads worked: a read is what discovers a lock.
         const may = () => {
@@ -90,7 +99,12 @@ module.exports = function setup($) {
           if (b.has(d10(it.phone))) throw Object.assign(new Error('Marked do-not-text'), { code: 'DNT' });
           // A text for a known patient: that patient, now. Marked do-not-text, or this number is no longer theirs
           // (changed since the text was set up): held for a person to check.
-          if (it.key) { const rec = store.patients.all()[it.key];
+          if (it.key) { const all = store.patients.all(); let rec = all[it.key];
+            // A scheduled text whose patient record is gone (merged or removed): only the single patient who owns this
+            // number can stand in for it; otherwise a person checks it first (3.9.6, never the old number blindly).
+            if (!rec && opts.queued) { const own = Object.values(all).filter((p) => [p.phone, p.cell, p.home, p.preferred, p.listedPhone, ...(p.otherPhones || [])].map(d10).includes(d10(it.phone)));
+              if (own.length !== 1) throw Object.assign(new Error("This patient isn't in Contacts any more. Check the number before sending."), { code: 'CHANGED' });
+              rec = own[0]; }
             if (rec && rec.dnt) throw Object.assign(new Error('Marked do-not-text'), { code: 'DNT' });
             if (rec && opts.queued && ![rec.phone, rec.cell, rec.home, rec.preferred, rec.listedPhone, ...(rec.otherPhones || [])].map(d10).includes(d10(it.phone))) throw Object.assign(new Error("This number isn't on the patient's contact any more. Check it before sending."), { code: 'CHANGED' }); }
         };
@@ -116,7 +130,7 @@ module.exports = function setup($) {
       try { comms.bust(); } catch {}
       results.push(res);
       progress({ done: i + 1, total: items.length, last: res });
-      if (res.code === 'SIGNED_OUT' || res.code === 'LOCKED' || (opts.stopIf && opts.stopIf())) break;
+      if (res.code === 'SIGNED_OUT' || res.code === 'LOCKED' || res.code === 'NO_STOP_CHECK' || (opts.stopIf && opts.stopIf())) break;
       if (i < items.length - 1) await new Promise((r) => setTimeout(r, 1500));
     }
     return results;

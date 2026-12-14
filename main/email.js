@@ -40,11 +40,13 @@ module.exports = function setup($) {
   const PACKET = 'welcome-packet.bin';
   function packet() {
     const own = store.raw.readSecure(PACKET, null);
+    // A chosen packet that can't be opened (locked or damaged) is never swapped for the bundled one without a word (3.9.6).
+    if (!own && store.raw.lockedFiles().includes(PACKET)) throw Object.assign(new Error("The saved welcome packet can't be opened, so nothing was sent. Choose it again in Settings → Email."), { code: 'ATTACH' });
     if (own && own.b64) return { name: own.name, b64: own.b64, mime: 'application/pdf', custom: true, at: own.at };
     const b = fs.readFileSync(path.join(__dirname, '..', 'assets', 'welcome-packet.pdf'));   // main/ is one folder down
     return { name: 'Ruhwell Med - New Patient Welcome Packet.pdf', b64: b.toString('base64'), mime: 'application/pdf', custom: false };
   }
-  ipcMain.handle('email:packetInfo', () => { const p = packet(); return { name: p.name, size: Buffer.byteLength(p.b64, 'base64'), custom: p.custom, at: p.at || null }; });
+  ipcMain.handle('email:packetInfo', () => { let p; try { p = packet(); } catch (e) { return { name: '', size: 0, custom: true, locked: true, error: e.message }; } return { name: p.name, size: Buffer.byteLength(p.b64, 'base64'), custom: p.custom, at: p.at || null }; });
   ipcMain.handle('email:packetReplace', async () => {
     const r = await dialog.showOpenDialog($.win, { title: 'Choose the new welcome packet (PDF)', properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePaths[0]) return { canceled: true };

@@ -465,10 +465,12 @@ async function proveSchedule(pid, win, trace) {
 // quiet sign-in says exactly where it stopped.
 async function autoSignInOnce(pid) {
   const trace = [], t0 = Date.now();
+  // Taken at the very start (3.9.6): a sign-out or a sign-in by the person during the network wait cancels this one.
+  const g0 = signGen[pid] || 0, out = () => (signGen[pid] || 0) !== g0 || !!manual[pid];
   // Right after the computer wakes, the network can take a moment: wait for it (up to 30 s) before trying.
-  for (let i = 0; i < 15 && !net.isOnline(); i++) { if (!i) trace.push('waiting-for-network'); await sleep(2000); }
+  for (let i = 0; i < 15 && !net.isOnline() && !out(); i++) { if (!i) trace.push('waiting-for-network'); await sleep(2000); }
+  if (out()) { trace.push('cancelled-before-start'); diag('rxnt', 'quiet sign-in steps', { result: 'failed', ms: Date.now() - t0, steps: trace.join(' > ') }); return 'failed'; }
   const tryOnce = () => autoSignInSteps(pid, trace).catch((e) => { trace.push('error:' + String((e && e.message) || e).slice(0, 60)); return 'failed'; });
-  const g0 = signGen[pid] || 0, out = () => (signGen[pid] || 0) !== g0;
   let r = await tryOnce();
   // A page that didn't load or a sign-in page that never moved is usually RxNT being slow: one more try.
   if (r === 'failed' && trace.some((x) => /^(load-error|gave-up|error:)/.test(x))) { trace.push('retry'); await sleep(15000); if (!out() && !manual[pid]) r = await tryOnce(); }
@@ -476,9 +478,12 @@ async function autoSignInOnce(pid) {
   diag('rxnt', 'quiet sign-in steps', { result: r, ms: Date.now() - t0, steps: trace.join(' > ').slice(0, 380) });
   return r;
 }
+const quietWins = {};   // hidden quiet sign-in windows per account, closed the moment the person starts signing in
 async function autoSignInSteps(pid, trace) {
   const c = savedLogin(pid); if (!c || c.bad) { trace.push(c ? 'saved-login-marked-bad' : 'no-saved-login'); return 'failed'; }
+  if (manual[pid]) { trace.push('person-signing-in'); return 'failed'; }
   const win = makeWindow(pid, false);
+  (quietWins[pid] = quietWins[pid] || new Set()).add(win); win.on('closed', () => quietWins[pid] && quietWins[pid].delete(win));
   try {
     await win.loadURL('https://auth.rxnt.com/auth/login').catch((e) => trace.push('load-error:' + String((e && e.code) || '').slice(0, 30)));
     const end = Date.now() + 90000, done = new Set();
@@ -510,6 +515,8 @@ async function autoSignInSteps(pid, trace) {
 const clearCodeWait = (pid) => { setCodeWait(pid, false); recordHumanStep(pid, ''); };
 function signIn(pid, parent) {
   manual[pid] = true;
+  // Only one sign-in at a time (3.9.6): a quiet sign-in already typing in a hidden window is stopped now.
+  for (const w of quietWins[pid] || []) { try { if (!w.isDestroyed()) w.destroy(); } catch {} }
   return new Promise((resolve) => {
     const win = makeWindow(pid, true, parent);
     let done = false;

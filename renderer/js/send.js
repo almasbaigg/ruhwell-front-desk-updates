@@ -106,19 +106,26 @@ async function confirmAndSend(items, after) {
     <div class="send-foot"><button class="btn ghost" id="m-cancel">Cancel</button><span style="flex:1"></span>
       ${quietNow ? `<button class="btn" id="m-now">Send Now Anyway</button>${canWait ? `<button class="btn primary" id="m-wait">${I.clock}Schedule for ${esc(fmtWhen(q.next))}</button>` : ''}`
         : `${canWait ? `<button class="btn" id="m-later">${I.clock}Send Later</button>` : ''}<button class="btn primary" id="m-now">${I.send}${flagged.length ? 'Send Anyway' : single ? 'Send Now' : `Send ${items.length} Texts`}</button>`}</div>`);
-  const cancel = () => { stop = true; closeModal(); toast('Cancelled. Nothing was sent.'); };
+  // One choice per window (3.9.6): the first of Send / Schedule / Cancel wins and every other button is switched off at
+  // once (mouse or keyboard), so a text can't be both sent and scheduled, and "Nothing was sent" is only said when true.
+  const lock = () => { stop = true; ['m-now', 'm-wait', 'm-later', 'm-cancel', 'm-x'].forEach((id) => { const b = $(id); if (b) b.disabled = true; }); };
+  const cancel = () => { if (stop) return; stop = true; closeModal(); toast('Cancelled. Nothing was sent.'); };
   if ($('m-follow')) $('m-follow').onchange = (e) => { items[0].follow = e.target.value; };
   $('m-x').onclick = $('m-cancel').onclick = cancel;
-  $('m-now').onclick = () => { if (stop) return; stop = true; doSend.anyway = quietNow; doSend(items, after); };
+  $('m-now').onclick = () => { if (stop) return; lock(); doSend.anyway = quietNow; doSend(items, after); };
   const subId = `ob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;   // the same for every click on this window
-  let scheduling = false;
-  const later = async (when, rq) => { if (scheduling) return; scheduling = true; stop = true; const r = await scheduleTexts(items, when, rq, subId); closeModal(); toast(`Scheduled for ${fmtWhen(r.sendAt)}`); if (after) after([], 'scheduled'); };
-  if ($('m-later')) $('m-later').onclick = async () => { const d = await pickSendTime(); if (d) later(d, true); };
+  const unlock = () => { stop = false; ['m-now', 'm-wait', 'm-later', 'm-cancel', 'm-x'].forEach((id) => { const b = $(id); if (b) b.disabled = false; }); };
+  const later = async (when, rq) => { if (stop) return; lock(); let r; try { r = await scheduleTexts(items, when, rq, subId); } catch { unlock(); return; }   // not scheduled: says why, the window stays usable
+    closeModal(); toast(`Scheduled for ${fmtWhen(r.sendAt)}`); if (after) after([], 'scheduled'); };
+  if ($('m-later')) $('m-later').onclick = async () => { if (stop) return; const d = await pickSendTime(); if (d) later(d, true); };
   if ($('m-wait')) $('m-wait').onclick = () => later(q.next, true);
   setTimeout(() => { const h = $('modal').querySelector('.send-head h2'); if (h) { h.tabIndex = -1; h.focus(); } }, 50);   // review starts at its heading, not on Send
 }
 async function doSend(items, after) {
-  if (doSend.busy) return; doSend.busy = true; setTimeout(() => { doSend.busy = false; }, 3000);   // one confirmed send = one operation
+  if (doSend.busy) return; doSend.busy = true;   // one confirmed send = one operation; free again when it has finished (3.9.6)
+  try { return await doSendNow(items, after); } finally { doSend.busy = false; }
+}
+async function doSendNow(items, after) {
   const opId = `op-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   // One text from the preview window: stay on it, show "Sending…" on the button, then the message flies off.
   const inPlace = items.length === 1 && $('m-bubble');
@@ -127,7 +134,8 @@ async function doSend(items, after) {
   let job = null;
   if (!inPlace) { closeModal(); job = jobStart('send', `Sending ${items.length} text${items.length > 1 ? 's' : ''}`, null); jobStep(job, `0 of ${items.length} sent`); sendJob = { job, total: items.length, ok: 0 }; }
   sendBar.start(items.length > 1 ? `Sending 0 of ${items.length} texts` : 'Sending text…', items.length); sendBar.total = items.length;
-  const results = await window.api.sendBatch(items, opId, { respectQuiet: !doSend.anyway, opId });
+  const anyway = !!doSend.anyway;
+  const results = await window.api.sendBatch(items, opId, { respectQuiet: !anyway, opId });
   doSend.anyway = false;
   // "Remind me if no reply": a checklist task with a reminder, which checks itself off when they reply.
   for (const r of results) if (r.ok && r.follow) {
@@ -135,7 +143,7 @@ async function doSend(items, after) {
     await window.api.checklistAdd(`Follow up: no reply from ${r.name}`, { raw: true, due, link: { phone: r.phone }, followUp: r.phone });
   }
   for (let k = 0; k < results.length; k++) if (results[k].ok && items[k] && items[k].welcomeEmail) {
-    const r = await queueWelcomeEmail(items[k].welcomeEmail, null, false, `${opId}:email:${k}`);
+    const r = await queueWelcomeEmail(items[k].welcomeEmail, null, !anyway, `${opId}:email:${k}`);   // follows sending hours unless Send Now Anyway was chosen (3.9.6)
     if (r && r.status !== 'sent' && r.status !== 'scheduled') toast(`Text sent, but the welcome email didn't go: ${r.error || 'error'}`);
   }
   const ok = results.filter((r) => r.ok).length, out = results.find((r) => r.code === 'SIGNED_OUT'), all = ok === items.length;

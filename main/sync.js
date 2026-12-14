@@ -91,7 +91,8 @@ module.exports = function setup($) {
     // Patients sign themselves up through the RxNT portal: alert on anyone new since the last check. Also after a read
     // that stopped early: the new charts it found are real, and the next read would count them as already known.
     if (knownCharts.size) {
-      const fresh = Object.values(store.patients.all()).filter((p) => p.chart && !knownCharts.has(p.chart));
+      const freshE = Object.entries(store.patients.all()).filter(([, p]) => p.chart && !knownCharts.has(p.chart)), fresh = freshE.map(([k, p]) => ({ ...p, key: p.key || k }));
+      const nowIso = new Date().toISOString(); for (const [k] of freshE) store.patients.update(k, { firstSeenAt: nowIso });   // "New" tag in Contacts for a week (3.9.6: was set in the wrong place)
       if (fresh.length) watcher.addEvents(fresh.slice(0, 10).map((p) => ({ kind: 'newpatient', key: p.key, text: `New patient in RxNT: ${`${p.first || ''} ${p.last || ''}`.trim() || 'chart ' + p.chart}` })));
     }
     return error ? { error: String(error).slice(0, 120) } : { ok: true };

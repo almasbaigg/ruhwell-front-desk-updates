@@ -66,8 +66,6 @@ module.exports = function setup($) {
       portal = { at: new Date().toISOString(), error: null, me: r.me, conversations: r.conversations, seeded: true };
       if (seeded) {   // after the first successful read, anything new or updated that needs a reply alerts (even if the inbox was empty before)
         const fresh = r.conversations.filter((c) => c.needsReply && c.unread && before.get(c.id) !== c.at);
-        const nowIso = new Date().toISOString();
-      for (const p of fresh) store.patients.update(p.key, { firstSeenAt: nowIso });   // shows a "New" tag in Patients for a week
       if (fresh.length) watcher.addEvents(fresh.map((c) => ({ kind: 'portal', text: `RxNT portal message from ${c.title}` })));
       }
       savePortal(); send('comms-updated', true); send('sync', syncStatus());

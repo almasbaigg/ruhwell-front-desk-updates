@@ -21,6 +21,15 @@ function atomicWrite(f, data, mode) {
 function readPlain(name, fallback) {
   try { return JSON.parse(fs.readFileSync(file(name), 'utf8')); } catch { return fallback; }
 }
+// Settings that exist but can't be read (damaged) are not the same as no settings (3.9.6): the damaged file is kept aside
+// once, and scheduled sending waits (sending hours could otherwise fall back to the defaults) until settings read again.
+let settingsBroken = false;
+function readSettingsFile() {
+  const f = file('settings.json');
+  if (!fs.existsSync(f)) { settingsBroken = false; return {}; }
+  try { const v = JSON.parse(fs.readFileSync(f, 'utf8')); settingsBroken = false; return v; }
+  catch { if (!settingsBroken) { try { fs.copyFileSync(f, `${f}.unreadable-${Date.now()}`); } catch {} } settingsBroken = true; return {}; }
+}
 let writes = 0;   // bumped on every save, so caches elsewhere know when data changed
 function writePlain(name, data) {
   writes++; atomicWrite(file(name), JSON.stringify(data, null, 2)); }
@@ -178,8 +187,9 @@ const DEFAULT_EMAIL_TEMPLATES = [{ id: 'welcome-email', name: 'Welcome & Next St
 module.exports = {
   dataDir: dir,
   settings: {
+    broken: () => settingsBroken,
     get: () => {
-      const saved = readPlain('settings.json', {});
+      const saved = readSettingsFile();
       const out = { ...DEFAULT_SETTINGS, ...saved };
       for (const k of ['watch', 'summary', 'nudge', 'sync']) out[k] = { ...DEFAULT_SETTINGS[k], ...(saved[k] || {}) };
       out.alertPrefs = Object.fromEntries(Object.entries(DEFAULT_SETTINGS.alertPrefs).map(([k, v]) => [k, { ...v, ...((saved.alertPrefs || {})[k] || {}) }]));

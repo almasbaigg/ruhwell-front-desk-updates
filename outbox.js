@@ -6,6 +6,7 @@ const store = require('./store');
 const FILE = 'outbox.bin';
 let senders = {}, onChange = () => {}, timer = null, busy = false, canSend = () => true;
 
+const inFlight = new Set();   // ids being sent right now (so a stuck one can be told apart)
 const all = () => store.raw.readSecure(FILE, { items: [] }).items || [];
 const save = (items) => { store.raw.writeSecure(FILE, { items }); onChange(); };
 const quiet = () => ({ start: 8, end: 20, days: [1, 2, 3, 4, 5, 6], ...(store.settings.get().quietHours || {}) });
@@ -50,13 +51,18 @@ function list() {
     .sort((a, b) => (a.status === 'scheduled') - (b.status === 'scheduled') || new Date(a.sendAt) - new Date(b.sendAt));
 }
 // Counts messages, not jobs: a batch of three scheduled texts counts as 3.
-const size = (x) => (x.kind !== 'email' && x.payload && Array.isArray(x.payload.items) && x.payload.items.length) || 1;
+const size = (x) => (x.kind !== 'email' && x.payload && Array.isArray(x.payload.items) ? x.payload.items.filter((i) => !i.sentAt && !i.uncertainAt).length : 1);   // still to go (3.9.6)
 const pending = (kind) => all().filter((x) => x.status === 'scheduled' && (!kind || (kind === 'email' ? x.kind === 'email' : x.kind !== 'email'))).reduce((n, x) => n + size(x), 0);
 
 async function tick() {
   if (busy) return; busy = true;
   try {
+    // A send whose final result couldn't be saved stays "sending" with nothing working on it: mark it "not sure" (never
+    // re-sent) as soon as saving works again (3.9.6; before, it sat stuck until a restart).
+    try { const stuck = all().filter((x) => x.status === 'sending' && !inFlight.has(x.id));
+      for (const x of stuck) update(x.id, { status: 'uncertain', error: "The app couldn't save how this send ended. Check Sent before sending again.", doneAt: new Date().toISOString() }); } catch {}
     for (let guard = 0; guard < 100; guard++) {
+      if (store.settings.broken && store.settings.broken()) break;   // sending hours unknown (settings damaged): hold everything
       const now = new Date();
       const due = all().find((x) => x.status === 'scheduled' && new Date(x.sendAt) <= now && canSend(x.kind));
       if (!due) break;
@@ -70,13 +76,19 @@ async function tick() {
       const check = claimed && all().find((x) => x.id === due.id);
       if (!check || check.status !== 'sending') break;
       let r;
+      inFlight.add(due.id);
       try { r = await fn(due.payload, due); } catch (e) { r = { ok: false, error: e.message, code: e.code }; }
+      let saveFailed = false;
+      try {
       // Offline / signed out: try again in 10 minutes (still scheduled), anything else is a real failure.
       if (!r.ok && r.code === 'HELD') { update(due.id, { status: 'scheduled', sendAt: nextAllowed(new Date(Date.now() + 60000)).toISOString() }); continue; }
-      if (!r.ok && (r.code === 'OFFLINE' || r.code === 'SIGNED_OUT' || r.code === 'LOCKED') && (due.tries || 0) < 12) update(due.id, { status: 'scheduled', tries: (due.tries || 0) + 1, sendAt: new Date(Date.now() + 10 * 60000).toISOString(), error: r.error });
+      // An automatic retry never carries a "send now anyway" past sending hours: that choice was for that moment only (3.9.6).
+      if (!r.ok && (r.code === 'OFFLINE' || r.code === 'SIGNED_OUT' || r.code === 'LOCKED') && (due.tries || 0) < 12) update(due.id, { status: 'scheduled', tries: (due.tries || 0) + 1, sendAt: new Date(Date.now() + 10 * 60000).toISOString(), error: r.error, respectQuiet: true });
       // The provider may already have it (a timeout or server error after submitting): never send again on our own.
       else if (!r.ok && r.code === 'UNCERTAIN') update(due.id, { status: 'uncertain', error: r.error || 'Not sure it went out. Check Sent before sending again.', doneAt: new Date().toISOString() });
       else update(due.id, { status: r.ok ? 'sent' : 'failed', error: r.ok ? '' : r.error || 'Failed', doneAt: new Date().toISOString(), result: r.partial || undefined });
+      } catch { saveFailed = true; } finally { inFlight.delete(due.id); }
+      if (saveFailed) break;   // couldn't save the result: picked up as "not sure" on the next tick (never re-sent)
     }
   } finally { busy = false; }
 }

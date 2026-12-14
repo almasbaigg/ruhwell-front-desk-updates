@@ -19,9 +19,14 @@ function snapshot() {
 }
 
 // Merges a backup into current data: nothing already saved is deleted.
+// Settings that belong to this computer, never taken from a backup made on another one (3.9.6): which computer sends
+// scheduled texts, who uses it, its window and start-up, sign-in state and the app's own bookkeeping.
+const THIS_COMPUTER = ['rxntConnected', 'currentProfile', 'sendsScheduledTexts', 'userName', 'openAtLogin', 'loginItem', 'startHidden', 'windowBounds', 'windowMax', 'macZoom', 'signedOut', 'minimizeToTray',
+  'ghDiag', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'setupDone'];
 function restore(b) {
-  const cur = store.settings.get();
-  store.settings.set({ ...cur, ...b.settings, rxntConnected: cur.rxntConnected, currentProfile: cur.currentProfile });
+  const cur = store.settings.get(), keep = Object.fromEntries(THIS_COMPUTER.filter((k) => k in cur).map((k) => [k, cur[k]]));
+  const from = { ...(b.settings || {}) }; for (const k of THIS_COMPUTER) delete from[k];
+  store.settings.set({ ...cur, ...from, ...keep });
   // Patients: what's on this computer now always wins (a newer do-not-text, a typed number or email); the backup only
   // fills in fields that are missing here, and adds patients this computer doesn't have.
   { const cur = store.raw.readSecure('patients.bin', {}), add = {};
@@ -30,6 +35,8 @@ function restore(b) {
       const here = cur[k] || Object.values(cur).find((x) => (p.patientId && x.patientId === p.patientId) || (p.chart && x.chart === p.chart));
       if (!here) { add[k] = p; continue; }
       for (const [f, v] of Object.entries(p)) if (!(f in here) && v !== undefined && v !== null && v !== '' && !(/^dnt/.test(f) && !v)) here[f] = v;   // a do-not-text from the backup is kept; an old "texts allowed" never undoes one
+      // Do-not-text is merged on the safe side (3.9.6): a "do not text" in either copy stays, even if this computer has dnt:false.
+      if (p.dnt === true && here.dnt !== true) { here.dnt = true; for (const [f, v] of Object.entries(p)) if (/^dnt./.test(f) && v != null) here[f] = v; }
     }
     store.raw.writeSecure('patients.bin', { ...cur, ...add }); }
   if (b.tracking) {   // merge: keep what's here, add what's missing

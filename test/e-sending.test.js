@@ -81,5 +81,10 @@ const it1 = (phone, extra) => ({ phone, message: 'Hi', name: 'P', ...extra });
     assert.ok(!sendAsOk(H({ verificationStatus: 'pending' }), 'admin@ruhwellmed.com'));
     assert.ok(!sendAsOk(H({}), 'someone@gmail.com'));
     assert.ok(!sendAsOk({ sendAsEmail: 'hello@other.com', verificationStatus: 'accepted' }, 'admin@ruhwellmed.com')); }
+  // C4: the same text to the same number twice in one batch goes once.
+  { const r = rig(); const res = await r.batch([it1('5125550120'), it1('5125550120')]); assert.deepStrictEqual(r.sent, ['5125550120']); assert.strictEqual(res[1].code, 'DUPLICATE'); }
+  // C5: a scheduled text whose patient record is gone is held, unless exactly one patient owns the number.
+  { const r = rig({ patients: {} }); await r.cfg().senders.text({ items: [it1('5125550130', { key: 'gone' })] }, { id: 'q3' }).catch(() => {}); assert.strictEqual(r.sent.length, 0, 'missing patient: held'); }
+  { const r = rig({ patients: { k2: { phone: '5125550131' } } }); await r.cfg().senders.text({ items: [it1('5125550131', { key: 'gone' })] }, { id: 'q4' }).catch(() => {}); assert.deepStrictEqual(r.sent, ['5125550131'], 'merged record: its one owner stands in'); }
   console.log('e-sending ok'); process.exit(0);   // the double-click guard keeps a 10-minute timer
 })().catch((e) => { console.error(e); process.exit(1); });

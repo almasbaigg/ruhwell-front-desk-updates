@@ -409,7 +409,7 @@ ipcMain.handle('ringrx:from', async () => {
 ipcMain.handle('replies:confirmed', () => store.inbound.get().confirmed || {});
 // A system pop-up (titles and text never carry patient or drug names).
 function notify(title, body, onClick) {
-  if (!Notification.isSupported()) return;
+  if (!Notification.isSupported()) { send('notice', { title, body }); return; }   // no system pop-ups here: show it in the app (3.9.6)
   const n = new Notification({ title, body, icon: icon(), silent: !store.settings.get().sound });
   if (onClick) n.on('click', onClick);
   n.show();

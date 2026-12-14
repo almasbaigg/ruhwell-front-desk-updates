@@ -43,6 +43,7 @@ async function login(pid, username, password, otp, g0) {
   const body = { username, password };
   if (otp) body.otp = otp;
   const r = await post('/auth/token', body);
+  if (stale(pid, g)) throw new RingRxError('Signed out of RingRx.', 'SIGNED_OUT');   // an older attempt: never touches what's saved now
   if (r.status === 423) throw new RingRxError('Enter the 6-digit code from your authenticator.', 'OTP_REQUIRED');
   if (r.status === 401) throw new RingRxError('That username or password (or code) is incorrect.', 'BAD_LOGIN');
   if (!r.ok || !r.data?.access_token) throw new RingRxError(`RingRx sign-in failed (${r.status}).`, 'FAILED');
@@ -77,6 +78,7 @@ async function refreshAccess(pid) {
   if (saved.password && saved.username) {
     try { await login(pid, saved.username, saved.password, undefined, g0); return cache[pid].access; }
     catch (e) {
+      if (stale(pid, g0) || e.code === 'SIGNED_OUT') throw new RingRxError('Signed out of RingRx.', 'SIGNED_OUT');   // a newer sign-in or sign-out owns it now
       // Only a definite "wrong password / needs a code" ends the sign-in. A dropped connection keeps everything saved.
       if (e.code !== 'BAD_LOGIN' && e.code !== 'OTP_REQUIRED') throw new RingRxError("Can't reach RingRx right now.", 'OFFLINE');
       // A code is needed: keep the saved sign-in (so only the code is asked for) and stop trying until then,
@@ -85,6 +87,7 @@ async function refreshAccess(pid) {
       store.ringrx.set(pid, { ...store.ringrx.get(pid), password: undefined });
     }
   }
+  if (stale(pid, g0)) throw new RingRxError('Signed out of RingRx.', 'SIGNED_OUT');
   store.ringrx.clear(pid);
   throw new RingRxError('Your RingRx sign-in expired. Please sign in again.', 'SIGNED_OUT');
 }
@@ -112,14 +115,19 @@ const STOP_WORDS = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|optout|opt out
 // beforePost: called right before the text is handed to RingRx (after sign-in and the history read, which can take a
 // while). It re-checks do-not-text, STOP and sending hours at that moment and throws if the text mustn't go.
 async function sendSms(pid, to, message, beforePost) {
-  const num = normalize(to), started = Date.now();
+  const num = normalize(to), started = Date.now(), g0 = gen[pid] || 0;
   // Sign-in first, outside the "maybe sent" handling: a sign-in problem means nothing was sent (a clear failure).
   const auth = await token(pid);
-  let ids0 = null, l0 = null;   // texts already in RingRx before this send, so an older identical text can't count as this one
-  try { l0 = await messages(pid, new Date(started - 10 * 60000).toISOString()); ids0 = new Set((l0 || []).map((m) => m.id)); } catch {}
-  // A STOP that arrived in the last few minutes and hasn't been processed yet still counts.
+  // A STOP that arrived but hasn't been processed yet still counts (3.9.6): the inbox is read back to the last time it was
+  // read successfully (plus overlap; 3 days if unknown, e.g. after a long sleep), and if it can't be read nothing is sent.
   const d = String(num).replace(/\D/g, '').slice(-10);
-  if ((l0 || []).some((m) => m.inbound && m.phone === d && STOP_WORDS.test(m.body))) throw new RingRxError('This number replied STOP. Nothing was sent.', 'DNT');
+  const back = Math.min(14 * 864e5, Math.max(10 * 60000, inboxOkAt[pid] ? started - inboxOkAt[pid] + 10 * 60000 : 3 * 864e5));
+  const inbox = await inboxSince(pid, new Date(started - back).toISOString());
+  if (!inbox) throw new RingRxError("Couldn't check RingRx for a recent STOP reply, so nothing was sent. Try again in a moment.", 'NO_STOP_CHECK');
+  if (inbox.some((m) => m.phone === d && STOP_WORDS.test(m.body))) throw new RingRxError('This number replied STOP. Nothing was sent.', 'DNT');
+  let ids0 = null;   // texts already in RingRx before this send, so an older identical text can't count as this one
+  try { const l0 = await messages(pid, new Date(started - 10 * 60000).toISOString()); ids0 = l0 ? new Set(l0.map((m) => m.id)) : null; } catch {}
+  if (stale(pid, g0)) throw new RingRxError('Signed out of RingRx. Nothing was sent.', 'SIGNED_OUT');   // signed out while checking
   if (beforePost) beforePost();
   let r;
   try { r = await post('/messaging/send_message', null, auth, { to: num, message }, 30000); }
@@ -205,6 +213,13 @@ async function ours(pid) {
 }
 const isOurs = (set, raw) => { const s = String(raw || '').trim(); return !s || set.has(s) || set.has(digits10(s)) || !digits10(s); };
 
+// Inbound texts only (for the STOP check right before a send). null = couldn't read it.
+const inboxOkAt = {};
+async function inboxSince(pid, sinceISO) {
+  let rows; try { rows = await get(pid, '/voicemails', { message_folder: 'inbox', since: sinceISO }); } catch { return null; }
+  if (!Array.isArray(rows)) return null;
+  return rows.filter((r) => r.message_type !== 'voicemail').map((r) => ({ phone: digits10(r.caller), body: String(r.message || '').trim() }));
+}
 // Texts and voicemails in both folders. Returns null if RingRx won't share them.
 async function messages(pid, sinceISO) {
   const since = sinceISO || new Date(Date.now() - 90 * 864e5).toISOString();
@@ -213,6 +228,7 @@ async function messages(pid, sinceISO) {
   // Only a real list counts. Anything else (an error page, a changed format) is a failed read, so the
   // saved texts are kept instead of being replaced with nothing. An empty list [] is a real "no messages".
   if (!Array.isArray(inbox) || !Array.isArray(sent)) return null;
+  if (!sinceISO || Date.parse(sinceISO) < Date.now() - 864e5) inboxOkAt[pid] = Date.now();   // a full read (comms sync), whose STOPs get processed
   const us = await ours(pid);
   const out = [];
   for (const [folder, rows] of [['inbox', inbox], ['sent', sent]]) {

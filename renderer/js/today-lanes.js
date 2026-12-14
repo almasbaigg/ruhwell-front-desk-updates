@@ -171,7 +171,7 @@ function bindLaneItems(scope, d) {
       const done = () => el.remove(); el.addEventListener('transitionend', done, { once: true }); setTimeout(done, 300); };
     row.onmouseenter = () => { close(); t = setTimeout(() => {
       const p = row.querySelector('p'), b = row.querySelector('.lni-t b'); if (!p || !row.isConnected || !row.matches(':hover')) return;
-      if (p.scrollWidth <= p.clientWidth + 1 && (!b || b.scrollWidth <= b.clientWidth + 1)) return;
+      if (p.scrollWidth <= p.clientWidth + 1 && p.scrollHeight <= p.clientHeight + 1 && (!b || b.scrollWidth <= b.clientWidth + 1)) return;   // two-line previews are cut off vertically (3.9.6)
       const r = row.getBoundingClientRect(); pk = row.cloneNode(true); pk.classList.add('lni-peek'); pk.removeAttribute('data-key');
       Object.assign(pk.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
       pk.dataset.h = r.height; pk.dataset.top = r.top;
