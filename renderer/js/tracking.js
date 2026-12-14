@@ -4,6 +4,15 @@ let trk = { attendance: [], reviews: {}, billing: [] }, trkTab = recall('trk-tab
 if (!['reviews', 'noshows', 'billing'].includes(trkTab)) trkTab = 'reviews';
 const TRK_KIND = { noshow: 'No-show', latecancel: 'Late cancellation', cancelled: 'Cancelled', rescheduled: 'Rescheduled' };
 const trkKey = (r, phone) => (r && r.key) || 'ph:' + digits(phone);
+// Who an entry belongs to, never guessed from a number two patients share: its own patient key, then the RxNT
+// patient id, then the phone only if exactly one contact has it.
+function trkWho({ key, patientId, phone }) {
+  if (key) { const r = patients.find((p) => p.key === key); if (r) return r; }
+  if (patientId) { const r = patients.find((p) => String(p.patientId) === String(patientId)); if (r) return r; }
+  const d = digits(phone); if (d.length !== 10) return null;
+  const m = patients.filter((p) => digits(p.phone) === d || (p.otherPhones || []).includes(d));
+  return m.length === 1 ? m[0] : null;
+}
 
 async function loadTracking() {
   [trk, history, patients] = await Promise.all([window.api.trackGet(), window.api.history(), window.api.patients()]);
@@ -21,27 +30,27 @@ function renderTracking() {
   if (trkTab === 'reviews') {
     // Asked = a review request in the text log; Reviewed = marked by hand (Google doesn't tell the app).
     const asked = {};
-    for (const h of history) if (h.ok && h.direction !== 'in' && isReview(h)) { const r = recordFor({ phone: h.phone }), k = trkKey(r, h.phone); (asked[k] = asked[k] || { r, phone: h.phone, name: h.name, at: [] }).at.push(h.at); }
+    for (const h of history) if (h.ok && h.direction !== 'in' && isReview(h)) { const r = trkWho(h), k = trkKey(r, h.phone); (asked[k] = asked[k] || { r, phone: h.phone, name: h.name, at: [] }).at.push(h.at); }
     const since = Date.now() - 120 * 864e5;
-    const toAsk = patients.filter((p) => p.lastVisit && new Date(p.lastVisit) > since && new Date(p.lastVisit) <= Date.now() && !p.dnt && digits(p.phone).length === 10 && !asked[p.key] && !trk.reviews[p.key])
-      .sort((a, b) => new Date(b.lastVisit) - new Date(a.lastVisit));
+    const toAsk = patients.filter((p) => p.lastSeenAt && new Date(p.lastSeenAt) > since && new Date(p.lastSeenAt) <= Date.now() && !p.dnt && digits(p.phone).length === 10 && !asked[p.key] && !trk.reviews[p.key])
+      .sort((a, b) => new Date(b.lastSeenAt) - new Date(a.lastSeenAt));
     const askedL = Object.entries(asked).filter(([k]) => !trk.reviews[k]).map(([k, v]) => ({ k, ...v, last: v.at.sort().slice(-1)[0] })).sort((a, b) => String(b.last).localeCompare(String(a.last)));
-    const done = Object.entries(trk.reviews).map(([k, v]) => { const r = k.startsWith('ph:') ? recordFor({ phone: k.slice(3) }) : patients.find((p) => p.key === k); return { k, r, phone: k.startsWith('ph:') ? k.slice(3) : r && r.phone, at: v.leftAt }; }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const done = Object.entries(trk.reviews).map(([k, v]) => { const r = k.startsWith('ph:') ? trkWho({ phone: k.slice(3) }) : patients.find((p) => p.key === k); return { k, r, phone: k.startsWith('ph:') ? k.slice(3) : r && r.phone, at: v.leftAt }; }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const n = { ask: toAsk.length, asked: askedL.length, done: done.length };
     subHtml = `<div class="seg-toggle small" id="trk-rv">${[['ask', 'To Ask'], ['asked', 'Asked'], ['done', 'Reviewed']].map(([v, l]) => `<button data-v="${v}" class="${trkSub === v ? 'on' : ''}">${l} <i>${n[v] || ''}</i></button>`).join('')}</div>`;
     const ask = (k, label = 'Ask for Review') => `<button class="btn small outline-teal trk-ask" data-k="${esc(k)}">${I.send}${label}</button>`;
     const left = (k) => `<button class="btn small trk-left" data-k="${esc(k)}">${I.check}Left a Review</button>`;
-    if (trkSub === 'ask') html = toAsk.filter((p) => hit(fullName(p) + p.phone)).map((p) => trkRow({ p, title: fullName(p), sub: `Seen ${esc(fmtDateShort(p.lastVisit))} · ${esc(fmtPhone(p.phone))}`, acts: left(p.key) + ask(p.key) })).join('');
+    if (trkSub === 'ask') html = toAsk.filter((p) => hit(fullName(p) + p.phone)).map((p) => trkRow({ p, title: fullName(p), sub: `Seen ${esc(fmtDateShort(p.lastSeenAt))} · ${esc(fmtPhone(p.phone))}`, acts: left(p.key) + ask(p.key) })).join('');
     if (trkSub === 'asked') html = askedL.filter((a) => hit((a.r ? fullName(a.r) : a.name || '') + a.phone)).map((a) => trkRow({ p: a.r || { first: a.name }, title: a.r ? fullName(a.r) : a.name || fmtPhone(a.phone), sub: `Asked ${esc(fmtDateShort(a.last))}${a.at.length > 1 ? ` · ${a.at.length} times` : ''} · ${esc(fmtPhone(a.phone))}`, tag: Date.now() - new Date(a.last) > 30 * 864e5 ? 'No review yet' : '', tagTone: 'soon', acts: (Date.now() - new Date(a.last) > 14 * 864e5 && a.r && !a.r.dnt ? ask(a.k, 'Ask Again') : '') + left(a.k) })).join('');
     if (trkSub === 'done') html = done.filter((d) => hit((d.r ? fullName(d.r) : '') + (d.phone || ''))).map((d) => trkRow({ p: d.r || {}, title: d.r ? fullName(d.r) : fmtPhone(d.phone), sub: `Review marked ${esc(fmtDateShort(d.at))}`, tag: 'Reviewed', tagTone: 'done', acts: `<button class="btn small trk-unleft" data-k="${esc(d.k)}">Undo</button>` })).join('');
-    foot = trkSub === 'ask' ? 'Patients seen in the last 4 months who haven’t been asked yet.' : trkSub === 'asked' ? 'Google doesn’t tell the app who reviewed: mark them when you see the review.' : '';
+    foot = trkSub === 'ask' ? 'Patients checked in during the last 4 months who haven’t been asked yet (filled in as visits are checked in).' : trkSub === 'asked' ? 'Google doesn’t tell the app who reviewed: mark them when you see the review.' : '';
   } else if (trkTab === 'noshows') {
     // Per patient: the first one is the courtesy; any after that is a charge (until marked charged or waived).
     const groups = {};
-    for (const x of trk.attendance) { const r = recordFor(x), k = (r && r.key) || x.patientId || `${x.first}|${x.last}|${x.dob}`; (groups[k] = groups[k] || { r, x, list: [] }).list.push(x); }
+    for (const x of trk.attendance) { const r = trkWho(x), k = (r && r.key) || x.key || x.patientId || `${x.first}|${x.last}|${x.dob}|${x.phone}`; (groups[k] = groups[k] || { r, x, list: [] }).list.push(x); }
     const G = Object.values(groups).map((g) => {
       const list = g.list.sort((a, b) => String(a.start || a.at).localeCompare(String(b.start || b.at)));
-      const counted = list.filter((e) => e.status !== 'waived'), charge = counted.slice(1).filter((e) => e.status === 'open');
+      const counted = list.filter((e) => e.status !== 'waived' && e.status !== 'corrected' && !(e.corrected && e.status === 'open')), charge = counted.slice(1).filter((e) => e.status === 'open');
       return { ...g, list, counted, charge, last: list[list.length - 1] };
     }).sort((a, b) => (b.charge.length - a.charge.length) || String(b.last.start || b.last.at).localeCompare(String(a.last.start || a.last.at)));
     const shown = G.filter((g) => trkSub !== 'charge' || g.charge.length);
@@ -49,8 +58,8 @@ function renderTracking() {
     if (!['all', 'charge'].includes(trkSub)) trkSub = 'all';
     subHtml = `<div class="seg-toggle small" id="trk-ns">${[['all', 'Everyone'], ['charge', 'To Charge']].map(([v, l]) => `<button data-v="${v}" class="${trkSub === v ? 'on' : ''}">${l} <i>${n[v] || ''}</i></button>`).join('')}</div><button class="btn small" id="trk-ns-add">${I.plus}Add</button>`;
     html = shown.filter((g) => hit(fullName(g.r || g.x) + (g.x.phone || ''))).map((g) => {
-      const tag = g.charge.length ? `Charge · ${g.charge.length}` : g.counted.length ? 'Courtesy used' : 'Waived';
-      const events = g.list.map((e, i) => { const isCharge = g.charge.includes(e), st = e.status === 'charged' ? ' · charged' : e.status === 'waived' ? ' · waived' : i === g.list.indexOf(g.counted[0]) ? ' · courtesy' : '';
+      const tag = g.charge.length ? `Charge · ${g.charge.length}` : g.counted.length ? 'Courtesy used' : g.list.some((e) => e.corrected) ? 'Corrected' : 'Waived';
+      const events = g.list.map((e, i) => { const isCharge = g.charge.includes(e), st = e.corrected ? (e.status === 'charged' ? ' · charged, but RxNT corrected it' : ' · corrected in RxNT') : e.status === 'charged' ? ' · charged' : e.status === 'waived' ? ' · waived' : i === g.list.indexOf(g.counted[0]) ? ' · courtesy' : '';
         return `<span class="trk-ev ${isCharge ? 'tone-gone' : ''}">${esc(TRK_KIND[e.kind] || e.kind)} ${esc(fmtDateShort(e.start || e.at))}${st}<button class="trk-ev-x" data-id="${esc(e.id)}" title="Not right? Remove">${I.x}</button></span>`; }).join('');
       const acts = g.charge.length ? `<button class="btn small trk-waive" data-ids="${esc(g.charge.map((e) => e.id).join(','))}">Waive</button><button class="btn small primary trk-charged" data-ids="${esc(g.charge.map((e) => e.id).join(','))}">${I.check}Charged</button>` : '';
       return `<div class="trk-row tall"><div class="avatar">${esc(initials(g.r || g.x))}</div><div class="trk-main"><strong>${esc(fullName(g.r || g.x))}</strong><span class="trk-tag tone-${g.charge.length ? 'gone' : 'soon'}">${esc(tag)}</span><div class="trk-evs">${events}</div></div><div class="trk-acts">${acts}</div></div>`;
@@ -73,7 +82,7 @@ function bindTracking() {
   const L = $('trk-list'), re = (t) => { trk = t; renderTracking(); };
   const seg = (id, set) => { const el = $(id); if (el) el.querySelectorAll('button').forEach((b) => (b.onclick = () => { set(b.dataset.v); renderTracking(); })); };
   seg('trk-rv', (v) => { trkSub = v; remember('trk-sub', v); }); seg('trk-ns', (v) => { trkSub = v; remember('trk-sub', v); }); seg('trk-bl', (v) => { trkBill = v; remember('trk-bill', v); });
-  const recOf = (k) => (k.startsWith('ph:') ? recordFor({ phone: k.slice(3) }) : patients.find((p) => p.key === k));
+  const recOf = (k) => (k.startsWith('ph:') ? trkWho({ phone: k.slice(3) }) : patients.find((p) => p.key === k));
   L.querySelectorAll('.trk-ask').forEach((b) => (b.onclick = () => { const r = recOf(b.dataset.k); if (!r) return toast('No contact for this number.'); messageModal({ ...r, rec: r, cat: 'seen' }, 'review'); }));
   L.querySelectorAll('.trk-left').forEach((b) => (b.onclick = async () => { const k = b.dataset.k; re(await window.api.trackUpdate('review', k, {})); toast('Marked as reviewed', async () => re(await window.api.trackUpdate('review', k, null))); }));
   L.querySelectorAll('.trk-unleft').forEach((b) => (b.onclick = async () => re(await window.api.trackUpdate('review', b.dataset.k, null))));
@@ -102,13 +111,13 @@ function trkPick(title, then) {
   $('tp-q').oninput = draw; draw(); $('tp-c').onclick = closeModal; setTimeout(() => $('tp-q').focus(), 50);
 }
 function billNote(x) {
-  let who = x && x.key ? { key: x.key, name: x.name } : null;
+  let who = x && x.key ? { key: x.key, name: x.name } : null, draft = x ? x.text : (billNote.draft || '');   // typed text survives a patient change
   const show = () => {
     openModal(`<h2>${x ? 'Edit Billing Note' : 'New Billing Note'}</h2>
       <div class="field"><span>Patient</span><div class="row-gap"><span id="bn-who">${who ? esc(who.name) : '<span class="muted">General (no patient)</span>'}</span><button class="btn small" id="bn-pick">${who ? 'Change' : 'Choose Patient'}</button>${who ? '<button class="btn small" id="bn-clear">None</button>' : ''}</div></div>
-      <textarea id="bn-t" rows="6" maxlength="4000" placeholder="Balance, payment plan, insurance issue, refund…">${esc(x ? x.text : (billNote.draft || ''))}</textarea>
+      <textarea id="bn-t" rows="6" maxlength="4000" placeholder="Balance, payment plan, insurance issue, refund…">${esc(draft)}</textarea>
       <div class="actions">${x ? '<button class="btn danger" id="bn-del">Delete</button><span style="flex:1"></span>' : ''}<button class="btn" id="bn-c">Cancel</button><button class="btn primary" id="bn-ok">${I.check}Save</button></div>`);
-    const keep = () => { billNote.draft = $('bn-t').value; };
+    const keep = () => { draft = $('bn-t').value; if (!x) billNote.draft = draft; };
     $('bn-c').onclick = () => { billNote.draft = ''; closeModal(); };
     $('bn-pick').onclick = () => { keep(); trkPick('Billing note for', (p) => { who = { key: p.key, name: fullName(p) }; show(); }); };
     if ($('bn-clear')) $('bn-clear').onclick = () => { keep(); who = null; show(); };

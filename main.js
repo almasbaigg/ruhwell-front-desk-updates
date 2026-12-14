@@ -33,12 +33,17 @@ const store = require('./store');
 const rxnt = require('./rxnt-reader');
 const ringrx = require('./ringrx');
 const watcher = require('./watcher');
+const changes = require('./changes');
+const textSender = require('./outbox-text');
 const tracking = require('./tracking');
 const comms = require('./comms');
 const activity = require('./activity');
 // Safety net: a background failure (OCR, a site reader) should never put an error box in front of Maria.
-process.on('uncaughtException', (e) => { try { diag('app', 'error', { msg: String(e && e.message || e).slice(0, 200) }); console.error(e); activity.add('app', 'error', { msg: String(e && e.message || e).slice(0, 200) }, false); } catch {} });
-process.on('unhandledRejection', (e) => { try { console.error(e); } catch {} });
+process.on('uncaughtException', (e) => { try { diag('app', 'error', { msg: String(e && e.message || e).slice(0, 200), at: where(e) }); console.error(e); activity.add('app', 'error', { msg: String(e && e.message || e).slice(0, 200) }, false); } catch {} });
+// Where it happened: the first app file and line in the stack (file names only, never data).
+let sleptAt = 0;
+const where = (e) => { const m = String((e && e.stack) || '').split('\n').map((l) => l.match(/([\w.-]+\.js):(\d+)/)).find(Boolean); return m ? `${m[1]}:${m[2]}` : ''; };
+process.on('unhandledRejection', (e) => { try { console.error(e); diag('app', 'error', { msg: String((e && e.message) || e).slice(0, 160), at: where(e), kind: 'promise' }); } catch {} });
 const faxes = require('./faxes');
 const inapp = require('./inapp');
 const ocr = require('./ocr');
@@ -100,7 +105,10 @@ function createWindow() {
   if (isMac) win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(store.settings.get().macZoom || 0.9));
   if (startHidden) win.once('ready-to-show', () => win.hide());
   win.webContents.setWindowOpenHandler(({ url }) => { openLink(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); openLink(url); } });
+  // The main window only ever shows the app's own page (it has the full bridge); any other file or web address is
+  // blocked here, and web links open in the browser.
+  const own = require('url').pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href;
+  win.webContents.on('will-navigate', (e, url) => { if (url.split('#')[0].split('?')[0] === own) return; e.preventDefault(); if (/^https?:/i.test(url)) openLink(url); });
   // Tray options: close and/or minimize keep the app running in the tray (alerts keep working).
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });   // always keeps running (alerts and sends continue)
   win.on('minimize', (e) => { if (store.settings.get().minimizeToTray) { e.preventDefault(); win.hide(); } });
@@ -175,6 +183,7 @@ async function rxntSignedOut(id) {
     if (saved && !saved.bad && !userOut('rxnt') && !['code', 'step'].includes(rxntNeeds)) {
       const a = await rxnt.autoSignIn(id);
       diag('rxnt', 'quiet sign-in', { result: a });
+      if (a === 'ok' && userOut('rxnt')) return true;   // signed out while it was signing in: stays out
       if (a === 'ok') { setRxntFlag(id, true); send('sync', syncStatus()); return false; }
       rxntNeeds = a === 'code' ? 'code' : a === 'step' ? 'step' : a === 'bad' ? 'password' : '';
       if (a === 'code' || a === 'step') rxStepNotice(a);
@@ -253,7 +262,7 @@ ipcMain.handle('accounts:verify', () => {
     })();
     const rrCheck = (async () => {
       if (!ringrx.status(id).connected) return false;
-      try { await ringrx.me(id); return true; } catch (e) { return e.code !== 'SIGNED_OUT'; }   // offline isn't signed out
+      try { await ringrx.me(id, true); return true; } catch (e) { return e.code !== 'SIGNED_OUT'; }   // a real check now; offline isn't signed out
     })();
     const [rxOk, rrOk] = await Promise.all([rxCheck, rrCheck]);
     send('sync', syncStatus());
@@ -264,13 +273,13 @@ ipcMain.handle('accounts:verify', () => {
 });
 ipcMain.handle('accounts:status', async () => {
   const id = pid();
-  const g = mail.status().at ? mail.status() : await mail.check();
+  // Never waits for Gmail: the last known state now, a fresh check in the background.
+  const g = mail.status(); if (!g.at) mail.check().then(() => send('sync', syncStatus())).catch(() => {});
   return { profile: id, rxnt: { connected: !!store.settings.get().rxntConnected?.[id] }, ringrx: id ? ringrx.status(id) : { connected: false }, gmail: g };
 });
 // ---------- Gmail, checklist, prescriptions ----------
 ipcMain.handle('gmail:signin', async () => { const ok = await mail.signIn(); send('sync', syncStatus()); return ok; });
 ipcMain.handle('gmail:signout', async () => { await mail.signOut(); send('sync', syncStatus()); return true; });
-ipcMain.handle('gmail:open', (_e, id) => shell.openExternal(gmail.url(id)));
 ipcMain.handle('checklist:list', () => checklist.list(pid()));
 ipcMain.handle('checklist:add', (_e, t, opts) => { const r = checklist.add(pid(), t, opts || {}); try { activity.add('App', 'task-added', { task: String(t || '').slice(0, 120) }); } catch {} return r; });
 ipcMain.handle('checklist:restore', (_e, item) => checklist.restore(pid(), item));
@@ -278,7 +287,6 @@ ipcMain.handle('checklist:star', (_e, id) => checklist.star(pid(), id));
 ipcMain.handle('checklist:due', (_e, id, due) => checklist.setDue(pid(), id, due));
 ipcMain.handle('checklist:reorder', (_e, ids) => checklist.reorder(pid(), ids));
 ipcMain.handle('checklist:parse', (_e, t) => checklist.parse(t));
-ipcMain.handle('gmail:check', async () => { await runPart('gmail', 'manual'); return mail.status(); });   // same shared run as the timer
 ipcMain.handle('notes:get', (_e, day) => checklist.notes.get(pid(), day || checklist.dayKey()));
 ipcMain.handle('notes:set', (_e, day, text) => checklist.notes.set(pid(), day, text));
 ipcMain.handle('notes:pin', (_e, day, on) => checklist.notes.pin(pid(), day, on));
@@ -321,11 +329,17 @@ async function refreshRx() {
 // Texts say only how many are waiting, never a name or a drug.
 function rxWaitingAlerts() {
   if (!watcher.officeHours()) return;
-  const st = store.syncState.get(), seen = st.rxAlerted || {};
-  const due = rxtasks.list().items.filter((i) => ['pending', 'refill', 'failed'].includes(i.kind) && i.at && (i.kind === 'failed' || Date.now() - new Date(i.at) >= 36e5));
-  const fresh = due.filter((i) => !seen[`${i.kind}|${i.patient}|${i.med || ''}|${i.at}`]);
-  if (!fresh.length) return;
-  fresh.forEach((i) => { seen[`${i.kind}|${i.patient}|${i.med || ''}|${i.at}`] = Date.now(); });
+  // Which ones were already alerted is saved as a one-way hash (this file isn't encrypted, so no names or drugs in it);
+  // older readable keys are converted the first time through.
+  const hk = (x) => require('crypto').createHash('sha256').update(x).digest('hex').slice(0, 20);
+  const st = store.syncState.get(), seen = {};
+  for (const [k, t] of Object.entries(st.rxAlerted || {})) seen[k.includes('|') ? hk(k) : k] = t;
+  const key = (i) => hk(`${i.kind}|${i.patient}|${i.med || ''}|${i.at || ''}`);
+  // A failed send counts even when RxNT only gave a number (no row with a time).
+  const due = rxtasks.list().items.filter((i) => ['pending', 'refill', 'failed'].includes(i.kind) && (i.kind === 'failed' || (i.at && Date.now() - new Date(i.at) >= 36e5)));
+  const fresh = due.filter((i) => !seen[key(i)]);
+  if (!fresh.length) { if (Object.keys(st.rxAlerted || {}).some((k) => k.includes('|'))) store.syncState.set({ rxAlerted: seen }); return; }
+  fresh.forEach((i) => { seen[key(i)] = Date.now(); });
   for (const k of Object.keys(seen)) if (Date.now() - seen[k] > 14 * 864e5) delete seen[k];
   store.syncState.set({ rxAlerted: seen });
   const c2 = fresh.filter((i) => rxtasks.needsPhysician(i));
@@ -406,10 +420,13 @@ const inFlight = {};
 // schedule right away, marked with when it was read, while it refreshes.
 const dayCache = {};
 let dayCacheTimer = null;
+const attended = (a) => /^(completed|check-?in completed)$/i.test(String(a.statusText || '').trim()) || (!a.statusText && /^(CKC|COM|CMP)/i.test(String(a.statusCode || '')));
+const cxOrMissed = (a) => /cancel|delet|no.?show|missed/i.test(String(a.statusText || '')) || (!a.statusText && /^(CAN|CNL|CXL|CC|DEL|LC|NS|MIS)/i.test(String(a.statusCode || '')));
 function saveDayCache() { clearTimeout(dayCacheTimer); dayCacheTimer = setTimeout(() => { try { const from = ymd(new Date(Date.now() - 864e5)), out = {}; for (const [d, v] of Object.entries(dayCache)) if (d >= from && d <= addDays(ymd(new Date()), 8) && v.items) out[d] = { items: v.items, blocks: v.blocks, at: v.at }; store.raw.writeSecure('daycache.bin', out); } catch {} }, 2000); }
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); const x = new Date(y, m - 1, d + n); return ymd(x); };
-app.whenReady().then(() => { try { const saved = store.raw.readSecure('daycache.bin', {}); const keepFrom = ymd(new Date(Date.now() - 864e5)); for (const [d, v] of Object.entries(saved || {})) if (d >= keepFrom && v && v.items) dayCache[d] = { ...v, saved: true }; } catch {} });
+function loadDayCacheFile() { try { const saved = store.raw.readSecure('daycache.bin', {}); const keepFrom = ymd(new Date(Date.now() - 864e5)); for (const [d, v] of Object.entries(saved || {})) if (d >= keepFrom && v && v.items && !dayCache[d]) dayCache[d] = { ...v, saved: true }; } catch {} }
+app.whenReady().then(loadDayCacheFile);
 async function loadDay(date, priority = 'low') {
   if (userOut('rxnt') || rxnt.blockedAuth(pid())) return { needsLogin: true };
   const key = date + priority;
@@ -451,7 +468,10 @@ async function loadDayNow(date, priority) {
     dayCache[date] = { ...r, at: Date.now() }; saveDayCache();
     store.patients.upsert(r.items.filter((i) => i.patientId).map((i) => ({
       patientId: i.patientId, chart: i.chart, first: i.first, last: i.last, dob: i.dob, age: i.age,
-      cell: i.cell, home: i.home, preferred: i.preferred, email: i.email, visitAt: i.start, visitType: i.visitType,
+      cell: i.cell, home: i.home, preferred: i.preferred, email: i.email, visitType: i.visitType,
+      // A visit counts as "last visit" only once it really happened (checked in / completed); a cancelled or missed one
+      // never does. Upcoming ones still set the next visit.
+      ...(attended(i) ? { visitAt: i.start, seenAt: i.start } : new Date(i.start) > Date.now() && !cxOrMissed(i) ? { visitAt: i.start } : {}),
     })));
     store.syncState.set({ schedule: { at: new Date().toISOString() } });
     send('day', { date, ...dayCache[date] }); send('sync', syncStatus());
@@ -515,6 +535,7 @@ ipcMain.handle('settings:set', (_e, s) => {
     if (changed.length) {
       const tpl = changed.includes('templates') ? (() => { const a = new Map((cur.templates || []).map((t) => [t.id, t])), b = new Map((s.templates || []).map((t) => [t.id, t])); const out = []; for (const [id, t] of b) { const o = a.get(id); if (!o) out.push(`added ${t.name}`); else if (o.text !== t.text || o.name !== t.name || o.audience !== t.audience) out.push(`edited ${t.name}`); } for (const [id, t] of a) if (!b.has(id)) out.push(`deleted ${t.name}`); return out.join('; '); })() : '';
       activity.add('App', 'settings-changed', { settings: changed.filter((k) => k !== 'templates').join(', '), templates: tpl });
+      diag('settings', 'changed', { keys: changed.join(',').slice(0, 200) });
     }
   } catch {}
   return true;
@@ -577,7 +598,8 @@ function retryRingrxReads() { const p = store.callbacks.get().rrPending || []; i
 let portal = { at: null, error: null, me: null, conversations: [] };
 // Speed: the last portal read is kept (encrypted, on this computer) so after a restart the list shows at once
 // instead of blank until RxNT answers.
-app.whenReady().then(() => { try { const v = store.raw.readSecure('portal.bin', null); if (v && Array.isArray(v.conversations) && !portal.at) portal = { ...v, error: null }; } catch {} });
+function loadPortalFile() { try { const v = store.raw.readSecure('portal.bin', null); if (v && Array.isArray(v.conversations) && (!portal.at || (v.at && v.at > portal.at))) portal = { ...v, error: null }; } catch {} }
+app.whenReady().then(loadPortalFile);
 const savePortal = () => { try { store.raw.writeSecure('portal.bin', { at: portal.at, me: portal.me, conversations: portal.conversations, seeded: portal.seeded }); } catch {} };
 async function refreshPortal() {
   const id = pid(); if (!id || !store.settings.get().rxntConnected?.[id]) return { skipped: 'RxNT not connected' };
@@ -746,26 +768,58 @@ function reportText() {
 }
 // Findings: what went wrong this week, counted and dated, instead of a raw log. Sign-in problems, failed reads,
 // failed or uncertain sends and faxes, slow reads, layout problems, and data that looks wrong. No patient details.
-function findings() {
-  const L = diagLines(7), groups = new Map(), slow = {}, out = [];
-  const add = (k, d, t) => { const g = groups.get(k) || { n: 0, first: `${d} ${t}`, last: '' }; g.n++; g.last = `${d} ${t}`; groups.set(k, g); };
+function findings(quiet = []) {
+  // Two weeks of log, so this week can be compared with the week before.
+  const L = diagLines(14), groups = new Map(), slow = {}, slowPrev = {}, out = [], wk = Date.now() - 7 * 864e5;
+  const lastOk = {}, mem = [], cpu = [], sleeps = [], settingsChanged = new Set();
+  const stamp = (d, t) => new Date(`${d}T${t}:00`).getTime();
+  // kind: 'person' (someone needs to do something) or 'self' (it recovered by itself); decided below.
+  const add = (k, d, t, kind = 'person', part = '') => { const at = stamp(d, t), g = groups.get(k) || { n: 0, prev: 0, first: '', last: '', lastAt: 0, kind, part };
+    if (at < wk) { g.prev++; groups.set(k, g); return; }
+    g.n++; if (!g.first) g.first = `${d} ${t}`; g.last = `${d} ${t}`; g.lastAt = at; groups.set(k, g); };
   for (const { day: d, line } of L) {
     const m = line.replace(/\r$/, '').match(/^(\d\d:\d\d):\d\d (\S+)\s+(.*)$/); if (!m) continue; const [, t, part, rest] = m;
+    const at = stamp(d, t), recent = at >= wk;
     const why = ((rest.match(/why=(.*?)(?: tries=|$)/) || [])[1] || '').replace(/\s*ms=\d+/g, '').trim();
-    if (/^msg call /.test(rest)) add(`RxNT message call · ${rest.replace(/^msg call\s*/, '').slice(0, 220)}`, d, t);
-    else if (/quiet sign-in steps result=(failed|step)/.test(rest)) add(`Sign-in detail · ${part}: ${((rest.match(/steps=(.*)$/) || [])[1] || '').split(' > ').slice(-3).join(' > ').slice(0, 120)}`, d, t);
-    else if (/quiet sign-in result=(code|failed|step|bad)/.test(rest)) add(`Sign-in · ${part}: quiet sign-in stopped (${rest.match(/result=(\w+)/)[1] === 'code' ? 'needs a verification code' : rest.match(/result=(\w+)/)[1]})`, d, t);
-    else if (/^failed /.test(rest) && !/cancelled/.test(why)) add(`Read failed · ${part}: ${why.trim() || 'no reason given'}`, d, t);
-    else if (/^skipped /.test(rest) && /not connected/.test(why)) add(`Paused · ${part}: ${why.trim()}`, d, t);
+    if (/^ok /.test(rest) && recent) lastOk[part] = Math.max(lastOk[part] || 0, at);
+    if (/^msg call /.test(rest)) add(`RxNT message call · ${rest.replace(/^msg call\s*/, '').slice(0, 220)}`, d, t, 'self');
+    else if (/quiet sign-in steps result=(failed|step)/.test(rest)) add(`Sign-in detail · ${part}: ${((rest.match(/steps=(.*)$/) || [])[1] || '').split(' > ').slice(-3).join(' > ').slice(0, 120)}`, d, t, 'self', part);
+    else if (/quiet sign-in result=(code|failed|step|bad)/.test(rest)) add(`Sign-in · ${part}: quiet sign-in stopped (${rest.match(/result=(\w+)/)[1] === 'code' ? 'needs a verification code' : rest.match(/result=(\w+)/)[1]})`, d, t, 'person', part);
+    else if (/^failed /.test(rest) && !/cancelled/.test(why)) add(`Read failed · ${part}: ${why.trim() || 'no reason given'}`, d, t, 'person', part);
+    else if (/^skipped /.test(rest) && /not connected/.test(why)) add(`Paused · ${part}: ${why.trim()}`, d, t, 'person', part);
     else if (/file stopped|file uncertain|upload.*(failed|uncertain)/.test(rest)) add(`Fax not filed · ${rest.replace(/\s+/g, ' ').slice(0, 90)}`, d, t);
     else if (/(send|sent|text|email).*(failed|uncertain)/.test(rest) && part !== 'ui') add(`Send problem · ${part}: ${rest.replace(/\s+/g, ' ').slice(0, 90)}`, d, t);
+    else if (part === 'ui' && /^mismatch /.test(rest)) add(`Screen didn't match · ${(rest.match(/where=(\S+)/) || [])[1] || '?'}: ${((rest.match(/what=(.*?)(?: \w+=|$)/) || [])[1] || '').slice(0, 90)}`, d, t);
     else if (part === 'ui' && /^layout /.test(rest)) add(`Layout problem · ${(rest.match(/screen=(\S+)/) || [])[1] || '?'}: ${(rest.match(/issues=(.*)$/) || [])[1] || ''}`.slice(0, 160), d, t);
-    else if (/reader rebuilt|crash|uncaught|error/i.test(rest)) add(`Technical · ${part}: ${rest.replace(/\s+/g, ' ').slice(0, 90)}`, d, t);
-    const ok = rest.match(/^ok .*ms=(\d+)/); if (ok) { const ms = +ok[1]; slow[part] = Math.max(slow[part] || 0, ms); }
+    else if (/^(usage|sleep|woke|unlocked|locked) ?/.test(rest) && part === 'app') {
+      if (recent && /^usage /.test(rest)) { const mm = +((rest.match(/memMB=(\d+)/) || [])[1] || 0), cc = +((rest.match(/cpu=(\d+)/) || [])[1] || 0); if (mm) mem.push(mm); cpu.push(cc); }
+      if (recent && /^woke /.test(rest)) sleeps.push(+((rest.match(/mins=(\d+)/) || [])[1] || 0));
+    }
+    else if (part === 'settings' && /^changed /.test(rest)) { if (recent) ((rest.match(/keys=(\S+)/) || [])[1] || '').split(',').filter(Boolean).forEach((k) => settingsChanged.add(k)); }
+    else if (/reader rebuilt|crash|uncaught|error/i.test(rest)) {
+      // Errors say where (file:line) and on which screen, so they can be found.
+      const msg = ((rest.match(/msg=(.*?)(?: at=| kind=| screen=| last=|$)/) || [])[1] || rest).replace(/\s+/g, ' ').slice(0, 80);
+      const loc = [(rest.match(/at=(\S+)/) || [])[1], (rest.match(/screen=(\S+)/) || [])[1] && `on ${(rest.match(/screen=(\S+)/) || [])[1]}`, (rest.match(/last=(\S+)/) || [])[1] && `after ${(rest.match(/last=(\S+)/) || [])[1]}`].filter(Boolean).join(', ');
+      add(`Technical · ${part}: ${msg}${loc ? ` (${loc})` : ''}`, d, t);
+    }
+    const ok = rest.match(/^ok .*ms=(\d+)/); if (ok) { const ms = +ok[1], bucket = recent ? slow : slowPrev; bucket[part] = Math.max(bucket[part] || 0, ms); }
   }
-  const rows = [...groups.entries()].sort((a, b) => b[1].n - a[1].n);
-  out.push(rows.length ? rows.slice(0, 20).map(([k, g]) => `  ${k} — ${g.n}× (first ${g.first}, last ${g.last})`).join('\n') : '  Nothing went wrong this week.');
-  const sl = Object.entries(slow).filter(([, ms]) => ms > 20000).map(([k, ms]) => `${k} ${Math.round(ms / 1000)}s`);
+  // A read or sign-in problem counts as "fixed itself" when that part read fine afterwards.
+  for (const g of groups.values()) if (g.kind === 'person' && g.part && lastOk[g.part] > g.lastAt) g.kind = 'self';
+  const line = ([k, g]) => `  ${k} — ${g.n}× (first ${g.first}, last ${g.last})${g.prev ? ` · week before: ${g.prev}×` : ' · new this week'}`;
+  const rows = [...groups.entries()].filter(([, g]) => g.n).sort((a, b) => b[1].n - a[1].n);
+  const person = rows.filter(([, g]) => g.kind === 'person'), self = rows.filter(([, g]) => g.kind === 'self');
+  const gone = [...groups.entries()].filter(([, g]) => !g.n && g.prev).map(([k, g]) => `  ${k} — ${g.prev}× the week before, none this week`);
+  out.push('Needs a person:');
+  out.push([...quiet.map((q) => `  Computer gone quiet · ${q}`), ...person.slice(0, 20).map(line)].join('\n') || '  Nothing.');
+  out.push('Fixed itself (no action needed):');
+  out.push(self.slice(0, 15).map(line).join('\n') || '  Nothing.');
+  if (gone.length) { out.push('Better than the week before:'); out.push(gone.slice(0, 10).join('\n')); }
+  out.push('This computer:');
+  if (mem.length) out.push(`  App memory: typical ${mem.sort((a, b) => a - b)[Math.floor(mem.length / 2)]} MB, highest ${Math.max(...mem)} MB · CPU highest ${Math.max(...cpu)}%`);
+  if (sleeps.length) out.push(`  Computer asleep: ${sleeps.length}× this week, longest ${Math.round(Math.max(...sleeps) / 6) / 10} h`);
+  if (settingsChanged.size) out.push(`  Settings changed this week: ${[...settingsChanged].slice(0, 15).join(', ')}`);
+  const sl = Object.entries(slow).filter(([, ms]) => ms > 20000).map(([k, ms]) => `${k} ${Math.round(ms / 1000)}s${slowPrev[k] ? ` (week before ${Math.round(slowPrev[k] / 1000)}s)` : ''}`);
   if (sl.length) out.push(`  Slow reads (slowest this week): ${sl.join(', ')}`);
   // Data that looks wrong (counts only).
   try {
@@ -779,7 +833,7 @@ function findings() {
   try { const rx = rxtasks.list(); const f = (rx.items || []).filter((i) => i.kind === 'failed').length; if (f) out.push(`  Prescriptions that failed to send (in RxNT): ${f}`); } catch {}
   return `===== Findings (last 7 days) =====\n${out.join('\n')}\n`;
 }
-function diagText() {
+function diagText(quiet = []) {
   // Header from safe fields only (state + scrubbed reason), never raw text.
   const acc = Object.entries(accountHealth()).map(([k, a]) => `  ${k}: ${a.state || a.level}${a.action ? ' (' + a.action + ')' : ''}${a.why ? ' · ' + scrub(a.why) : ''}${a.at ? ' · last confirmed ' + a.at : ''}`).join('\n');
   const size = (d) => { let n = 0; try { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); n += f.isDirectory() ? size(p) : fs.statSync(p).size; } } catch {} return n; };
@@ -787,7 +841,9 @@ function diagText() {
   // The biggest top-level folders (app folder names only), to see what fills the data folder.
   let big = ''; try { big = fs.readdirSync(ud, { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => [f.name, size(path.join(ud, f.name))]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, b]) => `${n.replace(/[^\w .-]/g, '').slice(0, 24)} ${mb(b)}`).join(', '); } catch {}
   const head = `Ruhwell Front Desk ${app.getVersion()} · ${process.platform} ${process.arch} · saved ${new Date().toISOString()}\nData folder: ${mb(size(ud))} (cache ${mb(size(path.join(ud, 'Cache')) + size(path.join(ud, 'Code Cache')))})${big ? `\nBiggest: ${big}` : ''}\nAccounts:\n${acc}\n\n`;
-  return head + findings() + '\n' + usageSummary() + '\n===== Last 100 log lines (for detail) =====\n' + diagLines(1).slice(-100).map((x) => x.line).join('\n') + '\n';
+  const st = store.settings.get(), up = (() => { try { return updater.status(); } catch { return {}; } })();
+  const ver = `Version ${app.getVersion()}${st.versionAt ? ` since ${String(st.versionAt).slice(0, 10)}` : ''}${st.prevVersion ? ` (was ${st.prevVersion})` : ''} · update check: ${up.status || '?'}${up.version ? ` ${up.version}` : ''} · sends scheduled texts: ${sendsScheduledTexts() ? 'yes' : 'no'}\n`;
+  return head + ver + findings(quiet) + '\n' + usageSummary() + '\n===== Last 100 log lines (for detail) =====\n' + diagLines(1).slice(-100).map((x) => x.line).join('\n') + '\n';
 }
 ipcMain.handle('diag:save', async () => {
   const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), `Ruhwell Front Desk diagnostics ${ymd(new Date())}.txt`), filters: [{ name: 'Text', extensions: ['txt'] }] });
@@ -837,7 +893,7 @@ async function ghTidy(who, dev) {
 }
 // Problem or Idea: the note (scrubbed) plus context that helps fix it without patient details: what was on screen,
 // the last steps (button names only), recent errors from the log, account states, window size.
-function reportText(note, screen, extra, shotNames) {
+function reportText(note, screen, extra) {
   // One box (Almas, Dec 2): no problem/idea label.
   const t0 = Date.now() - 30 * 60000, fmt = (t) => new Date(t).toTimeString().slice(0, 8);
   const steps = recentSteps.filter(([t]) => t >= t0).slice(-25).map(([t, k]) => `  ${fmt(t)} ${k}`).join('\n') || '  (none)';
@@ -847,7 +903,6 @@ function reportText(note, screen, extra, shotNames) {
   const ctx = String(extra.context || '').replace(/[^\w :=,.\-|/]/g, '').slice(0, 300);
   return [`PROBLEM OR IDEA`, `Screen: ${String(screen).replace(/[^\w -]/g, '').slice(0, 30)}${ctx ? ` · ${ctx}` : ''}`,
     `What happened / idea:\n${scrubNote(note)}`, extra.expected ? `What was expected:\n${scrubNote(extra.expected)}` : '',
-    shotNames.length ? `Screenshots: ${shotNames.join(', ')}` : '',
     `Version ${app.getVersion()} · ${process.platform === 'darwin' ? 'Mac' : 'PC'} ${require('os').release()} · window ${win && !win.isDestroyed() ? win.getSize().join('x') : '?'} · zoom ${win && !win.isDestroyed() ? win.webContents.getZoomFactor() : '?'}`,
     `\nLast steps (30 min):\n${steps}`, `\nAccounts:\n${accts}`, `\nLog (30 min, no screen changes):\n${logs || '  (nothing)'}`].filter(Boolean).join('\n') + '\n';
 }
@@ -857,6 +912,15 @@ async function ghSend(why = 'manual', note = '', screen = '', extra = {}) {
   store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), ...(r && r.ok ? { lastAt: at, lastFail: null } : { lastFail: { at, error: String((r && r.error) || 'Not sent').slice(0, 160) } }) } });
   return { ...r, at };
 }
+// Other computers whose daily check is 2+ days late (from the file names in the private diagnostics folder only).
+async function quietComputers(me, dev) {
+  const r = await gh(`/repos/${ghCfg().repo}/contents/Diagnostics`); if (r.status !== 200 || !Array.isArray(r.body)) return [];
+  const last = {};
+  for (const f of r.body) { const m = String(f.name).match(/^(\d{4}-\d\d-\d\d) .* – (?:Daily check|Diagnostics) – (.+)\.txt$/); if (m && (!last[m[2]] || m[1] > last[m[2]])) last[m[2]] = m[1]; }
+  const today = new Date(), out = [];
+  for (const [who, day] of Object.entries(last)) { if (who === `${me} ${dev}`) continue; const days = Math.floor((today - new Date(`${day}T12:00:00`)) / 864e5); if (days >= 2) out.push(`${who}: last daily check ${day} (${days} days ago). Is the app open there?`); }
+  return out;
+}
 async function ghSendOnce(why = 'manual', note = '', screen = '', extra = {}) {
   const c = await ghCheck(); if (!c.ok) { diag('diag', 'github not sent', { why: c.error }); return c; }
   const who = String(store.settings.get().userName || process.platform).replace(/[^\w-]/g, '').slice(0, 20) || 'computer';
@@ -865,8 +929,7 @@ async function ghSendOnce(why = 'manual', note = '', screen = '', extra = {}) {
   const h12 = d.getHours() % 12 || 12, ampm = d.getHours() < 12 ? 'AM' : 'PM', dev = process.platform === 'darwin' ? 'Mac' : 'PC';
   const nice = `${ymd(d)} ${h12}.${String(d.getMinutes()).padStart(2, '0')} ${ampm} – ${note ? 'Feedback' : why === 'daily' || why === 'weekly' ? 'Daily check' : 'Diagnostics'} – ${who} ${dev}.txt`;
   const file = `${note ? 'Reports' : 'Diagnostics'}/${nice}`;
-  const shots = note ? (extra.shots || []).slice(0, 4) : [], base = nice.replace(/\.txt$/, '');
-  const body = note ? reportText(note, screen, extra, shots.map((_, i) => `${base} – ${i + 1}.png`)) : diagText();
+  const body = note ? reportText(note, screen, extra) : diagText(note ? [] : await quietComputers(who, dev).catch(() => []));   // never screenshots (they can show patients)
   let r; try { r = await gh(`/repos/${ghCfg().repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `${note ? 'Problem report' : 'Diagnostics'} ${stamp} (${who}, ${app.getVersion()}, ${why})`, content: Buffer.from(body, 'utf8').toString('base64') }) }); }
   catch { r = { status: 0 }; }
   // GitHub sometimes saves the file but times out answering (522 seen Dec 2): look before calling it failed,
@@ -881,14 +944,9 @@ async function ghSendOnce(why = 'manual', note = '', screen = '', extra = {}) {
       if (r.status !== 201 && r.status !== 200) { await new Promise((res) => setTimeout(res, 3000)); if (!(await there())) { diag('diag', 'github not sent', { status: r.status }); return { error: r.status ? `GitHub answered ${r.status}. Try again in a minute.` : "Couldn't reach GitHub." }; } }
     }
   }
-  // Screenshots go next to the report, same name + number.
-  for (let i = 0; i < shots.length; i++) {
-    const b64 = String(shots[i] || '').replace(/^data:image\/\w+;base64,/, ''); if (!b64 || b64.length > 9e6) continue;
-    try { await gh(`/repos/${ghCfg().repo}/contents/${['Reports', `${base} – ${i + 1}.png`].map(encodeURIComponent).join('/')}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Screenshot ${i + 1} for ${stamp}`, content: b64 }) }); } catch {}
-  }
   if (!note) ghTidy(who, dev).catch(() => {});
   store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), lastAt: d.toISOString() } });
-  diag('diag', 'github sent', { why, shots: shots.length || undefined }); activity.add('App', 'diagnostics-sent', { to: 'GitHub', why });
+  diag('diag', 'github sent', { why }); activity.add('App', 'diagnostics-sent', { to: 'GitHub', why });
   return { ok: true, file };
 }
 ipcMain.handle('diag:gh:status', () => ({ repo: ghCfg().repo || 'almasbaigg/ruhwell-diagnostics', weekly: ghCfg().weekly !== false, hasKey: !!ghToken(), lastAt: ghCfg().lastAt || null, lastFail: ghCfg().lastFail || null }));
@@ -899,9 +957,9 @@ ipcMain.handle('diag:gh:set', async (_e, { repo, token, weekly }) => {
 });
 ipcMain.handle('diag:gh:forget', () => { try { store.raw.writeSecure('gh-diag.bin', {}); } catch {} store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), weekly: false } }); return true; });
 ipcMain.handle('diag:gh:send', () => ghSend('manual'));
-ipcMain.handle('diag:gh:report', (_e, { note, screen, kind, expected, context, shots } = {}) => ghSend('report', String(note || '').trim() || '(no description)', screen, { kind, expected: String(expected || '').trim(), context, shots: Array.isArray(shots) ? shots : [] }));
+ipcMain.handle('diag:gh:report', (_e, { note, screen, kind, expected, context } = {}) => ghSend('report', String(note || '').trim() || '(no description)', screen, { kind, expected: String(expected || '').trim(), context }));
 // "Capture the App": a picture of the main window (behind the report box) for Problem or Idea.
-ipcMain.handle('diag:capture', async () => { try { const img = await win.webContents.capturePage(); return img.resize({ width: Math.min(1600, img.getSize().width) }).toDataURL(); } catch { return ''; } });
+// (diag:capture removed: problem reports carry no screenshots.)
 // Daily (Almas, Dec 1): checked every 2 hours; sends when the last upload is 20+ hours old (key + repo set). Turned on
 // once for computers set up before (the setting keeps its old name "weekly" = automatic). Old ones are tidied (last 3 kept).
 setTimeout(() => { const c = ghCfg(); if (!c.dailyOn360) store.settings.set({ ...store.settings.get(), ghDiag: { ...c, weekly: true, dailyOn360: true } }); }, 5000);
@@ -973,7 +1031,10 @@ async function fileFax({ id, internalId, category, confirmed, again, title: want
     // Maria's own title and description if she changed them (one line, trimmed). The fax's reference also goes in the
     // uploaded file's name, so the document can still be recognised.
     const clean = (v, n) => String(v || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-    const title = clean(wantTitle, 120) || autoTitle, desc = clean(description, 250) || 'Fax received by Doximity, filed by Ruhwell Front Desk';
+    // The title must point to this fax alone: checking "is it in the chart?" by title would otherwise match an unrelated
+    // document with the same name (e.g. "Labs") and call it filed. A title Maria types gets the fax reference added.
+    const ref = faxRef(f), typed = clean(wantTitle, 110);
+    const title = typed ? (typed.includes(ref) ? typed : `${typed} · fax ${ref}`) : autoTitle, desc = clean(description, 250) || 'Fax received by Doximity, filed by Ruhwell Front Desk';
     const prev = f.attempt;
     if (prev && ['saving', 'uncertain'].includes(prev.state)) {   // a past attempt may have saved: check only
       // An unsettled try in one chart blocks uploading into a different chart until it's sorted out.
@@ -992,7 +1053,7 @@ async function fileFax({ id, internalId, category, confirmed, again, title: want
     if (!prev) {
       // Look for both the title chosen now and the standard one (the other computer may have used it).
       let v0 = await rxnt.verifyInChart(shown.profile, String(internalId), title).catch(() => ({ unknown: true }));
-      if (!v0.found && !v0.needsLogin && title !== autoTitle) v0 = await rxnt.verifyInChart(shown.profile, String(internalId), autoTitle).catch(() => ({ unknown: true }));
+      if (!v0.found && !v0.needsLogin && title !== autoTitle && autoTitle.includes(ref)) v0 = await rxnt.verifyInChart(shown.profile, String(internalId), autoTitle).catch(() => ({ unknown: true }));
       if (v0.needsLogin) { rxntSignedOut(pid()); return { error: 'signin', step: 'precheck' }; }
       if (v0.found) { faxes.update(id, { status: 'filed', doneAt: new Date().toISOString(), filed: { chart: shown.chart, title, at: new Date().toISOString() }, attempt: { state: 'done', internalId: String(internalId) } }); activity.add('RxNT', 'fax-filed', { fax: id.slice(0, 12), chart: shown.chart, document: title, verified: 'yes', note: 'already in chart, not uploaded again' }); send('sync', syncStatus()); return { ok: true, title, already: true }; }
     }
@@ -1074,7 +1135,7 @@ ipcMain.handle('alerts:test', async (_e, typed) => {
 });
 ipcMain.handle('watch:check', () => runPart('schedule', 'manual'));   // shared with the timer and Sync now
 ipcMain.handle('watch:alerts', () => watcher.alerts());
-ipcMain.handle('track:get', () => { try { tracking.backfill(watcher.alerts()); } catch {} return tracking.get(); });
+ipcMain.handle('track:get', () => { try { tracking.backfill(watcher.alerts()); tracking.reconcile((store.watchState.get() || {}).snapshot); } catch {} return tracking.get(); });
 ipcMain.handle('track:update', (_e, kind, id, patch) => tracking.update(kind, id, patch));
 ipcMain.handle('watch:read', () => { watcher.markRead(); return true; });
 ipcMain.handle('watch:handle', (_e, id, on) => { watcher.handle(id, on !== false); return true; });
@@ -1170,8 +1231,9 @@ async function syncPatientsNow() {
     if (!error && missed.length) error = `${missed.length} letters didn't load`;
   } catch (e) { error = e.message; store.syncState.set({ patients: { ...(store.syncState.get().patients || {}), error } }); }
   patientSync = { running: false, progress: null }; send('sync', syncStatus());
-  // Patients sign themselves up through the RxNT portal: alert on anyone new since the last check.
-  if (!error && knownCharts.size) {
+  // Patients sign themselves up through the RxNT portal: alert on anyone new since the last check. Also after a read
+  // that stopped early: the new charts it found are real, and the next read would count them as already known.
+  if (knownCharts.size) {
     const fresh = Object.values(store.patients.all()).filter((p) => p.chart && !knownCharts.has(p.chart));
     if (fresh.length) watcher.addEvents(fresh.slice(0, 10).map((p) => ({ kind: 'newpatient', key: p.key, text: `New patient in RxNT: ${`${p.first || ''} ${p.last || ''}`.trim() || 'chart ' + p.chart}` })));
   }
@@ -1202,7 +1264,7 @@ const RUN = {
   schedule: () => watcher.check(),
   comms: () => syncComms(true),
   portal: async () => { const r = await refreshPortal(); return r.skipped ? r : r.error ? { error: r.error } : { ok: true }; },
-  gmail: async () => { const st = await mail.check(); send('sync', syncStatus()); return st && st.error ? { error: st.error === 'signin' ? 'sign-in needed' : st.error, needsLogin: st.error === 'signin' } : st && st.connected ? { ok: true } : { error: 'not connected' }; },
+  gmail: async () => { const st = await mail.check(); send('sync', syncStatus()); if (st && st.connected && !st.error && st.todoFailed) return { error: "the To Do list didn't load" }; return st && st.error ? { error: st.error === 'signin' ? 'sign-in needed' : st.error, needsLogin: st.error === 'signin' } : st && st.connected ? { ok: true } : { error: 'not connected' }; },
   rx: () => refreshRx(),
   patients: () => syncPatientsNow(),
   faxes: async () => { const r = await syncFaxes(); return r && (r.busy || r.off) ? { skipped: r.busy ? 'already running' : 'off' } : r; },
@@ -1418,7 +1480,10 @@ function catchUp(why = 'wake') {
 app.whenReady().then(() => {
   powerMonitor.on('resume', () => catchUp('resume'));
   powerMonitor.on('unlock-screen', () => { staleRunCheck('unlock'); dozing = false; diag('app', 'unlocked'); syncDue(15); });
-  powerMonitor.on('suspend', () => { dozing = true; diag('app', 'sleep'); });
+  powerMonitor.on('suspend', () => { dozing = true; sleptAt = Date.now(); diag('app', 'sleep'); });
+  powerMonitor.on('resume', () => { if (sleptAt) diag('app', 'woke', { mins: Math.round((Date.now() - sleptAt) / 60000) }); sleptAt = 0; });
+  // How heavy the app is over the day (memory and CPU, totals only), every 15 minutes.
+  setInterval(() => { try { const m = app.getAppMetrics(); diag('app', 'usage', { memMB: Math.round(m.reduce((n, x) => n + ((x.memory && x.memory.workingSetSize) || 0), 0) / 1024), cpu: Math.round(m.reduce((n, x) => n + ((x.cpu && x.cpu.percentCPUUsage) || 0), 0)) }); } catch {} }, 15 * 60000);
   powerMonitor.on('lock-screen', () => diag('app', 'locked'));
   try { powerMonitor.on('user-did-become-active', () => { staleRunCheck('active'); dozing = false; syncDue(15); }); } catch {}
   setInterval(() => { const on = net.isOnline(); if (on && !wasOnline) catchUp(); wasOnline = on; }, 20000);
@@ -1632,10 +1697,16 @@ function decrypt(buf, password) {
   catch { throw new Error('Wrong password, or the file is damaged.'); }
 }
 ipcMain.handle('backup:export', async (_e, password) => {
+  // Never a partial backup: with any saved data locked, the export would quietly miss it.
+  if (store.raw.lockedFiles().length) return { error: "Some saved data can't be opened right now, so a backup would be incomplete. Unlock it first (restart the app), then export." };
   const payload = backups.snapshot();
+  if (store.raw.lockedFiles().length) return { error: "Some saved data couldn't be read, so nothing was exported." };
   const r = await dialog.showSaveDialog(win, { title: 'Save backup', defaultPath: `Ruhwell Front Desk backup ${ymd(new Date())}.rfdbackup`, filters: [{ name: 'Ruhwell backup', extensions: ['rfdbackup'] }] });
   if (r.canceled || !r.filePath) return { canceled: true };
-  fs.writeFileSync(r.filePath, encrypt(payload, password));
+  // Written next to the chosen file first, checked, then put in place (a good older file is never replaced by a bad one).
+  const tmp = `${r.filePath}.new`; fs.writeFileSync(tmp, encrypt(payload, password));
+  try { decrypt(fs.readFileSync(tmp), password); } catch { try { fs.unlinkSync(tmp); } catch {} return { error: "The backup couldn't be checked, so nothing was saved." }; }
+  fs.renameSync(tmp, r.filePath);
   return { ok: true, path: r.filePath, patients: Object.keys(payload.patients).length, history: payload.history.length };
 });
 ipcMain.handle('backup:import', async (_e, password) => {
@@ -1706,7 +1777,11 @@ ipcMain.handle('email:packetReplace', async () => {
   return { ok: true };
 });
 ipcMain.handle('email:packetReset', () => { store.raw.writeSecure(PACKET, null); return true; });
-ipcMain.handle('email:packetOpen', () => { const p = packet(); const f = path.join(app.getPath('temp'), 'Ruhwell welcome packet.pdf'); fs.writeFileSync(f, Buffer.from(p.b64, 'base64')); shell.openPath(f); return true; });
+// Files opened for viewing go into the app's own private temp folder, each in its own new subfolder (two files with the
+// same name never overwrite each other); the folder is emptied at start-up.
+const viewDir = () => { const d = path.join(app.getPath('temp'), 'Ruhwell Front Desk view'); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); return fs.mkdtempSync(path.join(d, 'f-')); };
+app.whenReady().then(() => { try { fs.rmSync(path.join(app.getPath('temp'), 'Ruhwell Front Desk view'), { recursive: true, force: true }); } catch {} });
+ipcMain.handle('email:packetOpen', () => { const p = packet(); const f = path.join(viewDir(), 'Ruhwell welcome packet.pdf'); fs.writeFileSync(f, Buffer.from(p.b64, 'base64')); shell.openPath(f); return true; });
 // Saved files library (Settings → Communication → Emails): any number of files kept encrypted on this
 // computer, attachable from any email or template. The welcome packet stays its own item.
 const FILES_IDX = 'saved-files.bin';
@@ -1730,16 +1805,20 @@ ipcMain.handle('files:add', async () => {
 ipcMain.handle('files:remove', (_e, id) => { store.raw.writeSecure(FILES_IDX, savedIdx().filter((x) => x.id !== id)); store.raw.writeSecure(`savedfile-${id}.bin`, null); return true; });
 ipcMain.handle('files:update', (_e, id, o = {}) => { store.raw.writeSecure(FILES_IDX, savedIdx().map((x) => (x.id === id ? { ...x, ...(o.name ? { name: String(o.name).trim().slice(0, 120) } : {}), ...(o.category != null ? { category: String(o.category).trim().slice(0, 40) } : {}) } : x))); return true; });
 ipcMain.handle('files:rename', (_e, id, name) => { store.raw.writeSecure(FILES_IDX, savedIdx().map((x) => (x.id === id ? { ...x, name: String(name || x.name).slice(0, 120) } : x))); return true; });
-ipcMain.handle('files:open', (_e, id) => { const f = savedLoad(id); if (!f) return false; const t = path.join(app.getPath('temp'), f.name.replace(/[\\/:*?"<>|]/g, '_')); fs.writeFileSync(t, Buffer.from(f.b64, 'base64')); shell.openPath(t); return true; });
-ipcMain.handle('files:get', (_e, ids) => (ids || []).map(savedLoad).filter(Boolean));
+ipcMain.handle('files:open', (_e, id) => { const f = savedLoad(id); if (!f) return false; const t = path.join(viewDir(), f.name.replace(/[\\/:*?"<>|]/g, '_')); fs.writeFileSync(t, Buffer.from(f.b64, 'base64')); shell.openPath(t); return true; });
 // Email templates (HTML) and the signature.
 ipcMain.handle('email:templates', () => store.emailTemplates.get());
 ipcMain.handle('email:templatesSave', (_e, list) => { store.emailTemplates.set(list); return true; });
 // Outbox
 const outboxEvent = () => { send('outbox', { pending: outbox.pending(), email: outbox.pending('email'), text: outbox.pending('text') }); send('sync', syncStatus()); };
+const packetHash = (pk) => require('crypto').createHash('sha256').update(String(pk.b64 || '')).digest('hex').slice(0, 16);
 async function sendEmailNow(p) {
-  const files = [...(p.files || []), ...((p.savedFiles || []).map(savedLoad).filter(Boolean))];
-  if (p.packet) files.unshift(packet());
+  // What was confirmed is what goes: every attachment must load, and the welcome packet must be the one it was set
+  // up with. Otherwise nothing is sent and it says why (never a quiet send without the file).
+  const saved = (p.savedFiles || []).map(savedLoad);
+  if (saved.some((f) => !f)) return { ok: false, code: 'ATTACH', error: "An attached file couldn't be opened, so nothing was sent. Check the attachments and send again." };
+  const files = [...(p.files || []), ...saved];
+  if (p.packet) { const pk = packet(); if (p.packetHash && packetHash(pk) !== p.packetHash) return { ok: false, code: 'ATTACH', error: 'The welcome packet changed since this was set up, so nothing was sent. Check it and send again.' }; files.unshift(pk); }
   try {
     const r = await gapi.send({ to: p.to, cc: p.cc, subject: p.subject, html: p.html, files, threadId: p.threadId, inReplyTo: p.inReplyTo, refs: p.refs });
     // Once Gmail has it, a local logging hiccup must never turn it into a "failed" (and a second send).
@@ -1750,7 +1829,9 @@ async function sendEmailNow(p) {
 }
 ipcMain.handle('outbox:add', async (_e, item) => {
   if (!item || !['text', 'email'].includes(item.kind)) return { error: 'bad' };
+  if (item.kind === 'text' && !sendsScheduledTexts()) return { error: "Texts that wait go from Maria's Mac." };
   if (item.kind === 'text') item.payload = { items: (item.payload.items || []).slice(0, 200) };
+  if (item.kind === 'email' && item.payload && item.payload.packet) item.payload = { ...item.payload, packetHash: packetHash(packet()) };   // the packet as it is now
   const it = outbox.add(item);
   activity.add(item.kind === 'email' ? 'Gmail' : 'RingRx', 'scheduled', { kind: item.kind, at: it.sendAt }, true);
   // "Now": wait for it, so the window can say Sent or what went wrong.
@@ -1766,17 +1847,10 @@ ipcMain.handle('outbox:quiet', () => ({ ...outbox.quiet(), allowedNow: outbox.al
 ipcMain.handle('outbox:nextAllowed', (_e, when) => outbox.nextAllowed(new Date(when || Date.now())).toISOString());
 app.whenReady().then(() => {
   outbox.start({
+    canSend: (kind) => kind === 'email' || sendsScheduledTexts(),
     senders: {
       // Each patient is marked as sent in the item as soon as it goes, so a retry or restart never texts them twice.
-      text: async (p, item) => {
-        const todo = (p.items || []).filter((x) => !x.sentAt);
-        const res = await sendTexts(todo, (d) => { if (d.last && d.last.ok) { const cur = outbox.get(item.id); if (cur) { const items = cur.payload.items.map((x) => (x.phone === d.last.phone && x.message === d.last.message && !x.sentAt ? { ...x, sentAt: new Date().toISOString() } : x)); outbox.setPayload(item.id, { ...cur.payload, items }); } } }, { respectQuiet: item.respectQuiet !== false });
-        const ok = res.filter((r) => r.ok).length, out = res.find((r) => r.code === 'SIGNED_OUT' || r.code === 'LOCKED'), held = res.some((r) => r.held);
-        if (held && !res.some((r) => !r.ok && !r.held)) return { ok: false, code: 'HELD', error: 'Waiting for sending hours' };
-        const total = (p.items || []).length, doneBefore = total - todo.length;
-        if (out) return { ok: false, code: out.code === 'LOCKED' ? 'LOCKED' : 'SIGNED_OUT', error: `${doneBefore + ok} of ${total} sent · ${out.error}` };   // tried again later; already-sent patients are skipped
-        return { ok: ok === res.length, error: ok === res.length ? '' : `${doneBefore + ok} of ${total} sent`, partial: ok < res.length ? res.map((r) => ({ name: r.name, ok: r.ok, error: r.error })) : undefined };
-      },
+      text: textSender({ outbox, sendTexts: (...x) => sendTexts(...x), sendsScheduledTexts: () => sendsScheduledTexts(), clearChangesFor: (r) => clearChangesFor(r) }),
       email: (p) => sendEmailNow(p),
     },
     onChange: () => { try { outboxEvent(); } catch {} },
@@ -1792,19 +1866,21 @@ ipcMain.handle('send:batch', async (e, items, opId, opts) => {
 async function sendBatch(e, items, opts = {}) {
   const res = await sendTexts(items, (d) => { try { e.sender.send('send:progress', d); } catch {} }, { respectQuiet: opts.respectQuiet !== false });
   // A text that went out to a patient answers their open schedule change (cancellation, no-show, new booking).
-  try { clearChangesFor(res.filter((r) => r.ok).map((r) => r.phone)); } catch {}
+  try { clearChangesFor(res); } catch {}
   const held = res.filter((r) => r.held);
+  if (held.length && !sendsScheduledTexts()) { held.forEach((r) => { r.held = false; r.error = "Not sent: after sending hours. Texts that wait go from Maria's Mac."; }); return res; }
   if (held.length) {
     const it = outbox.add({ kind: 'text', label: 'Held for sending hours', to: held.length === 1 ? held[0].name : `${held.length} patients`, payload: { items: held.map(({ held: _h, ok: _o, error: _e, ...x }) => x) }, sendAt: outbox.nextAllowed().toISOString(), id: opts.opId ? opts.opId + ':held' : undefined });
     held.forEach((r) => { r.error = `Will send ${new Date(it.sendAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`; });
   }
   return res;
 }
-function clearChangesFor(phones) {
-  const d = (x) => String(x || '').replace(/\D/g, '').slice(-10), set = new Set(phones.map(d).filter((x) => x.length === 10));
-  if (!set.size) return;
-  for (const a of watcher.alerts()) if (!a.handled && a.appt && ['new', 'cancelled', 'noshow', 'rescheduled'].includes(a.kind) && set.has(d(a.appt.phone))) watcher.handle(a.id);
-}
+// Only one computer sends scheduled and held texts (Almas, Dec 13): Maria's Mac by default, so the two computers can
+// never both send the same reminder. Settings → App can move it.
+function sendsScheduledTexts() { const v = store.settings.get().sendsScheduledTexts; return v == null ? isMac : !!v; }
+ipcMain.handle('outbox:sender', () => sendsScheduledTexts());
+// A text that went out answers that patient's own open schedule change (rules in changes.js).
+function clearChangesFor(results, sentAt = Date.now()) { for (const id of changes.toClear(results, watcher.alerts(), Object.values(store.patients.all()), sentAt)) watcher.handle(id); }
 async function sendTexts(items, progress = () => {}, opts = {}) {
   const id = pid();
   // Blocked numbers, read fresh before every single text (a STOP can arrive mid-batch): anyone marked
@@ -1812,36 +1888,45 @@ async function sendTexts(items, progress = () => {}, opts = {}) {
   const d10 = (x) => String(x || '').replace(/\D/g, '').slice(-10);
   // If the patient list or the STOP list can't be unlocked, nothing is sent (an unreadable list must never read as "nobody opted out").
   const unreadable = () => { const l = store.raw.lockedFiles(); return l.includes('patients.bin') || l.includes('inbound.bin'); };
-  const blocked = () => { const b = new Set(Object.values(store.patients.all()).filter((p) => p.dnt).flatMap((p) => [p.phone, ...(p.otherPhones || [])]).map(d10).filter((x) => x.length === 10)); Object.keys(store.inbound.get().optOut || {}).forEach((ph) => b.add(d10(ph))); return b; };
+  const blocked = () => { const b = new Set(Object.values(store.patients.all()).filter((p) => p.dnt).flatMap((p) => [p.phone, p.cell, p.home, p.preferred, p.listedPhone, ...(p.otherPhones || [])]).map(d10).filter((x) => x.length === 10)); Object.keys(store.inbound.get().optOut || {}).forEach((ph) => b.add(d10(ph))); return b; };
   const results = [];
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     let res;
     try {
       // Read both lists, then check that both reads worked: a read is what discovers a lock.
-      const may = () => { const b = blocked(); if (unreadable()) throw Object.assign(new Error("Saved data is locked, so the do-not-text list can't be checked. Nothing was sent."), { code: 'LOCKED' }); if (b.has(d10(it.phone))) throw Object.assign(new Error('Marked do-not-text'), { code: 'DNT' }); };
-      may();
-      // Sending hours, checked for every patient (a batch can run into closing time): the rest wait for the morning.
-      if (opts.respectQuiet && !outbox.allowed()) { res = { ...it, ok: false, held: true, error: 'Held for sending hours' }; results.push(res); progress({ done: i + 1, total: items.length, last: res }); continue; }
-      try { await ringrx.sendSms(id, it.phone, it.message); }
+      const may = () => {
+        const b = blocked(); if (unreadable()) throw Object.assign(new Error("Saved data is locked, so the do-not-text list can't be checked. Nothing was sent."), { code: 'LOCKED' });
+        if (b.has(d10(it.phone))) throw Object.assign(new Error('Marked do-not-text'), { code: 'DNT' });
+        // A text for a known patient: that patient, now. Marked do-not-text, or this number is no longer theirs
+        // (changed since the text was set up): held for a person to check.
+        if (it.key) { const rec = store.patients.all()[it.key];
+          if (rec && rec.dnt) throw Object.assign(new Error('Marked do-not-text'), { code: 'DNT' });
+          if (rec && opts.queued && ![rec.phone, rec.cell, rec.home, rec.preferred, rec.listedPhone, ...(rec.otherPhones || [])].map(d10).includes(d10(it.phone))) throw Object.assign(new Error("This number isn't on the patient's contact any more. Check it before sending."), { code: 'CHANGED' }); }
+      };
+      const hours = () => { if (opts.respectQuiet && !outbox.allowed()) throw Object.assign(new Error('Held for sending hours'), { code: 'HELD' }); };
+      may(); hours();
+      // Checked again right before RingRx gets it: sign-in and the history read can take a while.
+      const right = () => { may(); hours(); };
+      try { await ringrx.sendSms(id, it.phone, it.message, right); }
       catch (err) {
         if (err.code !== 'RETRY') throw err;
-        may();   // re-check before the retry too
-        if (opts.respectQuiet && !outbox.allowed()) throw Object.assign(new Error('Held for sending hours'), { code: 'HELD' });
-        await ringrx.sendSms(id, it.phone, it.message);
+        right();   // re-check before the retry too
+        await ringrx.sendSms(id, it.phone, it.message, right);
       }
       res = { ...it, ok: true };
     } catch (err) {
-      res = { ...it, ok: false, error: err.message, code: err.code };
+      res = err.code === 'HELD' ? { ...it, ok: false, held: true, error: 'Held for sending hours' } : { ...it, ok: false, error: err.message, code: err.code };
+      if (res.held) { results.push(res); progress({ done: i + 1, total: items.length, last: res }); continue; }
     }
     // The history write can fail (disk full, locked file). That must never change what happened to the text: a text
     // RingRx accepted stays "sent" and is never sent again; the failed write is logged separately.
-    try { store.log.add({ name: it.name, phone: it.phone, template: it.templateName, templateId: it.templateId, apptId: it.apptId || null, ok: res.ok, error: res.error || '', message: it.message }); }
+    try { store.log.add({ name: it.name, phone: it.phone, key: it.key || null, template: it.templateName, templateId: it.templateId, apptId: it.apptId || null, ok: res.ok, error: res.error || '', message: it.message }); }
     catch (e) { diag('send', 'history write failed', { code: (e && e.code) || 'error' }); res.historyNotSaved = true; }
     try { comms.bust(); } catch {}
     results.push(res);
     progress({ done: i + 1, total: items.length, last: res });
-    if (res.code === 'SIGNED_OUT' || res.code === 'LOCKED') break;
+    if (res.code === 'SIGNED_OUT' || res.code === 'LOCKED' || (opts.stopIf && opts.stopIf())) break;
     if (i < items.length - 1) await new Promise((r) => setTimeout(r, 1500));
   }
   return results;
@@ -1894,11 +1979,15 @@ function unlockCheck() {
     });
     if (r === 2) { quitting = true; app.exit(0); return; }
     if (r === 1) return;   // stays locked: shows in the status line, nothing is overwritten
-    store.raw.retryLocked(); touch();
+    // Files that open now are read back into memory before anything can be saved over them.
+    const opened = store.raw.retryLocked(); touch();
+    if (opened.includes('daycache.bin')) loadDayCacheFile(); if (opened.includes('portal.bin')) loadPortalFile();
   }
 }
 
 app.whenReady().then(() => {
+  // When this computer got this version (for the daily check: who is on what, since when).
+  try { const st = store.settings.get(), v = app.getVersion(); if (st.lastVersion !== v) store.settings.set({ ...st, prevVersion: st.lastVersion || null, lastVersion: v, versionAt: new Date().toISOString() }); } catch {}
   applyLoginItem();
   store.log.migrate();
   store.log.prune(store.settings.get().historyKeep);
@@ -1955,11 +2044,26 @@ setInterval(async () => {
   const r = await ringrx.keepFresh(id);
   if (r.state === 'signedout') { activity.add('RingRx', 'signed-out', { reason: r.code }, false); send('sync', syncStatus()); }
 }, 10 * 60000);
-// Opened while signed out of RxNT but with a saved sign-in: sign back in quietly.
-app.whenReady().then(() => setTimeout(async () => {
-  const id = pid(); const c = id && rxnt.savedLogin(id); if (!c || c.bad || userOut('rxnt') || store.settings.get().rxntConnected?.[id]) return;
-  const a = await rxnt.autoSignIn(id);   // shares the start-up attempt if one is running, so the password is sent once
-  if (a === 'ok') { rxntNeeds = ''; setRxntFlag(id, true); send('sync', syncStatus()); syncDue(0); }
-}, 6000));
+// RxNT recovery: while RxNT is "not connected" by accident (not signed out on purpose, no code/extra step/password
+// needed, nobody signing in by hand), sign back in quietly with growing gaps: 15 s, 1, 3, 5, then every 10 minutes
+// (plus a few random seconds so the two computers don't line up), and again soon after the computer wakes.
+// Before 3.9.3 this ran once at start-up only, so RxNT could stay "sign-in needed" for days.
+const rxRecover = { tries: 0, timer: null, busy: false }, RX_GAPS = [15e3, 60e3, 180e3, 300e3, 600e3];
+function rxRecoverPlan(delay) { clearTimeout(rxRecover.timer); rxRecover.timer = setTimeout(() => rxRecoverRun().catch(() => {}), delay + Math.random() * 5000); }
+async function rxRecoverRun() {
+  const id = pid(), c = id && rxnt.savedLogin(id);
+  const hold = !c || c.bad || userOut('rxnt') || ['code', 'step', 'password'].includes(rxntNeeds) || rxnt.manualActive(id);
+  if (hold || store.settings.get().rxntConnected?.[id]) { rxRecover.tries = 0; return rxRecoverPlan(600e3); }
+  if (!net.isOnline() || dozing) return rxRecoverPlan(60e3);
+  if (rxRecover.busy) return; rxRecover.busy = true;
+  try {
+    const a = await rxnt.autoSignIn(id);   // shares any attempt already running, so the password is sent once
+    diag('rxnt', 'recovery', { result: a, attempt: rxRecover.tries + 1 });
+    if (a === 'ok' && !userOut('rxnt')) { rxntNeeds = ''; setRxntFlag(id, true); rxRecover.tries = 0; send('sync', syncStatus()); syncDue(0); return rxRecoverPlan(600e3); }
+    if (a === 'code' || a === 'step' || a === 'bad') { rxntNeeds = a === 'bad' ? 'password' : a; if (a !== 'bad') rxStepNotice(a); send('sync', syncStatus()); return rxRecoverPlan(600e3); }
+  } finally { rxRecover.busy = false; }
+  rxRecover.tries++; rxRecoverPlan(RX_GAPS[Math.min(rxRecover.tries, RX_GAPS.length - 1)]);
+}
+app.whenReady().then(() => { rxRecoverPlan(6000); powerMonitor.on('resume', () => { rxRecover.tries = 0; rxRecoverPlan(20000); }); });
 app.on('before-quit', () => { const id = pid(); if (id) rxnt.keepSignedIn(id); });
 app.on('window-all-closed', () => { if (!isMac) app.quit(); });

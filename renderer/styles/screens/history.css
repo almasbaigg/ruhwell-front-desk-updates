@@ -1,6 +1,5 @@
 /* SCREEN: history — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-
 #view-history .hi-search { margin: 0 0 10px; flex: none; }
 #view-history .cat-chips { flex: none; margin-bottom: 10px; }
 .hi-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 2px 20px; }
@@ -26,8 +25,8 @@
 .hi-sub .hi-det { margin: 0; }
 .hi-sub .hi-det { grid-column: auto; padding: 6px 10px; }
 .hi-sub > div > span { padding-top: 6px; }
-.hi-day { display: flex; align-items: baseline; gap: 10px; padding: 14px 6px 6px !important; }
-.hi-row { grid-template-columns: 74px 30px minmax(0, 1fr) auto !important; padding: 9px 14px !important; min-height: 0 !important; margin-bottom: 4px; }
+.hi-day { display: flex; align-items: baseline; gap: 10px; padding: 14px 6px 6px; }
+.hi-row { grid-template-columns: 74px 30px minmax(0, 1fr) auto; padding: 9px 14px; min-height: 0; margin-bottom: 4px; }
 .hi-row .hi-ic { width: 30px; height: 30px; }
 .hi-t { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 10px; }
 .hi-t span { max-width: 52ch; }

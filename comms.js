@@ -174,7 +174,10 @@ function thread(phone) { return events().filter((e) => e.phone === phone && e.ty
 function snooze(key, until) { const c0 = store.callbacks.get(), now = Date.now();
   if (until > now && until < now + 365 * 864e5) { const L = c0.later || {}, p = L[key] || { n: 0, first: now }; L[key] = { n: p.n + 1, first: p.first, at: now };
     c0.later = Object.fromEntries(Object.entries(L).filter(([, v]) => now - v.at < 60 * 864e5)); store.callbacks.set(c0); }
-  const c = store.callbacks.get(); c.snooze = Object.fromEntries(Object.entries({ ...(c.snooze || {}), [key]: until }).filter(([, t]) => t > Date.now())); store.callbacks.set(c); }
+  // Others whose time just came are left for snoozeTick (so their "Back from Later" notice isn't lost); only this key
+  // (when cleared) and very old leftovers go.
+  const c = store.callbacks.get(), s = { ...(c.snooze || {}), [key]: until };
+  c.snooze = Object.fromEntries(Object.entries(s).filter(([k, t]) => (k === key ? t > Date.now() : t > Date.now() - 864e5))); store.callbacks.set(c); }
 // Snoozes whose time has come: moved to "woke" so Today can tag them "Back from Later" for a few hours. Returns how many just woke.
 function snoozeTick() {
   const c = store.callbacks.get(), now = Date.now(), due = Object.entries(c.snooze || {}).filter(([, t]) => t <= now);
@@ -259,8 +262,11 @@ function handleReplies(fresh, addEvents) {
     } else if (/^\s*(start|unstop)\s*[.!]?\s*$/i.test(m.body) && (st.optOut || {})[m.phone] && new Date(m.at) > new Date(st.optOut[m.phone].at)) {   // only a START sent after the STOP counts
       // They texted START: texts are allowed again on this number (the standard way to opt back in).
       const o = { ...(st.optOut || {}) }; delete o[m.phone]; st.optOut = o; st.optIn = { ...(st.optIn || {}), [m.phone]: { at: m.at } };
-      for (const x of hits) if (x.dntReason === 'Replied STOP') store.patients.update(x.key, { dnt: false, dntReason: '' });
-      if (recent(m)) events.push({ kind: 'reply', text: `${who} replied START (texts allowed again)`, appt: { first: p?.first, last: p?.last, phone: m.phone } });
+      // Read each contact fresh (a STOP earlier in this same batch already changed it); a block set by hand stays.
+      const now = () => hits.map((x) => store.patients.all()[x.key] || x);
+      for (const x of now()) if (x.dntReason === 'Replied STOP') store.patients.update(x.key, { dnt: false, dntReason: '' });
+      const still = now().some((x) => x.dnt);
+      if (recent(m)) events.push({ kind: 'reply', text: `${who} replied START (${still ? 'still marked do not text in the app; change it on the contact if they want texts' : 'texts allowed again'})`, appt: { first: p?.first, last: p?.last, phone: m.phone } });
     } else if (recent(m) && CONFIRM_RE.test(m.body)) {
       // Credit the confirmation to whoever was last texted on this number (the reminder), not just anyone on it.
       // Credit it only to an appointment reminder sent to this number in the last 4 days, and only when exactly

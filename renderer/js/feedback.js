@@ -172,7 +172,7 @@ document.addEventListener('click', (e) => {
 // Switching a view mode (Day/Week, To Do/All/Sent…, Texts/Portal, filter chips): the content glides in instead of jumping.
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.seg-toggle button, .comm-filter button, .cat-chip, .msg-switch button, #view-visits header button');
-  if (!b || b.dataset.f === 'later') return;
+  if (!b || b.dataset.f === 'later' || ['day-changes', 'refresh', 'day-pick'].includes(b.id)) return;   // menus and refresh: the menu moves, not the page
   setTimeout(() => { const v = document.querySelector('.view:not(.hidden)'); if (!v) return;
     v.querySelectorAll(':scope > :not(header)').forEach((x) => { x.classList.remove('swap-in'); void x.offsetWidth; x.classList.add('swap-in'); setTimeout(() => x.classList.remove('swap-in'), 320); }); }, 0);
 }, true);

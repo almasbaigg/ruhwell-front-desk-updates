@@ -14,7 +14,6 @@ const callIcon = (c) => c.voicemail ? '<svg viewBox="0 0 24 24"><circle cx="7" c
   : c.missed ? '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M15 3l6 6M21 3l-6 6"/></svg>'
   : c.inbound ? '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M21 3l-6 6M15 4v5h5"/></svg>'
   : '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M15 9l6-6M16 3h5v5"/></svg>';
-const callKind = (c) => c.voicemail ? 'Voicemail' : c.missed ? 'Missed' : c.inbound ? 'Incoming' : 'Outgoing';
 const dur = (s) => !s ? '' : s >= 60 ? `${Math.round(s / 60)} min` : `${s} sec`;
 
 // RingRx-style timing, kept short so it never wraps: "In · 0:43 · Voicemail 0:16".

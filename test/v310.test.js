@@ -8,9 +8,9 @@ const texts = read('renderer/js/texts.js'), emails = read('renderer/js/emails.js
 // A history write that fails after RingRx accepted a text can't turn it into a failure (and a resend).
 assert.ok(/try \{ store\.log\.add\(\{ name: it\.name[\s\S]{0,400}catch \(e\) \{ diag\('send', 'history write failed'/.test(main), 'history write guarded');
 // Quiet hours are checked again right before a retried send.
-assert.ok(/may\(\);   \/\/ re-check before the retry too\s*\r?\n\s*if \(opts\.respectQuiet && !outbox\.allowed\(\)\)/.test(main));
+assert.ok(/right\(\);   \/\/ re-check before the retry too/.test(main) && /const right = \(\) => \{ may\(\); hours\(\); \};/.test(main));
 // RingRx: sign-in happens before the send, outside the "maybe sent" handling; only a new text confirms it went out.
-assert.ok(/const auth = await token\(pid\);[\s\S]{0,400}post\('\/messaging\/send_message', null, auth,/.test(rr));
+assert.ok(/const auth = await token\(pid\);[\s\S]{0,900}post\('\/messaging\/send_message', null, auth,/.test(rr));
 assert.ok(/before \? !before\.has\(m\.id\)/.test(rr));
 // Gmail: accepted without an id is "not sure", never "failed".
 assert.ok(/if \(!r \|\| !r\.id\) throw new GmailError\(.*'UNCERTAIN'\)/.test(gm));

@@ -51,7 +51,7 @@ async function loadFaxes() {
 function fxEmpty() {
   fxShown = null; fxPane++;
   const st = (window.__lastSync || {}).accounts || {};
-  const dx = st.doximity || {}, needSign = dx.why === 'not set up' || dx.level === 'red';
+  const dx = st.doximity || {}, needSign = dx.why === 'not set up' || dx.why === 'signed out' || dx.level === 'red';
   $('fx-pane').innerHTML = needSign
     ? `<div class="empty-state"><h3>Doximity isn't signed in on this computer</h3><p>The app has its own Doximity sign-in. Sign in once and new faxes come in here by themselves.</p><button class="btn primary" id="fx-signin">Sign in to Doximity</button></div>`
     : `<div class="empty-state">${I.check}<h3>${fxData.some((f) => f.status === 'new') ? 'Pick a fax' : 'No faxes waiting'}</h3><p>New faxes from Doximity show up here. Pick one to file it into a patient's chart.</p></div>`;
@@ -255,7 +255,7 @@ async function confirmStep(f, p, pane = fxPane) {
     fxStepWatch.add(stepOff);
     let res = await window.api.faxFile({ id: f.id, internalId: c.internalId, chart: c.chart, category: cat, confirmed: true, title, description }).catch(() => ({ error: 'uncertain' }));   // a lost reply is never treated as "nothing happened"
     fxStepWatch.delete(stepOff); fxBusy.delete(f.id);
-    if (res && res.ok) { jobEnd(job, 'ok', res.already ? 'Already in the chart (not uploaded again)' : "Filed and checked it's in the chart"); toast(`Fax saved to ${who}'s chart · ${fmtTime(new Date())}`, null, 'ok'); loadFaxes(); return; }
+    if (res && res.ok) { jobEnd(job, 'ok', res.already ? 'Already in the chart (not uploaded again)' : "Filed and checked it's in the chart"); toast(`Fax saved to the chart · ${fmtTime(new Date())}`, null, 'ok'); loadFaxes(); return; }
     const reopen = () => { go('faxes'); openFax(f.id).then(() => { $('fx-add') && $('fx-add').click(); }); };
     if (res && res.error === 'notfound-after') { jobEnd(job, 'needs', "An earlier try isn't in the chart. Look in RxNT first.", ['Open', reopen]); if (!live()) return; }
     else if (!live()) { jobEnd(job, res && res.error === 'uncertain' ? 'uncertain' : 'failed', FX_WHY[(res || {}).error] || "Didn't upload. Nothing was added.", ['Open', reopen]); return; }
@@ -267,7 +267,7 @@ async function confirmStep(f, p, pane = fxPane) {
       const job2 = jobStart('fax', `Filing fax to ${who}'s chart (again)`, () => { go('faxes'); openFax(f.id); });
       $('fx-side').innerHTML = `<div class="fx-loading"><span class="spin"></span>Adding the fax, then checking it's there…</div>`;
       res = await window.api.faxFile({ id: f.id, internalId: c.internalId, chart: c.chart, category: cat, confirmed: true, again: true, title, description }).catch(() => ({ error: 'uncertain' }));
-      if (res && res.ok) { jobEnd(job2, 'ok', "Filed and checked it's in the chart"); toast(`Fax saved to ${who}'s chart · ${fmtTime(new Date())}`, null, 'ok'); loadFaxes(); return; }
+      if (res && res.ok) { jobEnd(job2, 'ok', "Filed and checked it's in the chart"); toast(`Fax saved to the chart · ${fmtTime(new Date())}`, null, 'ok'); loadFaxes(); return; }
       jobEnd(job2, res && res.error === 'uncertain' ? 'uncertain' : 'failed', FX_WHY[(res || {}).error] || "Didn't upload. Nothing was added.");
       if (!live()) return;
     }

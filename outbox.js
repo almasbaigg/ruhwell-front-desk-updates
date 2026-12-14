@@ -4,7 +4,7 @@
 // goes, and one that was mid-send when the app closed is shown as "Check this one" instead of being re-sent.
 const store = require('./store');
 const FILE = 'outbox.bin';
-let senders = {}, onChange = () => {}, timer = null, busy = false;
+let senders = {}, onChange = () => {}, timer = null, busy = false, canSend = () => true;
 
 const all = () => store.raw.readSecure(FILE, { items: [] }).items || [];
 const save = (items) => { store.raw.writeSecure(FILE, { items }); onChange(); };
@@ -58,13 +58,17 @@ async function tick() {
   try {
     for (let guard = 0; guard < 100; guard++) {
       const now = new Date();
-      const due = all().find((x) => x.status === 'scheduled' && new Date(x.sendAt) <= now);
+      const due = all().find((x) => x.status === 'scheduled' && new Date(x.sendAt) <= now && canSend(x.kind));
       if (!due) break;
       // Quiet hours can start while an item waits (asleep through the evening): hold it to the next morning.
       if (due.respectQuiet !== false && !allowed(now)) { const n = nextAllowed(now); update(due.id, { sendAt: (n > now ? n : new Date(now.getTime() + 3600e3)).toISOString() }); continue; }
       const fn = senders[due.kind];
       if (!fn) { update(due.id, { status: 'failed', error: 'Unknown kind', doneAt: now.toISOString() }); continue; }
-      update(due.id, { status: 'sending', startedAt: now.toISOString() });
+      // Claimed first, and the claim must be saved and read back as "sending": if this computer can't save it, nothing
+      // is sent (a restart would otherwise find it still "scheduled" and send it again).
+      let claimed = null; try { claimed = update(due.id, { status: 'sending', startedAt: now.toISOString() }); } catch { claimed = null; }
+      const check = claimed && all().find((x) => x.id === due.id);
+      if (!check || check.status !== 'sending') break;
       let r;
       try { r = await fn(due.payload, due); } catch (e) { r = { ok: false, error: e.message, code: e.code }; }
       // Offline / signed out: try again in 10 minutes (still scheduled), anything else is a real failure.
@@ -79,7 +83,7 @@ async function tick() {
 function kick() { setTimeout(() => tick().catch(() => {}), 200); }
 
 function start(opts) {
-  senders = opts.senders || {}; onChange = opts.onChange || (() => {});
+  senders = opts.senders || {}; onChange = opts.onChange || (() => {}); if (opts.canSend) canSend = opts.canSend;
   // Anything caught mid-send when the app last closed: don't guess, ask.
   const items = all(); let changed = false;
   for (const x of items) if (x.status === 'sending') { x.status = 'uncertain'; x.error = 'The app closed while this was sending. Check whether it went out.'; changed = true; }
@@ -91,5 +95,11 @@ function start(opts) {
 }
 
 const get = (id) => all().find((x) => x.id === id) || null;
-function setPayload(id, payload) { const items = all(); const i = items.findIndex((x) => x.id === id); if (i >= 0) { items[i].payload = payload; store.raw.writeSecure(FILE, { items }); } }
+// Saved and read back; false if it didn't stick (the caller must not carry on as if it did).
+function setPayload(id, payload) {
+  const items = all(); const i = items.findIndex((x) => x.id === id); if (i < 0) return false;
+  items[i].payload = payload;
+  try { store.raw.writeSecure(FILE, { items }); } catch { return false; }
+  const back = all().find((x) => x.id === id); return !!back && JSON.stringify(back.payload) === JSON.stringify(payload);
+}
 module.exports = { get, setPayload, start, add, cancel, sendNow, reschedule, list, pending, allowed, nextAllowed, quiet, tick, dismiss: (id) => update(id, { status: 'checked', doneAt: new Date().toISOString() }) };

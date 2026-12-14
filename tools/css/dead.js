@@ -1,6 +1,6 @@
 const postcss = require('postcss'), fs = require('fs'), path = require('path');
-const APP = process.argv[2], css = fs.readFileSync(APP + '/renderer/styles/components.css', 'utf8');
-const code = [APP + '/renderer/index.html', APP + '/main.js', APP + '/preload.js', APP + '/winbits.js', APP + '/renderer/capture.html', ...fs.readdirSync(APP + '/renderer/js').map((f) => APP + '/renderer/js/' + f)].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+const APP = process.argv[2], css = fs.readFileSync(process.argv[3], 'utf8');   // usage: node dead.js <app> <in.css> [out.css]
+const code = [APP + '/renderer/index.html', APP + '/renderer/capture.html', ...fs.readdirSync(APP).filter((f) => f.endsWith('.js')).map((f) => APP + '/' + f), ...fs.readdirSync(APP + '/renderer/js').map((f) => APP + '/renderer/js/' + f)].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 const alive = (tok) => {
   if (code.includes(tok)) return true;
   // dynamic names like `u-${x}` / 'c-' + x: a prefix ending in '-' that is followed by an interpolation
@@ -16,5 +16,5 @@ root.walkRules((r) => {
   if (!keep.length) r.remove(); else r.selectors = keep;
 });
 root.walkAtRules((a) => { if (a.nodes && !a.nodes.length) a.remove(); });
-if (process.argv[3]) fs.writeFileSync(process.argv[3], root.toString().replace(/\n{3,}/g, '\n\n'));
+if (process.argv[4]) fs.writeFileSync(process.argv[4], root.toString().replace(/\n{3,}/g, '\n\n'));
 console.log(report.length + ' selectors removed'); console.log(report.slice(0, 400).join('\n'));

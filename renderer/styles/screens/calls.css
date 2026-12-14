@@ -1,6 +1,5 @@
 /* SCREEN: calls — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-
 #ca-due { margin-bottom: 16px; }
 .call-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 150px 70px auto; gap: 12px; align-items: center; padding: 10px 12px; margin-bottom: 6px; }
 .call-row .who { min-width: 0; display: grid; }
@@ -48,15 +47,15 @@
 .ca-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .search-box.ca-search { width: 300px; max-width: 40%; flex: none; height: 38px; }
 #ca-list, #view-calls .ca-tools { max-width: 1120px; }
-#ca-list > * { max-width: 1120px; box-sizing: border-box; }
+#ca-list > * { box-sizing: border-box; }
 @media (max-width: 980px) {
   #ca-list .row-actions, #ca-list [class*="acts"] { flex-wrap: wrap; }
 }
-#ca-list { overflow-x: hidden !important; }
-#ca-list { max-width: none !important; display: grid !important; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 10px 14px; align-items: start; }
-#ca-list > * { max-width: none !important; margin: 0 !important; }
+#ca-list { overflow-x: hidden; }
+#ca-list { max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 10px 14px; align-items: start; }
+#ca-list > * { max-width: none; margin: 0; }
 #ca-list > .group-head, #ca-list > .ca-more, #ca-list > .all-clear, #ca-list > .empty-state { grid-column: 1 / -1; }
-#ca-list > .group-head { margin-top: 10px !important; }
-#view-calls .ca-tools { max-width: none !important; }
-#ca-list > .all-clear { padding: 28px 20px !important; max-width: 760px; }
-#ca-list > .all-clear { max-width: 760px !important; width: 100%; justify-self: start; box-sizing: border-box; }
+#ca-list > .group-head { margin-top: 10px; }
+#view-calls .ca-tools { max-width: none; }
+#ca-list > .all-clear { padding: 28px 20px; }
+#ca-list > .all-clear { max-width: 760px; width: 100%; justify-self: start; box-sizing: border-box; }

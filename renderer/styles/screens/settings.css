@@ -1,6 +1,5 @@
 /* SCREEN: settings — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-
 .tpl-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tpl-bar > span { margin-right: 2px; }
 .tpl-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; }
@@ -16,14 +15,13 @@
 #view-settings .card { max-width: 860px; }
 #view-settings .row-line strong { display: inline-flex; align-items: center; }
 #view-settings .sub-h { margin: 18px 0 8px; }
-.tpl-bar { margin: 12px 22px 0; }
 .tpl-open svg { width: 17px; height: 17px; }
 #view-settings .card { max-width: 1040px; }
 .tpl-row { display: flex; align-items: center; gap: 10px; }
 .tpl-row > b, .tpl-row .pill, .tpl-row .tpl-aud { flex: none; white-space: nowrap; }
 .tpl-row .tpl-prev { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tpl-row .chev { flex: none; margin-left: auto; }
-.tpl-bar { margin: 0 !important; padding: 0; gap: 6px; align-items: center; }
+.tpl-bar { margin: 0; padding: 0; gap: 6px; align-items: center; }
 .tpl-bar > span { margin-right: 4px; }
 .tpl-chip { height: 28px; }
 .et-files { display: grid; gap: 4px; margin-top: 6px; }

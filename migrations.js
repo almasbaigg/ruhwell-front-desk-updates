@@ -75,7 +75,9 @@ function run(backupNow, appVersion) {
   let s = store.settings.get();
   let ver = s.schemaVersion || (s.migratedV2 ? 2 : 1);
   const pending = STEPS.some((st) => st.v > ver), newVersion = appVersion && s.lastRunVersion !== appVersion;
-  if ((pending || newVersion) && backupNow) { try { backupNow(); } catch (e) { console.error('pre-update backup', e); } }
+  // No checked backup, no changes: the steps wait (data stays as the older version left it) and the backup is tried
+  // again at the next start.
+  if ((pending || newVersion) && backupNow) { let ok = false; try { ok = backupNow() !== false; } catch (e) { console.error('pre-update backup', e); } if (!ok) return false; }
   if (newVersion) { s = { ...s, lastRunVersion: appVersion }; store.settings.set(s); }
   for (const step of STEPS) {
     if (step.v <= ver) continue;

@@ -1,6 +1,5 @@
 /* SCREEN: schedule — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-
 .daynav { display: flex; gap: 6px; align-items: center; }
 .sched-toggle button { min-width: 56px; }
 .date-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; min-width: 160px; justify-content: center; }
@@ -78,7 +77,6 @@
 .daynav { display: inline-flex; align-items: center; gap: 0; height: 38px; overflow: hidden; }
 .daynav .icon-btn { height: 100%; width: 38px; }
 .daynav .date-btn { height: 100%; padding: 0 14px; min-width: 150px; justify-content: center; }
-#view-visits #refresh { display: none; }
 .week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; flex: none; }
 .ws-day { position: relative; display: grid; justify-items: center; gap: 0; padding: 7px 4px 8px; }
 .ws-day:hover { transform: translateY(-1px); }
@@ -91,17 +89,17 @@
 #fx-list .trow-btn:hover { transform: translateX(2px); }
 #visit-list { align-content: start; }
 #visit-list > * { flex: none; }
-.send-split .type-btn { transform: none !important; }
+.send-split .type-btn { transform: none; }
 .send-split .type-btn:hover { transform: none !important; }
 .send-split.quiet { overflow: hidden; }
 .send-split.quiet .send-btn, .send-split.quiet .send-btn:hover { height: 34px !important; padding: 0 12px !important; gap: 7px; max-width: 200px; }
 .send-split.quiet .send-btn svg { width: 15px; height: 15px; }
 .send-split.quiet .type-btn, .send-split.quiet .type-btn:hover { height: 34px !important; width: 30px; }
 .send-split.quiet { height: 36px; align-items: stretch; }
-.send-split.quiet .send-btn, .send-split.quiet .type-btn { height: 100% !important; min-height: 0 !important; display: inline-flex !important; align-items: center; }
-.send-split.quiet svg { padding: 0 !important; width: 15px !important; height: 15px !important; }
-.send-split.quiet .type-btn svg { width: 13px !important; height: 13px !important; }
-#view-visits #refresh { display: none !important; }
+.send-split.quiet .send-btn, .send-split.quiet .type-btn { height: 100%; min-height: 0; display: inline-flex; align-items: center; }
+.send-split.quiet svg { padding: 0; width: 15px; height: 15px; }
+.send-split.quiet .type-btn svg { width: 13px; height: 13px; }
+#view-visits #refresh { display: none; }
 #day-changes em { padding: 1px 7px; margin-left: 4px; }
 .chg-menu { padding: 4px; max-height: 60vh; overflow: auto; }
 .chg-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px; margin-top: 4px; }

@@ -55,6 +55,12 @@ function readSecure(name, fallback) {
     return fallback;
   }
 }
+// Can this file be read? (without marking it locked: for checks like "is today's backup still good?")
+function peekSecure(name) {
+  const was = locked.has(name), v = readSecure(name, undefined), ok = v !== undefined;
+  if (!was) locked.delete(name);
+  return { exists: fs.existsSync(file(name)), ok };
+}
 function writeSecure(name, data) {
   writes++;
   if (locked.has(name)) throw Object.assign(new Error(`Saved data (${name}) is locked, not overwriting it.`), { code: 'LOCKED' });
@@ -67,7 +73,9 @@ function writeSecure(name, data) {
 }
 // Files that exist but couldn't be unlocked. Clearing lets the app try again (e.g. after "Always Allow").
 const lockedFiles = () => [...locked];
-const retryLocked = () => { const names = [...locked]; locked.clear(); return names; };
+// Try every locked file again, one by one. A file is unlocked only when it actually opened (readSecure does that),
+// never by clearing the list; returns the names that opened, so the app can reload them before saving anything.
+const retryLocked = () => { const opened = []; for (const n of [...locked]) { readSecure(n, null); if (!locked.has(n)) opened.push(n); } return opened; };
 
 const REVIEW = `Hi {first}, this is Ruhwell Med!
 
@@ -187,7 +195,7 @@ module.exports = {
   // Email templates (HTML). The Welcome one matches the practice's Gmail welcome email.
   emailTemplates: {
     get: () => { const t = readSecure('email-templates.bin', null); return Array.isArray(t) && t.length ? t.map((x) => (OLD_NAMES[x.id] && x.name === OLD_NAMES[x.id][0] ? { ...x, name: OLD_NAMES[x.id][1] } : x)) : DEFAULT_EMAIL_TEMPLATES; },
-    set: (v) => writeSecure('email-templates.bin', (v || []).slice(0, 50).map((t) => ({ id: String(t.id || ''), name: String(t.name || '').slice(0, 60), subject: String(t.subject || '').slice(0, 200), html: String(t.html || '').slice(0, 100000), packet: !!t.packet }))),
+    set: (v) => writeSecure('email-templates.bin', (v || []).slice(0, 50).map((t) => ({ id: String(t.id || ''), name: String(t.name || '').slice(0, 60), subject: String(t.subject || '').slice(0, 200), html: String(t.html || '').slice(0, 100000), packet: !!t.packet, files: Array.isArray(t.files) ? t.files.map(String).slice(0, 20) : [] }))),
   },
   ringrx: {
     get: (pid) => readSecure(`ringrx-${pid}.bin`, null),
@@ -210,7 +218,8 @@ module.exports = {
           || (p.chart ? `ch:${p.chart}` : p.patientId ? `rx:${p.patientId}` : `ph:${String(p.phone || '').replace(/\D/g, '')}`);
         const cur = db[key] || {};
         const m = { ...cur };
-        const { visitAt, ...rest } = p;
+        const { visitAt, seenAt, ...rest } = p;
+        if (seenAt && (!cur.lastSeenAt || new Date(seenAt) > new Date(cur.lastSeenAt))) m.lastSeenAt = seenAt;   // a visit that really happened
         for (const [k, v] of Object.entries(rest)) if (v !== undefined && v !== null && v !== '') m[k] = v;
         // A chart actually read with no email on it: the email was removed in RxNT, so drop the old one
         // (an address typed in this app is kept separately as emailTyped and isn't touched).
@@ -306,7 +315,8 @@ module.exports = {
       fs.mkdirSync(file('History'), { recursive: true });
       const by = {};
       for (const e of old) { const d = new Date(e.at); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; (by[k] = by[k] || []).push(e); }
-      for (const [k, list] of Object.entries(by)) { const n = path.join('History', `${k}.bin`); writeSecure(n, [...readSecure(n, []), ...list]); }
+      // Safe to run again after an interrupted run: entries already in a month's file aren't added twice.
+      for (const [k, list] of Object.entries(by)) { const n = path.join('History', `${k}.bin`), have = readSecure(n, []), seen = new Set(have.map((e) => `${e.at}|${e.phone}|${e.message}`)); writeSecure(n, [...have, ...list.filter((e) => !seen.has(`${e.at}|${e.phone}|${e.message}`))]); }
       try { fs.renameSync(file('history.bin'), file('history.v1-migrated.bin')); } catch {}
     },
     prune(keep) {
@@ -323,8 +333,16 @@ module.exports = {
     set: (v) => writeSecure('ringrx-calls.bin', v),
   },
   callbacks: {
-    get: () => readPlain('callbacks.json', { done: [] }),
-    set: (v) => writePlain('callbacks.json', v),
+    // Encrypted since 3.9.3 (it holds phone numbers and work-item keys); the old plain file is moved over once,
+    // read back, and only then deleted.
+    get: () => {
+      const v = readSecure('callbacks.bin', null); if (v) return v;
+      if (locked.has('callbacks.bin') || !fs.existsSync(file('callbacks.json'))) return { done: [] };
+      const old = readPlain('callbacks.json', { done: [] });
+      try { writeSecure('callbacks.bin', old); if (readSecure('callbacks.bin', null)) fs.unlinkSync(file('callbacks.json')); } catch {}
+      return old;
+    },
+    set: (v) => writeSecure('callbacks.bin', v),
   },
   ringrxContacts: {
     get: () => readSecure('ringrx-contacts.bin', { items: [], at: null }),
@@ -339,6 +357,6 @@ module.exports = {
     set: (v) => writeSecure('inbound.bin', v),
   },
   // Raw access for backup/restore.
-  raw: { version: () => writes, readSecure, writeSecure, readPlain, writePlain, file, lockedFiles, retryLocked },
+  raw: { version: () => writes, readSecure, peekSecure, writeSecure, readPlain, writePlain, file, lockedFiles, retryLocked },
   DEFAULT_TEMPLATES,
 };

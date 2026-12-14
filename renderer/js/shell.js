@@ -11,12 +11,16 @@ async function boot() {
   // Check for real and sign back in quietly first; only show the sign-in screen for what still needs you.
   // If both look signed in, open straight away and check in the background.
   const verify = window.api.verifyAccounts().catch(() => null);
-  if (accounts.rxnt.connected && accounts.ringrx.connected) {
+  // Set up before (or anything connected): straight into the app, always. A service that's down or signed out shows in
+  // the status pill and its own screen; it never locks the rest of the app behind the setup screen.
+  const returning = !!settings.setupDone || accounts.rxnt.connected || accounts.ringrx.connected;
+  if (returning) {
+    if (!settings.setupDone) window.api.setSettings({ setupDone: true }).catch(() => {});
     showShell();
     // Opening with old information (computer was off, or the app was closed for a while): show the big sync card.
     window.api.syncStatus().then((st) => { const f = (st && st.fresh) || {}; if (!f.schedule || Date.now() - f.schedule > 30 * 60000) syncEverything(null); }).catch(() => {});
     const v = await verify;
-    if (v && (!v.rxnt || !v.ringrx)) { accounts.rxnt.connected = v.rxnt; accounts.ringrx.connected = v.ringrx; showOnboarding(); }
+    if (v) { accounts.rxnt.connected = v.rxnt; accounts.ringrx.connected = v.ringrx; }
     return;
   }
   screen('booting');
@@ -277,7 +281,9 @@ async function syncEverything(only, opts = {}) {
   let done = 0; const total = parts.length, bad = [];
   const sjob = jobStart('sync', only && only.length === 1 ? `Checking ${(SYNC_PARTS.find(([k]) => k === only[0]) || [, 'one source'])[1]}` : 'Syncing everything', null); jobStep(sjob, `0 of ${total} checked`);
   const level = () => { fill.style.transform = `translateY(${131 - (131 + 8) * (done / total)}px)`; jobStep(sjob, `${done} of ${total} checked`); };
-  requestAnimationFrame(() => card.querySelectorAll('li').forEach((li, i) => setTimeout(() => li.classList.add('in', 'run'), i * 70)));
+  // Running starts now; only the slide-in is staggered, so a row that finished early never starts spinning again.
+  card.querySelectorAll('li').forEach((li) => li.classList.add('run'));
+  requestAnimationFrame(() => card.querySelectorAll('li').forEach((li, i) => setTimeout(() => li.classList.add('in'), i * 70)));
   window.api.syncPatients();
   syncCardBusy = Promise.all(parts.map(async ([k, label]) => {
     let r; try { r = await window.api.syncPart(k); } catch { r = { ok: false, reason: "couldn't load" }; }

@@ -1,6 +1,5 @@
 /* SCREEN: tracking — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-
 #view-tracking { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .trk-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
 .trk-bar .search-box { flex: 1 1 260px; max-width: 420px; }

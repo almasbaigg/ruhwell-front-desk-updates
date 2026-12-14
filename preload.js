@@ -70,7 +70,6 @@ const API = {
   ghForget: () => ipcRenderer.invoke('diag:gh:forget'),
   ghSend: () => ipcRenderer.invoke('diag:gh:send'),
   ghReport: (o) => ipcRenderer.invoke('diag:gh:report', o),
-  captureApp: () => ipcRenderer.invoke('diag:capture'),
   usage: (k) => ipcRenderer.send('usage', k),
   usageInventory: (ids) => ipcRenderer.send('usage-inventory', ids),
   historyExport: (rows) => ipcRenderer.invoke('history:export', rows),
@@ -116,7 +115,6 @@ const API = {
   onBackFromLater: (cb) => ipcRenderer.on('back-from-later', (_e, n) => cb(n)),
   doneBump: (n) => ipcRenderer.invoke('done:bump', n),
   onUpdate: (cb) => ipcRenderer.on('update', (_e, st) => cb(st)),
-  openGmail: (id) => ipcRenderer.invoke('gmail:open', id),
   checklist: () => ipcRenderer.invoke('checklist:list'),
   checklistAdd: (t, opts) => ipcRenderer.invoke('checklist:add', t, opts),
   checklistRestore: (item) => ipcRenderer.invoke('checklist:restore', item),
@@ -134,7 +132,6 @@ const API = {
   checklistReorder: (ids) => ipcRenderer.invoke('checklist:reorder', ids),
   checklistParse: (t) => ipcRenderer.invoke('checklist:parse', t),
   onChecklist: (cb) => ipcRenderer.on('checklist-updated', () => cb()),
-  gmailCheck: () => ipcRenderer.invoke('gmail:check'),
   notes: (day) => ipcRenderer.invoke('notes:get', day),
   notesSave: (day, t) => ipcRenderer.invoke('notes:set', day, t),
   notesPin: (day, on) => ipcRenderer.invoke('notes:pin', day, on),
@@ -175,13 +172,14 @@ const API = {
   outboxReschedule: (id, when) => ipcRenderer.invoke('outbox:reschedule', id, when),
   outboxDismiss: (id) => ipcRenderer.invoke('outbox:dismiss', id),
   outboxQuiet: () => ipcRenderer.invoke('outbox:quiet'),
+  outboxSender: () => ipcRenderer.invoke('outbox:sender'),
   outboxNextAllowed: (when) => ipcRenderer.invoke('outbox:nextAllowed', when),
   onOutbox: (cb) => ipcRenderer.on('outbox', (_e, d) => cb(d)),
 };
 // Feedback for every action: each call that changes something (not reads, not subscriptions) tells the page when it
 // starts and how it ended, so the button pressed, the activity pill and the confirmation card can all show it.
 // Only the call's name and an outcome cross over: never its arguments or any message text.
-const READS = /^(on[A-Z]|get)|List$|Status$|^(info|accounts|patients|history|historyAll|thread|textThreads|callList|portalList|portalThread|snoozes|laterCounts|spamList|vmAudio|vmPlayFailed|usage|usageInventory|faxPdf|faxRead|faxLoginState|faxTitleFor|faxFindChart|doneGet|timerGet|checklist|checklistParse|patientTimeline|optOutStatus|rxntHasLogin|rxntTotpHas|notes|notesSearch|emailLoadKey|emailThread|emailRead|emailTemplates|emailPacketInfo|outboxNextAllowed|outboxQuiet|openDataFolder|openRingrx|openGmail|openRxnt|faxOpen|emailPacketOpen|emailPickFiles|captureApp|captureClose|diagUi|markSeen|ringrxFrom|rxntDay|rxntRange|watchCheck|watchAlerts|watchRead|syncStatus|notesSave|woke|doneBump|confirmed|trackGet)$/;
+const READS = /^(on[A-Z]|get)|List$|Status$|^(info|accounts|patients|history|historyAll|thread|textThreads|callList|portalList|portalThread|snoozes|laterCounts|spamList|vmAudio|vmPlayFailed|usage|usageInventory|faxPdf|faxRead|faxLoginState|faxTitleFor|faxFindChart|doneGet|timerGet|checklist|checklistParse|patientTimeline|optOutStatus|rxntHasLogin|rxntTotpHas|notes|notesSearch|emailLoadKey|emailThread|emailRead|emailTemplates|emailPacketInfo|outboxNextAllowed|outboxQuiet|openDataFolder|openRingrx|openRxnt|faxOpen|emailPacketOpen|emailPickFiles|captureApp|captureClose|diagUi|markSeen|ringrxFrom|rxntDay|rxntRange|watchCheck|watchAlerts|watchRead|syncStatus|notesSave|woke|doneBump|confirmed|trackGet|outboxSender)$/;
 let seq = 0;
 const emit = (d) => { try { window.dispatchEvent(new CustomEvent('rw-act', { detail: JSON.stringify(d) })); } catch {} };
 function outcome(r) {

@@ -116,7 +116,8 @@ async function openThread(phone, keepDraft) {
         const clearBox = () => { p.text = ''; const ta = $('tx-pane').querySelector('textarea'); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); } };
         if (mode === 'scheduled') { clearBox(); loadTexts(true); return; }
         if (!results || !results.length || !results.every((r) => r.ok)) return;
-        clearBox(); await window.api.markDone('t', phone); bumpDone(); window.api.commsSync().then(() => loadTexts(true)); history = await window.api.history(); loadTexts(true);
+        clearBox(); const sentText = results[0] && results[0].message;
+        setTimeout(() => { const ta = $('tx-pane').querySelector('textarea'); if (ta && sentText && ta.value.trim() && ta.value.trim() === String(sentText).trim()) uiMismatch('texts', 'reply box still has the sent text'); }, 3000); await window.api.markDone('t', phone); bumpDone(); window.api.commsSync().then(() => loadTexts(true)); history = await window.api.history(); loadTexts(true);
       });
     };
   }
@@ -154,7 +155,7 @@ function linkToPatient(phone, after) {
       const rec = patients.find((p) => p.key === b.dataset.k);
       await window.api.updatePatient(rec.key, { otherPhones: [...new Set([...(rec.otherPhones || []), phone])] });
       patients = await window.api.patients(); indexPatients(patients);
-      closeModal(); toast(`Linked to ${fullName(rec)}`); after && after();
+      closeModal(); toast('Linked to the contact'); after && after();
     }));
   };
   $('lk-q').oninput = draw; draw(); $('lk-cancel').onclick = closeModal; setTimeout(() => $('lk-q').focus(), 50);

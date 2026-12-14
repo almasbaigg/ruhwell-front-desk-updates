@@ -167,7 +167,7 @@ const newText = async () => {
       p.phone = digits($('q-to').value); p.first = $('q-first').value.trim(); p.last = $('q-last').value.trim();
       if (p.phone.length !== 10) return ($('q-err').textContent = 'Pick a patient or enter a 10-digit phone number.');
       if (!p.first && !p.last) return ($('q-err').textContent = 'Enter a first or last name.');
-      if (patients.find((x) => x.phone === p.phone && x.dnt)) return ($('q-err').textContent = 'This number is marked do not text.');
+      if (patients.find((x) => x.dnt && [x.phone, x.cell, x.home, x.preferred, x.listedPhone, ...(x.otherPhones || [])].map(digits).includes(digits(p.phone)))) return ($('q-err').textContent = 'This number is marked do not text.');
     }
     if (!finalMessage(p)) return ($('q-err').textContent = 'Write a message first.');
     // A typed number becomes a contact only when asked, and only once the text was really sent or scheduled.

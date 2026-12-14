@@ -31,7 +31,8 @@ async function loadSettings() {
   $('s-greet').checked = draft.greetings !== false;
   $('s-sum-on').checked = !!draft.summary.on; $('s-sum-time').value = draft.summary.time;
   $('s-nudge-on').checked = !!draft.nudge.on; $('s-nudge-time').value = draft.nudge.time;
-  $('s-login').checked = true; $('s-close').checked = true;   // always on (no longer a choice)
+  $('s-login').checked = true; $('s-close').checked = true;
+  window.api.outboxSender().then((v) => { $('s-sendsched').checked = !!v; }).catch(() => {});   // always on (no longer a choice)
   $('s-min').checked = !!draft.minimizeToTray; $('s-sound').checked = draft.sound !== false;   // were inside the comment above, so never loaded (UI review)
   $('s-keep').value = draft.historyKeep || 'forever';
   $('s-autobackup').checked = draft.autoBackup !== false;
@@ -58,7 +59,7 @@ async function paintHealth() {
     // Same words as everywhere else: the one status the app keeps per account.
     pill.textContent = { ok: 'Working', retrying: 'Retrying', checking: 'Checking…', needs: 'Needs sign-in', unconfirmed: "Can't reach", offline: 'Offline', off: 'Paused' }[h.state] || HEALTH_TEXT[h.level] || '';
     pill.title = h.why || '';
-    if (btn && $(btn)) { $(btn).classList.toggle('hidden', h.level === 'green' || h.level === 'grey' || h.level === 'off'); $(btn).textContent = h.level === 'red' ? ({ code: 'Enter Code', step: 'Finish Signing In', password: 'Sign In Again' }[h.action] || 'Sign In') : 'Reconnect'; }
+    if (btn && $(btn)) { $(btn).classList.toggle('hidden', h.level === 'green' || h.level === 'grey' || (h.level === 'off' && h.why !== 'signed out')); $(btn).textContent = h.why === 'signed out' ? 'Sign In' : h.level === 'red' ? ({ code: 'Enter Code', step: 'Finish Signing In', password: 'Sign In Again' }[h.action] || 'Sign In') : 'Reconnect'; }
   };
   window.api.rxntHasLogin().then((has) => {
     const el = $('s-rxnt-saved'); if (!el) return;
@@ -189,7 +190,7 @@ $('s-save').onclick = async () => {
     greetings: $('s-greet').checked,
     summary: { on: $('s-sum-on').checked, time: $('s-sum-time').value || '07:30', sms: false },
     nudge: { on: $('s-nudge-on').checked, time: $('s-nudge-time').value || '17:00' },
-    openAtLogin: $('s-login').checked, closeToTray: $('s-close').checked, minimizeToTray: $('s-min').checked, sound: $('s-sound').checked,
+    openAtLogin: $('s-login').checked, closeToTray: $('s-close').checked, minimizeToTray: $('s-min').checked, sound: $('s-sound').checked, sendsScheduledTexts: $('s-sendsched').checked,
     historyKeep: $('s-keep').value, autoBackup: $('s-autobackup').checked, templates: draft.templates, defaultTemplate: draft.defaultTemplate, defaultByType: draft.defaultByType || {},
   });
   settings = await window.api.getSettings(); $('s-saved').textContent = 'Saved'; toast('Settings saved');
@@ -216,7 +217,7 @@ function passwordModal(title, confirmTwice, onOk) {
 }
 $('b-export').onclick = () => passwordModal('Export backup', true, async (pw) => {
   const r = await window.api.backupExport(pw); closeModal();
-  if (r.ok) { lsMark('exp-backup'); toast(`Backup exported · ${r.patients} patients, ${r.history} messages · ${fmtTime(new Date())}`, null, 'ok'); loadSettings(); } else if (!r.canceled) toast("Couldn't export the backup. Try a different folder.", null, 'bad');
+  if (r.ok) { lsMark('exp-backup'); toast(`Backup exported · ${r.patients} patients, ${r.history} messages · ${fmtTime(new Date())}`, null, 'ok'); loadSettings(); } else if (!r.canceled) toast(r.error || "Couldn't export the backup. Try a different folder.", null, 'bad');
 });
 $('b-now').onclick = async () => { const b = $('b-now'); b.disabled = true; b.textContent = 'Backing up…'; await bg('Making a backup', () => window.api.backupNow(), 'Backed up'); b.disabled = false; b.textContent = 'Back Up Now'; loadSettings(); };
 const restoreFromFile = () => passwordModal('Restore backup', false, async (pw) => {
@@ -256,7 +257,7 @@ $('s-cell-test').onclick = async () => {
 async function paintSyncTimes() {
   const st = await window.api.syncStatus(), A = st.accounts || {};
   // One short line: when it last updated. Problems show only in the status pill (and its hover), not twice.
-  const line = (h, extra) => !h || h.level === 'red' || h.why === 'not set up' ? '' : h.level === 'off' ? 'Paused' : `${h.at ? 'Updated ' + minsAgo(h.at) : 'Not updated yet'}${extra || ''}`;
+  const line = (h, extra) => !h || h.level === 'red' || h.why === 'not set up' ? '' : h.level === 'off' ? (h.why === 'signed out' ? 'Signed out' : 'Paused') : `${h.at ? 'Updated ' + minsAgo(h.at) : 'Not updated yet'}${extra || ''}`;
   const fx = st.faxes || {};
   const ev = st.every || {}, mins = (n) => n ? (n >= 60 ? `${Math.round(n / 60)} h` : `${n} min`) : '';
   const P = st.patients || {};
@@ -337,35 +338,24 @@ $('gh-send').onclick = async () => { const b = $('gh-send'); b.disabled = true; 
 setTimeout(paintGh, 1500);
 // Report a Problem (sidebar): a short description + diagnostics go to the private GitHub repository, for the next build.
 // No screenshots (they could show patients); known patient names, numbers and emails are removed from the text.
-// Problem or Idea: type, what happened, (for a problem) what you expected, and screenshots: paste, drop, pick a
+// Problem or Idea: what happened, in words (no screenshots).
 // file or capture the app. The app adds what was on screen and the last steps itself (no patient details).
 function reportProblem() {
   const screen = typeof view === 'string' ? view : '';
   // What was on screen, as tab and filter names only.
   const context = [...document.querySelectorAll(`#view-${screen} .seg-toggle button.on, #view-${screen} .cat-chip.on, #view-${screen} .tabs button.on`)].map((b) => (b.dataset.f || b.dataset.c || b.textContent || '').trim().slice(0, 20)).filter(Boolean).join(', ') + (document.querySelector('#overlay:not(.hidden) .em-compose') ? ' | compose open' : '');
-  const kind = ''; const shots = [];
+  const kind = '';
+  // No screenshots (Almas, Dec 13): a picture of the app can show patients, and reports never carry patient details.
   openModal(`<h2>Problem or Idea</h2>
     <label class="rp-l">What's on your mind?<textarea id="rp-note" rows="5" maxlength="4000" placeholder="Something that went wrong, or an idea for the app"></textarea></label>
-    <div class="rp-shots" id="rp-shots"><button class="btn small" id="rp-cap">${I.eye || ''}Capture Screenshot</button><button class="btn small" id="rp-file">Attach Image</button><span class="muted small">or paste / drop a screenshot</span></div>
-    <div class="rp-thumbs" id="rp-thumbs"></div>
-    <p class="muted small">The app adds the screen, your last clicks and any recent errors. No patient names in the text. Screenshots can show patient details and go to your private repository.</p>
+    <p class="muted small">The app adds the screen, your last clicks and any recent errors. No screenshots and no patient names are sent. Describe what you saw in words.</p>
     <div class="modal-actions"><button class="btn" id="rp-cancel">Cancel</button><button class="btn primary" id="rp-send">Send</button></div>`);
-  const M = $('modal');
-  const paint = () => { $('rp-thumbs').innerHTML = shots.map((s, i) => `<span class="rp-thumb"><img src="${s}"><button data-i="${i}" title="Remove">×</button></span>`).join('');
-    $('rp-thumbs').querySelectorAll('button').forEach((b) => (b.onclick = () => { shots.splice(+b.dataset.i, 1); paint(); })); };
-  const addFile = (f) => { if (!f || !/^image\//.test(f.type) || shots.length >= 4) return; const r = new FileReader(); r.onload = () => { shots.push(String(r.result)); paint(); }; r.readAsDataURL(f); };
-  M.addEventListener('paste', (e) => { for (const it of e.clipboardData.items) if (it.type.startsWith('image/')) { addFile(it.getAsFile()); e.preventDefault(); } });
-  M.addEventListener('dragover', (e) => e.preventDefault());
-  M.addEventListener('drop', (e) => { e.preventDefault(); [...e.dataTransfer.files].forEach(addFile); });
-  $('rp-file').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.onchange = () => [...i.files].forEach(addFile); i.click(); };
-  $('rp-cap').onclick = async () => { if (shots.length >= 4) return; const o = $('overlay'); o.style.visibility = 'hidden'; await new Promise((r) => setTimeout(r, 120));
-    const img = await window.api.captureApp().catch(() => ''); o.style.visibility = ''; if (img) { shots.push(img); paint(); } else toast("Couldn't capture the app", null, 'bad'); };
   setTimeout(() => $('rp-note') && $('rp-note').focus(), 50);
   $('rp-cancel').onclick = closeModal;
   $('rp-send').onclick = async () => {
     const note = $('rp-note').value.trim(); if (!note) { $('rp-note').focus(); return; }
     const expected = '';
-    const go = () => bg(shots.length ? 'Sending your report and screenshots' : 'Sending your report', async () => { const r = await window.api.ghReport({ note, screen, kind, expected, context, shots }); if (r && r.error) throw new Error(r.error); return r; }, 'Sent. Thanks').then(paintGh);
+    const go = () => bg('Sending your report', async () => { const r = await window.api.ghReport({ note, screen, kind, expected, context }); if (r && r.error) throw new Error(r.error); return r; }, 'Sent. Thanks').then(paintGh);
     const g = await window.api.ghStatus().catch(() => ({}));
     closeModal();
     if (!g.hasKey) { toast('One-time setup first: paste the GitHub key'); setTimeout(() => ghSetupModal(go), 350); return; }

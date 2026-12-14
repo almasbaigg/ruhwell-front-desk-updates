@@ -1,6 +1,5 @@
 /* SCREEN: patients — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-
 .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .plist { max-height: calc(100vh - 230px); overflow: auto; margin: 0 -4px; }
 .prow { display: flex; gap: 10px; align-items: center; padding: 8px; }
@@ -11,7 +10,7 @@
 #view-patients .split > * { min-height: 0; overflow-y: auto; }
 #view-patients .split { container-type: inline-size; }
 @container (max-width: 760px) {
-  #view-patients .split { grid-template-columns: 1fr !important; }
+  #view-patients .split { grid-template-columns: 1fr; }
   #view-patients .split:not(.open-item) > :last-child { display: none !important; }
   #view-patients .split.open-item > :first-child { display: none !important; }
 }
@@ -50,5 +49,5 @@
 .pt-now i { flex: 1; height: 1.5px; position: relative; }
 .pt-now i::before { content: ''; position: absolute; left: -4px; top: -3px; width: 7px; height: 7px; }
 .pt-row:hover { transform: translateY(-1px) !important; }
-#p-list, .plist { overflow-x: hidden !important; }
+#p-list, .plist { overflow-x: hidden; }
 details.history { overflow: hidden; }

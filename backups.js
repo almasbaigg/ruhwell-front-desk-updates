@@ -22,11 +22,22 @@ function snapshot() {
 function restore(b) {
   const cur = store.settings.get();
   store.settings.set({ ...cur, ...b.settings, rxntConnected: cur.rxntConnected, currentProfile: cur.currentProfile });
-  store.patients.upsert(Object.values(b.patients || {}));
+  // Patients: what's on this computer now always wins (a newer do-not-text, a typed number or email); the backup only
+  // fills in fields that are missing here, and adds patients this computer doesn't have.
+  { const cur = store.raw.readSecure('patients.bin', {}), add = {};
+    for (const [k, p] of Object.entries(b.patients || {})) {
+      if (!p || typeof p !== 'object') continue;
+      const here = cur[k] || Object.values(cur).find((x) => (p.patientId && x.patientId === p.patientId) || (p.chart && x.chart === p.chart));
+      if (!here) { add[k] = p; continue; }
+      for (const [f, v] of Object.entries(p)) if (!(f in here) && v !== undefined && v !== null && v !== '' && !(/^dnt/.test(f) && !v)) here[f] = v;   // a do-not-text from the backup is kept; an old "texts allowed" never undoes one
+    }
+    store.raw.writeSecure('patients.bin', { ...cur, ...add }); }
   if (b.tracking) {   // merge: keep what's here, add what's missing
     const cur = tracking.get(), ids = (l) => new Set(l.map((x) => x.id));
-    const ha = ids(cur.attendance), hb = ids(cur.billing);
-    store.raw.writeSecure('tracking.bin', { ...cur, attendance: [...cur.attendance, ...(b.tracking.attendance || []).filter((x) => !ha.has(x.id))], billing: [...cur.billing, ...(b.tracking.billing || []).filter((x) => !hb.has(x.id))], reviews: { ...(b.tracking.reviews || {}), ...cur.reviews } });
+    // The same RxNT event recorded on two computers has different row ids: match automatic ones by what happened to
+    // which appointment, so a restore never creates a second (chargeable) copy. Manual ones match by id.
+    const same = (x) => (x.manual ? `m|${x.id}` : `${x.kind}|${x.apptId}`), ha = new Set(cur.attendance.map(same)), hb = ids(cur.billing);
+    store.raw.writeSecure('tracking.bin', { ...cur, attendance: [...cur.attendance, ...(b.tracking.attendance || []).filter((x) => !ha.has(same(x)))], billing: [...cur.billing, ...(b.tracking.billing || []).filter((x) => !hb.has(x.id))], reviews: { ...(b.tracking.reviews || {}), ...cur.reviews } });
   }
   const have = new Set(store.log.all().map((h) => h.at + h.phone));
   const byMonth = {};
@@ -98,7 +109,10 @@ function autoDaily(force) {
   if (!force && store.settings.get().autoBackup === false) return false;
   const name = `auto-${ymd()}.bin`, rel = path.join(DIR, name);
   try {
-    if (!force && list().some((b) => b.file === name) && store.raw.readSecure(rel, null)) return false;
+    const today = store.raw.peekSecure(rel);
+    if (!force && today.exists && today.ok) return false;
+    // Today's copy exists but can't be read (e.g. the Mac keychain was unavailable): keep it aside, never write over it.
+    if (today.exists && !today.ok) fs.renameSync(store.raw.file(rel), store.raw.file(path.join(DIR, `kept-unreadable-${ymd()}-${Date.now()}.bin`)));
     const before = store.raw.lockedFiles().length, snap = snapshot();
     if (before || store.raw.lockedFiles().length) throw new Error('Your saved data is locked right now, so no backup was made.');
     const tmp = path.join(DIR, `new-${name}`);

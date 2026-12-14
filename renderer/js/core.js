@@ -220,7 +220,11 @@ function indexPatients(list) {
   idx = { byPhone: {}, byPid: {}, byChart: {} };
   list.forEach((p) => { [p.phone, ...(p.otherPhones || [])].forEach((ph) => { if (ph) idx.byPhone[ph] = p; }); if (p.patientId) idx.byPid[p.patientId] = p; if (p.chart) idx.byChart[p.chart] = p; });
 }
-const recordFor = (v) => idx.byPid[v.patientId] || idx.byChart[v.chart] || idx.byPhone[digits(v.phone)] || null;
+const recordFor = (v) => { const r = idx.byPid[v.patientId] || idx.byChart[v.chart]; if (r) return r;
+  // By phone only for a contact that isn't someone else in RxNT (a number shared with another patient is never borrowed).
+  const p = idx.byPhone[digits(v.phone)]; if (!p) return null;
+  if ((v.patientId && p.patientId && String(p.patientId) !== String(v.patientId)) || (v.chart && p.chart && String(p.chart) !== String(v.chart))) return null;
+  return p; };
 // RxNT statuses: Completed, Check-In Completed, Called, Intake Completed, Rescheduled, Pending, Waitlist,
 // Booked, Canceled, Deleted, No Show, Confirmed, Missed, Late Cancellation.
 function statusOf(v) {
@@ -269,9 +273,11 @@ const lastReview = (phone) => { const d = digits(phone); const h = history.find(
 const sentSince = (phone, since) => { const t = parseYmd(since).getTime() - 864e5; return history.filter((h) => h.ok && h.direction !== 'in' && digits(h.phone) === digits(phone) && new Date(h.at).getTime() >= t); };
 // "C" confirmations: tied to the person who was texted (older entries are just a time). On a shared family
 // number only that person's visit shows Confirmed.
-const isConfirmed = (phone, who) => {
+// A reply confirms the visit the reminder was about: when it carries an appointment, only that one (review 3 #27).
+const isConfirmed = (phone, who, apptId) => {
   const c = confirmed[digits(phone)]; if (!c) return false;
   const at = typeof c === 'string' ? c : c.at; if (Date.now() - new Date(at) >= 4 * 864e5) return false;
+  if (c.apptId && apptId) return String(c.apptId) === String(apptId);
   return typeof c === 'string' || !c.name || !who || c.name.toLowerCase() === String(who).toLowerCase();
 };
 
@@ -325,7 +331,7 @@ function itemFor(p) {
   const d = digits(p.phone), sharers = patients.filter((x) => x.phone === d || (x.otherPhones || []).includes(d));
   if (sharers.length > 1) warn.push(`Shared number: ${sharers.map((x) => x.first || x.last).filter(Boolean).slice(0, 3).join(', ')}`);
   const msg = finalMessage(p), gaps = missingFields(t.text, p, msg);
-  return { name: fullName(p), phone: d, message: msg, templateName: templateName(p), templateId: p.templateId || 'custom', apptId: p.appointmentId || null, warn, blocked: gaps.length ? `This text is missing ${gaps.join(' and ')}. Fix it before sending.` : '' };
+  return { name: fullName(p), phone: d, message: msg, templateName: templateName(p), templateId: p.templateId || 'custom', apptId: p.appointmentId || null, key: (rec && rec.key) || null, patientId: p.patientId || (rec && rec.patientId) || null, warn, blocked: gaps.length ? `This text is missing ${gaps.join(' and ')}. Fix it before sending.` : '' };
 }
 
 
@@ -339,8 +345,15 @@ function paintSchedCount(d) { document.querySelectorAll('.sched-count').forEach(
 
 /* ---------- Diagnostics from the screens (no patient details: only names of parts, sizes, counts) ---------- */
 const uiLog = (what, info) => { try { window.api.diagUi(what, info); } catch {} };
-window.addEventListener('error', (e) => uiLog('error', { msg: String(e.message || '').slice(0, 100), at: `${String(e.filename || '').split('/').pop()}:${e.lineno}` }));
-window.addEventListener('unhandledrejection', (e) => uiLog('error', { msg: String((e.reason && e.reason.message) || e.reason || '').slice(0, 100), kind: 'promise' }));
+// Errors say where (file:line), on which screen and after which button (ids only), so they can be found.
+let lastBtn = '';
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button[id], [data-view], [data-f], [data-t]'); if (b) lastBtn = (b.id || (b.dataset.view && 'nav:' + b.dataset.view) || (b.dataset.f && 'filter:' + b.dataset.f) || (b.dataset.t && 'tab:' + b.dataset.t) || '').slice(0, 40); }, true);
+const errWhere = (err) => { const m = String((err && err.stack) || '').split('\n').map((l) => l.match(/([\w.-]+\.js):(\d+)/)).find(Boolean); return m ? `${m[1]}:${m[2]}` : ''; };
+const ctx = () => ({ screen: typeof view === 'string' ? view : '', last: lastBtn });
+window.addEventListener('error', (e) => { if (e.message && /^ResizeObserver loop/.test(e.message)) return; uiLog('error', { msg: String(e.message || '').slice(0, 100), at: `${String(e.filename || '').split('/').pop()}:${e.lineno}`, ...ctx() }); });
+window.addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.quiet) return; uiLog('error', { msg: String((e.reason && e.reason.message) || e.reason || '').slice(0, 100), kind: 'promise', at: errWhere(e.reason), ...ctx() }); });
+// The screen and the real state disagree (sent but still shown, counts that don't add up): logged, ids and counts only.
+const uiMismatch = (where, what) => uiLog('mismatch', { where, what: String(what).slice(0, 90) });
 try {
   const mq = (q) => window.matchMedia(q).matches;
   uiLog('display', { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, reduceMotion: mq('(prefers-reduced-motion: reduce)'), dark: mq('(prefers-color-scheme: dark)') });

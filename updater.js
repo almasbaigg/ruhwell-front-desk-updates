@@ -73,8 +73,9 @@ mv "$2" "$2.old" || { open "$2"; exit 1; }
 mv "$3" "$2" || { mv "$2.old" "$2"; open "$2"; exit 1; }
 open "$2"
 i=0; while [ $i -lt 180 ]; do grep -qx "$5" "$4" 2>/dev/null && { rm -rf "$2.old"; exit 0; }; sleep 1; i=$((i+1)); done
+[ -d "$2.old" ] || exit 0
 pkill -f "$2/Contents/MacOS/" 2>/dev/null; sleep 2
-rm -rf "$2"; mv "$2.old" "$2"; open "$2"`;
+mv "$2" "$2.bad" && mv "$2.old" "$2" && rm -rf "$2.bad"; open "$2"`;
 function macSwapAndRestart() {
   try { fs.rmSync(okNote(), { force: true }); } catch {}
   require('child_process').spawn('/bin/sh', ['-c', SWAP, 'rfd-update', String(process.pid), appBundle(), macReady.app, okNote(), macReady.version], { detached: true, stdio: 'ignore' }).unref();
@@ -84,8 +85,9 @@ function macSwapAndRestart() {
 function reportHealthy() {
   if (process.platform !== 'darwin' || !app.isPackaged) return;
   setTimeout(() => {
+    // Only the swap script removes the old copy (after it sees this note), so the old app is never gone before
+    // the new one has proved it runs. (Before 3.9.3 this also deleted it, even if the note couldn't be written.)
     try { fs.writeFileSync(okNote(), app.getVersion()); } catch {}
-    setTimeout(() => { try { fs.rmSync(appBundle() + '.old', { recursive: true, force: true }); } catch {} }, 10000);
   }, 60000);
 }
 

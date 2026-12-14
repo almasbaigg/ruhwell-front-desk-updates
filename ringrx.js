@@ -36,7 +36,9 @@ function keep(pid, tokens, username, password) {
   });
 }
 
-async function login(pid, username, password, otp) {
+async function login(pid, username, password, otp, g0) {
+  if (g0 === undefined) gen[pid] = (gen[pid] || 0) + 1;   // a sign-in the user started replaces anything older
+  const g = g0 !== undefined ? g0 : gen[pid] || 0;
   delete meCache[pid];   // a new sign-in never reuses the previous account's identity
   const body = { username, password };
   if (otp) body.otp = otp;
@@ -44,6 +46,7 @@ async function login(pid, username, password, otp) {
   if (r.status === 423) throw new RingRxError('Enter the 6-digit code from your authenticator.', 'OTP_REQUIRED');
   if (r.status === 401) throw new RingRxError('That username or password (or code) is incorrect.', 'BAD_LOGIN');
   if (!r.ok || !r.data?.access_token) throw new RingRxError(`RingRx sign-in failed (${r.status}).`, 'FAILED');
+  if (stale(pid, g)) throw new RingRxError('Signed out of RingRx.', 'SIGNED_OUT');
   keep(pid, r.data, username, password);
   return { username };
 }
@@ -56,18 +59,23 @@ function token(pid) {
   if (!inflight[pid]) inflight[pid] = refreshAccess(pid).finally(() => { delete inflight[pid]; });
   return inflight[pid];
 }
+// Sign-out generation: a refresh or sign-in that started before a sign-out never saves anything after it.
+const gen = {};
+const stale = (pid, g) => (gen[pid] || 0) !== g;
 async function refreshAccess(pid) {
+  const g0 = gen[pid] || 0;
   const saved = store.ringrx.get(pid);
   if (saved && saved.needsCode) throw new RingRxError('RingRx needs a verification code. Sign in again in Settings.', 'SIGNED_OUT');
   if (!saved?.refreshToken) throw new RingRxError('Sign in to RingRx first.', 'SIGNED_OUT');
   let r;
   try { r = await post('/auth/refresh', { refresh_token: saved.refreshToken }); }
   catch { throw new RingRxError("Can't reach RingRx right now.", 'OFFLINE'); }   // offline is not signed out
+  if (stale(pid, g0)) throw new RingRxError('Signed out of RingRx.', 'SIGNED_OUT');
   if (r.ok && r.data?.access_token) { keep(pid, r.data); return cache[pid].access; }
   if (r.status >= 500 || r.status === 429) throw new RingRxError("RingRx isn't answering right now.", 'OFFLINE');
   // The token really expired: sign back in once with the saved sign-in (never retried, so it can't lock anything).
   if (saved.password && saved.username) {
-    try { await login(pid, saved.username, saved.password); return cache[pid].access; }
+    try { await login(pid, saved.username, saved.password, undefined, g0); return cache[pid].access; }
     catch (e) {
       // Only a definite "wrong password / needs a code" ends the sign-in. A dropped connection keeps everything saved.
       if (e.code !== 'BAD_LOGIN' && e.code !== 'OTP_REQUIRED') throw new RingRxError("Can't reach RingRx right now.", 'OFFLINE');
@@ -100,12 +108,19 @@ function normalize(phone) {
 // A send whose answer never arrived (connection dropped, timeout, server error) may still have gone out.
 // Before reporting anything, look in RingRx's sent texts: if it's there it was sent; if not, say we couldn't
 // confirm it, so nobody blindly sends it twice.
-async function sendSms(pid, to, message) {
+const STOP_WORDS = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|optout|opt out|revoke)\s*[.!]?\s*$/i;
+// beforePost: called right before the text is handed to RingRx (after sign-in and the history read, which can take a
+// while). It re-checks do-not-text, STOP and sending hours at that moment and throws if the text mustn't go.
+async function sendSms(pid, to, message, beforePost) {
   const num = normalize(to), started = Date.now();
   // Sign-in first, outside the "maybe sent" handling: a sign-in problem means nothing was sent (a clear failure).
   const auth = await token(pid);
-  let ids0 = null;   // texts already in RingRx before this send, so an older identical text can't count as this one
-  try { const l0 = await messages(pid, new Date(started - 10 * 60000).toISOString()); ids0 = new Set((l0 || []).map((m) => m.id)); } catch {}
+  let ids0 = null, l0 = null;   // texts already in RingRx before this send, so an older identical text can't count as this one
+  try { l0 = await messages(pid, new Date(started - 10 * 60000).toISOString()); ids0 = new Set((l0 || []).map((m) => m.id)); } catch {}
+  // A STOP that arrived in the last few minutes and hasn't been processed yet still counts.
+  const d = String(num).replace(/\D/g, '').slice(-10);
+  if ((l0 || []).some((m) => m.inbound && m.phone === d && STOP_WORDS.test(m.body))) throw new RingRxError('This number replied STOP. Nothing was sent.', 'DNT');
+  if (beforePost) beforePost();
   let r;
   try { r = await post('/messaging/send_message', null, auth, { to: num, message }, 30000); }
   catch { r = null; }
@@ -152,8 +167,8 @@ const digits10 = (v) => { const d = String(v || '').replace(/\D/g, ''); return d
 //   /voicemails?message_folder=inbox|sent      texts (message_type "message") and voicemails ("voicemail")
 //   /cdrs?startDate=DD-MM-YYYY&endDate=...     call log (direction inbound / outbound / internal)
 const meCache = {};
-async function me(pid) {
-  if (meCache[pid] && Date.now() - meCache[pid].at < 30 * 60000) return meCache[pid].v;
+async function me(pid, fresh) {
+  if (!fresh && meCache[pid] && Date.now() - meCache[pid].at < 30 * 60000) return meCache[pid].v;
   const m = await get(pid, '/myphones');
   const v = {
     name: m.name || '', extension: String(m.extension || ''), username: String(m.username || ''),
@@ -264,7 +279,7 @@ async function voicemailAudio(pid, id, media) {
   return { error: why.join('; ') || 'no audio' };   // reason only (status/type), for the activity log
 }
 
-function logout(pid) { delete cache[pid]; delete meCache[pid]; store.ringrx.clear(pid); }   // forget the old account's identity and number too
+function logout(pid) { gen[pid] = (gen[pid] || 0) + 1; delete cache[pid]; delete meCache[pid]; delete inflight[pid]; store.ringrx.clear(pid); }   // forget the old account's identity and number too
 
 // RingRx gives voicemail length in milliseconds (a 16 s message comes back as 16128).
 function vmSeconds(d) { const n = Number(d) || 0; return Math.round(n >= 1000 ? n / 1000 : n); }
@@ -281,4 +296,4 @@ async function markRead(pid, ids) {
   }
   return done;
 }
-module.exports = { markRead, keepFresh, voicemailAudio, login, sendSms, status, logout, normalize, sendingNumber, alertNumber, me, contacts, messages, calls, RingRxError };
+module.exports = { token, markRead, keepFresh, voicemailAudio, login, sendSms, status, logout, normalize, sendingNumber, alertNumber, me, contacts, messages, calls, RingRxError };

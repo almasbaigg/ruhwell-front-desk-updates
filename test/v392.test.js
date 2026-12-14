@@ -3,7 +3,6 @@
 //    transition and keyframe; components.css and screens/*.css hold layout only.
 //  - feature code (renderer/js) doesn't set its own colours, shadows or animations;
 //  - !important can't grow outside theme/motion (the existing ones are counted and can only go down).
-// Plus the 3.9.2 fixes: Texts box clears after sending, To Do email count, schedule Changes, Tracking.
 const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const ORDER = R('renderer/styles/ORDER').trim().split(/\r?\n/).map((x) => x.trim()), html = R('renderer/index.html');
@@ -33,7 +32,7 @@ for (const f of ORDER) {
   }
 }
 // !important outside theme/motion: counted per file, may only go down.
-const IMPORTANT_MAX = { 'components.css': 32, 'screens/shell.css': 29, 'screens/today.css': 96, 'screens/schedule.css': 14, 'screens/messages.css': 15, 'screens/emails.css': 7, 'screens/calls.css': 9, 'screens/faxes.css': 5, 'screens/rx.css': 10, 'screens/patients.css': 5, 'screens/history.css': 4, 'screens/settings.css': 11 };
+const IMPORTANT_MAX = {'components.css': 12, 'screens/shell.css': 18, 'screens/today.css': 17, 'screens/schedule.css': 4, 'screens/messages.css': 1, 'screens/emails.css': 2, 'screens/patients.css': 3, 'screens/settings.css': 10};
 for (const f of ORDER) { if (f === 'theme.css' || f === 'motion.css') continue; const n = (R('renderer/styles/' + f).match(/!important/g) || []).length; assert.ok(n <= (IMPORTANT_MAX[f] || 0), `${f}: ${n} !important (max ${IMPORTANT_MAX[f] || 0}); fix the order or the selector instead`); }
 
 // Feature code doesn't style itself: no inline colours, shadows or animations, except the few known places
@@ -46,17 +45,5 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'renderer/js'))) {
 }
 assert.ok(fs.existsSync(path.join(__dirname, '..', 'renderer/styles/README.md')), 'styles/README.md explains the rules');
 
-// --- 3.9.2 fixes ---
-const tx = R('renderer/js/texts.js'), gm = R('gmailapi.js'), main = R('main.js'), sch = R('renderer/js/schedule.js'), trk = R('tracking.js'), pre = R('preload.js');
-assert.ok(/clearBox\(\);\s*await window\.api\.markDone|clearBox = \(\) => \{ p\.text = ''; const ta = \$\('tx-pane'\)\.querySelector\('textarea'\); if \(ta\) \{ ta\.value = ''/.test(tx), 'Texts: the box itself is emptied after a text goes out');
-assert.ok(/todo = want\.filter\(\(m\) => m\.unread \|\| \(m\.labels \|\| \[\]\)\.includes\('STARRED'\)\)/.test(gm), 'Emails To Do: unread or starred, like Gmail');
-assert.ok(/function clearChangesFor/.test(main) && /clearChangesFor\(res\.filter\(\(r\) => r\.ok\)/.test(main), 'a sent text clears that patient\'s schedule change');
-assert.ok(/paintDayChanges/.test(sch) && /id="day-changes"/.test(html), 'Schedule page has its Changes list');
-assert.ok(/streak >= 3/.test(main), 'contacts read stops after 3 letters in a row fail');
-assert.ok(/waiting-for-network/.test(R('rxnt-reader.js')) && /trace\.push\('retry'\)/.test(R('rxnt-reader.js')), 'RxNT quiet sign-in waits for the network and retries once');
-assert.ok(/data-view="tracking"/.test(html) && /trackGet/.test(pre) && /'track:get'/.test(main), 'Tracking section wired');
-assert.ok(/store\.raw\.writeSecure\(FILE/.test(trk) && !/console\.|diag\(/.test(trk), 'tracking data is encrypted and never logged');
-assert.ok(/tracking: tracking\.get\(\)/.test(R('backups.js')), 'tracking is in backups');
-assert.ok(/msg call/.test(main) && !/uploadData[^;]*diag\([^)]*raw/.test(main), 'portal message call: address and field names only');
-// Tracking logic: the first one is the courtesy, the rest are charges.
+// The 3.9.2/3.9.3 fixes are tested by what they do, in test/v393.test.js.
 console.log('v392 ok');

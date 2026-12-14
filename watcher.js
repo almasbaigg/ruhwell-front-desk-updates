@@ -108,12 +108,12 @@ async function check({ silent = false } = {}) {
     for (const [id, a] of Object.entries(prevSnap)) if (suspect.has(a.date) && !cur[id]) cur[id] = a;   // keep what we knew
     const events = state.snapshot ? diff(prevSnap, cur, state.range, range) : [];
     // Cancellations and removals must be seen twice, a few minutes apart, before anyone hears about them.
-    const isCx = (e) => e.kind === 'cancelled' || e.kind === 'noshow';
+    const isCx = (e) => e.kind === 'cancelled';   // a no-show stays a no-show even if a new visit is booked (review 3 #26)
     const covered = (e) => { const d = e.appt.date || String(e.appt.start || '').slice(0, 10); return !d || (d >= range.from && d <= range.to); };
     const stillTrue = (e) => { if (!covered(e)) return false; const a = cur[e.appt.appointmentId]; return e.removed ? !a : !!a && (e.kind === 'noshow' ? isNoShow(a) : isCancel(a)); };
     // Same-day/next-day changes confirm on the next read; later visits wait 20 minutes, because staff usually
     // cancel and rebook in one go and that should arrive as one "rescheduled", not two alerts.
-    const hold = (e) => { const d = (new Date(new Date(e.appt.start).toDateString()) - new Date(new Date().toDateString())) / 864e5; return d <= 1 ? 90000 : 20 * 60000; };
+    const hold = (e) => { const cal = (v) => { const x = new Date(v); return Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5; }; const d = cal(e.appt.start) - cal(Date.now()); return d <= 1 ? 90000 : 20 * 60000; };   // calendar days (clock changes)
     // A visit that vanished outright (RxNT normally keeps cancelled visits, marked Canceled) is more likely a bad
     // read, so it must still be gone on at least 3 reads, 10+ minutes apart in total, even on a one-visit day.
     const still = (state.pending || []).filter((p) => stillTrue(p.e)).map((p) => ({ ...p, n: (p.n || 1) + 1 }));   // n = reads it has held true
@@ -147,7 +147,7 @@ async function check({ silent = false } = {}) {
       out.push({ kind: 'rescheduled', appt: nw.appt, text: `${name(nw.appt)} rescheduled from ${when(from.appt.start)} to ${when(nw.appt.start)}` });
     }
     // Back after a gap (signed out, offline, asleep): changes found now are labeled so nobody thinks they just happened.
-    const gap = state.lastOkAt ? Date.now() - new Date(state.lastOkAt) : 0;
+    const lastRead = state.lastReadAt || state.lastOkAt, gap = lastRead ? Date.now() - new Date(lastRead) : 0;   // since the last read that got through, even an incomplete one
     if (gap > 30 * 60000) out = out.map((e) => (e.kind === 'correction' ? e : { ...e, late: true, text: `While disconnected: ${e.text}` }));
     const stamped = out.map((e) => ({ ...e, at: new Date().toISOString(), id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }));
     // A visit cancelled earlier and now rebooked at the same time: if that cancellation was already reported,
@@ -160,11 +160,17 @@ async function check({ silent = false } = {}) {
     // The same news about the same appointment is never listed twice (e.g. a visit that dropped out of one read
     // and came back): an earlier alert of that kind for that appointment from the last week wins.
     const weekAgo = Date.now() - 7 * 864e5;
-    const seenNews = new Set((state.alerts || []).filter((o) => o.appt && o.appt.appointmentId && new Date(o.at || 0) > weekAgo).map((o) => `${o.kind}|${o.appt.appointmentId}`));
-    for (const e of stamped) if (e.appt && e.appt.appointmentId && ['new', 'cancelled', 'noshow', 'rescheduled'].includes(e.kind) && seenNews.has(`${e.kind}|${e.appt.appointmentId}`)) e.dup = true;
+    // Same news = same kind, same appointment, same time; a later move (new time) or a cancellation after the visit
+    // was put back on the schedule is new news and shows.
+    const newsKey = (o) => `${o.kind}|${o.appt.appointmentId}|${o.kind === 'rescheduled' ? o.appt.start : ''}`;
+    const recent = (state.alerts || []).filter((o) => o.appt && o.appt.appointmentId && new Date(o.at || 0) > weekAgo);
+    const reset = new Map(); for (const o of recent) if (['backon', 'correction', 'rebooked'].includes(o.kind)) reset.set(String(o.appt.appointmentId), Math.max(reset.get(String(o.appt.appointmentId)) || 0, new Date(o.at).getTime()));
+    const seenNews = new Set(recent.filter((o) => !(reset.get(String(o.appt.appointmentId)) > new Date(o.at).getTime())).map(newsKey));
+    for (const e of stamped) if (e.appt && e.appt.appointmentId && ['new', 'cancelled', 'noshow', 'rescheduled'].includes(e.kind) && seenNews.has(newsKey(e))) e.dup = true;
     for (let i = stamped.length - 1; i >= 0; i--) if (stamped[i].dup) stamped.splice(i, 1);
-    store.watchState.set({ lastOkAt: new Date().toISOString(), snapshot: cur, range, pending, suspect: Object.fromEntries(Object.entries(strikes).filter(([d]) => suspect.has(d))), alerts: [...stamped, ...(state.alerts || [])].slice(0, 500), unread: (state.unread || 0) + stamped.filter((e) => !e.quiet).length });
-    lastRun = new Date().toISOString(); lastError = null;
+    // An incomplete read (part of the schedule didn't load) isn't a good read: the last good time doesn't move.
+    store.watchState.set({ lastOkAt: partial.length ? state.lastOkAt || null : new Date().toISOString(), snapshot: cur, lastReadAt: new Date().toISOString(), range, pending, suspect: Object.fromEntries(Object.entries(strikes).filter(([d]) => suspect.has(d))), alerts: [...stamped, ...(state.alerts || [])].slice(0, 500), unread: (state.unread || 0) + stamped.filter((e) => !e.quiet).length });
+    lastRun = new Date().toISOString(); lastError = partial.length ? "part of the schedule didn't load" : null;
     if (stamped.length) { onEvent({ type: 'alerts', events: stamped }); if (!silent) deliver(stamped); }
     if (pending.length || suspect.size) { clearTimeout(recheck); recheck = setTimeout(() => check(), 3 * 60000); }   // confirm soon
     if (partial.length) return { error: "part of the schedule (Availability view) didn't load", events: stamped.length };
@@ -200,7 +206,9 @@ function tierOf(e) {
   if (e.kind === 'rx') return 'now';
   if (e.kind === 'soon') return 'now';
   if (SCHEDULE_KINDS.includes(e.kind) && e.appt && e.appt.start) {
-    const days = (new Date(new Date(e.appt.start).toDateString()) - new Date(new Date().toDateString())) / 864e5;
+    // Calendar days, not hours: the night the clocks change has 23 or 25 hours, and tomorrow must still be tomorrow.
+    const day = (d) => { const x = new Date(d); return Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5; };
+    const days = day(e.appt.start) - day(Date.now());
     if (days >= 0 && days <= 1) return 'now';
   }
   return 'soon';

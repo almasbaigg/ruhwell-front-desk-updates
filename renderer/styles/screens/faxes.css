@@ -1,6 +1,5 @@
 /* SCREEN: faxes — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-
 .fx-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;flex:1;min-height:0;padding:12px 16px 16px}
 .fx-prev{min-height:0;overflow:hidden}
 .fx-noprev{padding:24px;display:grid;gap:10px;justify-items:start}
@@ -20,7 +19,7 @@
 .fx-tools .icon-btn{width:28px;height:28px}
 .fx-pages{flex:1;overflow:auto;display:grid;justify-items:center;gap:12px;padding:12px}
 .fx-pages canvas{max-width:none}
-.fx-chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 6px 10px}
+.fx-chips{gap:6px;padding:4px 6px 10px}
 .fx-chips button{padding:4px 10px}
 .fx-chips em{margin-left:2px}
 .fx-cat-tag{padding:1px 7px;margin-right:6px}
@@ -43,7 +42,7 @@
 .fx-sheet { position: absolute; top: 10px; right: 16px; bottom: 16px; width: 340px; display: flex; flex-direction: column; padding: 14px 16px 16px; transform: translateX(calc(100% + 24px)); pointer-events: none; z-index: 3; }
 .fx-sheet.open { transform: none; pointer-events: auto; }
 .fx-sheet .fx-side { flex: 1; }
-.fx-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.fx-chips { overflow-x: auto; scrollbar-width: none; }
 .fx-chips::-webkit-scrollbar { display: none; }
 .fx-chips button { white-space: nowrap; flex: none; }
 .fx-times { display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -51,7 +50,7 @@
 .fx-sheet .fx-q { padding-right: 36px; margin-top: 4px; }
 #view-faxes .split.comms { grid-template-columns: 330px minmax(0, 1fr); }
 #view-faxes .split.comms { grid-template-columns: minmax(330px, 380px) minmax(0, 1fr); }
-.fx-chips { display: flex !important; flex-wrap: wrap !important; gap: 6px; margin: 10px 0 4px; overflow: visible !important; }
+.fx-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; overflow: visible; }
 .fx-chips button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; white-space: nowrap; flex: none; }
 .fx-chips button:hover { transform: translateY(-1px); }
 .fx-found { display: grid; gap: 1px; padding: 10px 12px; margin-bottom: 10px; }
@@ -65,7 +64,7 @@
 .fx-field { display: grid; gap: 4px; margin: 8px 0; }
 #fx-pane > .fx-head { position: relative; z-index: 6; }
 .fx-nomatch{display:grid;gap:4px;padding:12px 14px;margin-bottom:10px}
-#fx-list { overflow-x: hidden !important; }
-#fx-refresh { display: none !important; }
+#fx-list { overflow-x: hidden; }
+#fx-refresh { display: none; }
 #fx-sub:empty[data-acct]::after { content: attr(data-acct); }
 #fx-sub:empty:not([data-acct])::after { content: 'Doximity'; }

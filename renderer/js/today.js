@@ -2,11 +2,13 @@ let todayFaxes = [];
 const FAX_IC = '<svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v6H7z"/></svg>';
 let todayHadItems = false;
 // Done on Today: one click counts once; if saving fails the row comes back and says so.
+const recentlyDone = new Map();   // key → when it was marked done here (to notice one that comes back)
 async function markTodayDone(it, btn, row) {
   if (btn.disabled) return; btn.disabled = true; btn.classList.add('ticked'); row.classList.add('leaving');
   const doIt = it.done || (() => window.api.snooze(it.key, DONE_HERE()));   // "Done here": hidden until it changes in RxNT
   let ok = true; try { const r = await doIt(); if (r === false || (r && r.error)) ok = false; } catch { ok = false; }
   if (!ok) { btn.disabled = false; btn.classList.remove('ticked'); row.classList.remove('leaving'); toast("Couldn't mark that done. It's still on your list."); return; }
+  if (it.key) recentlyDone.set(it.key, Date.now());
   bumpDone(); setTimeout(() => { laneForce = true; loadToday(); }, 320);
   if (it.key) toast(it.done ? 'Marked done' : 'Dismissed here. Still open in RxNT.', async () => { if (it.done) await window.api.undoDone(it.key); else await window.api.snooze(it.key, 0); bumpDone(-1); (laneForce = true, loadToday()); });
 }   // so clearing the last item gets a small celebration, but opening to an empty list doesn't
@@ -52,6 +54,7 @@ function urgency(i) {
 
 // Shortens at a word boundary and says so with …
 const clip = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); if (s.length <= n) return s; const c = s.slice(0, n); return c.slice(0, Math.max(c.lastIndexOf(' '), n - 15)).replace(/[\s,.;:–-]+$/, '') + '…'; };
+const hk = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };   // short, one-way
 const DONE_HERE_MIN = 2 * 365 * 864e5, DONE_HERE = () => Date.now() + 10 * 365 * 864e5;
 async function gatherToday() {
   const today = ymd(), tomorrow = addDays(today, 1);
@@ -89,11 +92,16 @@ async function gatherToday() {
   }
   // Prescriptions needing action in RxNT (pended for the prescriber, refill requests, failed sends)
   // Time-sensitive: they show how long they've waited; Schedule II ones say they need Dr. Baig.
-  for (const r of rx.items || []) items.push({ key: `rx:${r.kind}:${r.patient}:${r.med || ''}`, lane: 'rxnt', doneHere: true, rxItem: r, sec: 'rx', at: r.at || new Date().toISOString(), kind: 'rx', icon: I.pill, title: r.patient || 'Patient',
+  // Keys for RxNT items name this one request (what, who, when it came in), hashed so no name is saved with them.
+  for (const r of rx.items || []) { const k = 'rx:' + hk([r.kind, r.patient, r.med || '', r.at || ''].join('|')), old = `rx:${r.kind}:${r.patient}:${r.med || ''}`;
+    if (snoozed[old] && !snoozed[k]) { snoozed[k] = snoozed[old]; window.api.snooze(k, snoozed[old]); window.api.snooze(old, 0); } r._k = k; }
+  for (const r of rx.items || []) items.push({ key: r._k, lane: 'rxnt', doneHere: true, rxItem: r, sec: 'rx', at: r.at || new Date().toISOString(), kind: 'rx', icon: I.pill, title: r.patient || 'Patient',
     tag: r.c2 ? 'Schedule II' : { refill: 'Refill request', pending: 'Pending Rx', failed: 'Failed to send' }[r.kind],
     sub: [r.c2 && 'Needs Dr. Baig', r.at && `waiting ${waitLabel(r.at)}`, r.med, r.pharmacy].filter(Boolean).join(' · ') || r.detail || 'Waiting in RxNT', action: ['Open in RxNT', () => window.api.openRxnt(), 'link'], open: (it) => { go('rx'); focusRx(it.title); } });
   // Duplicate-charge flags (same as the RxNT page's Billing list).
-  for (const f of rx.flags || []) items.push({ key: `flag:${f.patient}:${f.payments.map((p) => p.amount + '@' + p.date).join(',')}`, lane: 'rxnt', doneHere: true, urg: 'amber', sec: 'rx', at: new Date().toISOString(), kind: 'rx', icon: I.check, title: f.patient, tag: 'Review payment',
+  for (const f of rx.flags || []) { const old = `flag:${f.patient}:${f.payments.map((p) => p.amount + '@' + p.date).join(',')}`, k = 'flag:' + hk(old);
+    if (snoozed[old] && !snoozed[k]) { snoozed[k] = snoozed[old]; window.api.snooze(k, snoozed[old]); window.api.snooze(old, 0); } f._k = k; }
+  for (const f of rx.flags || []) items.push({ key: f._k, lane: 'rxnt', doneHere: true, urg: 'amber', sec: 'rx', at: new Date().toISOString(), kind: 'rx', icon: I.check, title: f.patient, tag: 'Review payment',
     sub: `Charged twice in 2 days: ${f.payments.map((p) => '$' + p.amount).join(' + ')}`, action: ['Open in RxNT', () => window.api.openRxnt('billing'), 'link'], open: (it) => { go('rx'); focusRx(it.title); } });
   // RxNT To-Do, only the critical ones and only when there's something
   const rc = rx.counts || {};
@@ -175,6 +183,10 @@ async function gatherToday() {
   // Color by urgency (red: now, amber: today, green: when you can), hide snoozed, red first.
   // Later hides an item until its time; "Done here" (a snooze years ahead) hides it until it changes in RxNT
   // (its key includes what it says, e.g. the count), since some RxNT items can't be cleared from this app.
+  // "Done here" on an RxNT item lasts while RxNT still shows it: once a good RxNT read no longer has it, the
+  // dismissal goes, so a new request that looks the same is never hidden.
+  if (rx && !rx.error && rx.at && rx.available !== false && Array.isArray(rx.items)) { const have = new Set(items.map((i) => i.key));
+    for (const [k, t] of Object.entries(snoozed)) if (/^(rx|flag|todo):/.test(k) && t > Date.now() + DONE_HERE_MIN && !have.has(k)) { delete snoozed[k]; window.api.snooze(k, 0); } }
   const visible = items.filter((i) => !(i.key && snoozed[i.key]));
   const later = items.filter((i) => i.key && snoozed[i.key] && snoozed[i.key] < Date.now() + DONE_HERE_MIN).map((i) => ({ ...i, until: snoozed[i.key] })).sort((a, b) => a.until - b.until);
   visible.forEach((i) => { const L = i.key && laterN && laterN[i.key]; if (L) i.laterN = L.n;
@@ -245,7 +257,7 @@ let msgTab = null, lnSwPrev = null;   // Messages lane: 'text' or 'portal' (null
 const LANE_BADGE = { calls: 'nb-calls', texts: 'nb-texts', faxes: 'nb-faxes', rxnt: 'nb-rx', emails: 'nb-emails' };
 // Rough minutes each kind of item takes, for "about 15 min to catch up" (rounded so it feels doable).
 const MINS = { call: 3, text: 2, email: 3, fax: 1.5, rx: 2, portal: 2, change: 2, batch: 3, fix: 2 };
-let laneForce = false, laneCounts = null, todayLater = [], laneHold = null, lanePending = null;
+let laneForce = false, laneCounts = null, todayLater = [], laneHold = null, lanePending = null, laneGen = 0;
 function laneCountsFrom(d) {
   const by = {}; for (const L of LANES_ALL) by[L.k] = d.items.filter((i) => i.lane === L.k && !i.info).length;   // info lines (spam count, other emails) never count
   // Emails: everything in the inbox (not only the newest few shown), less what's on Later.
@@ -254,7 +266,6 @@ function laneCountsFrom(d) {
   by.portal = d.items.filter((i) => i.chan === 'portal' && !i.info).length; by.textsOnly = (by.texts || 0) - by.portal;
   return by;
 }
-const aboutMins = (m) => (m <= 0 ? '' : m < 5 ? 'a few minutes' : m < 60 ? `about ${Math.round(m / 5) * 5} min` : `about ${Math.floor(m / 60)} h${Math.round((m % 60) / 15) * 15 ? ` ${Math.round((m % 60) / 15) * 15} min` : ''}`);
 function paintToday(d, doneN) {
   const counts = laneCountsFrom(d); laneCounts = { at: Date.now(), ...counts };
   for (const L of LANES_ALL) navBadge(LANE_BADGE[L.k], counts[L.k]); msgCounts.texts = counts.textsOnly; msgCounts.portal = counts.portal; paintMsgSwitch();
@@ -265,8 +276,10 @@ function paintToday(d, doneN) {
   // Lanes repaint only when the mouse isn't over them (nothing moves under your cursor); a waiting repaint runs on leave.
   const lanesEl = $('today-lanes');
   try { paintRxPanel(d, counts); } catch (e) { console.error(e); }
-  if (lanesEl.matches(':hover') && lanesEl.dataset.ready && !laneForce) { lanePending = () => paintLanes(d, counts); clearTimeout(laneHold); laneHold = setTimeout(() => { if (lanePending) { const f = lanePending; lanePending = null; f(); } }, 20000); }
-  else paintLanes(d, counts);
+  // Every paint has a number; a held paint runs only if nothing newer was drawn meanwhile (a done item never comes back).
+  const gen = ++laneGen;
+  if (lanesEl.matches(':hover') && lanesEl.dataset.ready && !laneForce) { lanePending = () => { if (gen === laneGen) paintLanes(d, counts); }; clearTimeout(laneHold); laneHold = setTimeout(() => { if (lanePending) { const f = lanePending; lanePending = null; f(); } }, 20000); }
+  else { lanePending = null; clearTimeout(laneHold); paintLanes(d, counts); }
   laneForce = false;
   paintNext(d);
   paintLaterLine();
@@ -348,6 +361,8 @@ function paintLanes(d, counts) {
       <button class="ln-more" data-view="${view}" data-n="${shown}">View all ${shown} →</button></section>`;
   }));
   morphLanes(el, html);
+  // Something marked done in the last 2 minutes that's on screen again: the screen and the real state disagree.
+  for (const [k, at] of recentlyDone) { if (Date.now() - at > 120000) { recentlyDone.delete(k); continue; } if (el.querySelector(`.ln-item[data-key="${CSS.escape(k)}"]`)) { recentlyDone.delete(k); uiMismatch('today', 'done item shown again'); } }
   requestAnimationFrame(fitLanes);
   if (first && !reduce) el.classList.add('enter');
   el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => goTodo(b.dataset.view)));
@@ -447,8 +462,6 @@ function fitLanes() {
 }
 addEventListener('resize', () => { if (view === 'today') requestAnimationFrame(fitLanes); });
 // How many items a lane shows so Today fits one window: more on tall screens, fewer when lanes wrap to two rows.
-function laneCap(nBusy) { const w = ($('today-lanes').clientWidth || innerWidth), perRow = Math.max(1, Math.floor((w + 14) / (184 + 14))), rows = Math.ceil(nBusy / perRow);
-  const h = innerHeight; return rows > 1 ? 2 : h >= 1050 ? 4 : h >= 860 ? 3 : 2; }
 // Cleared lanes next to each other stack into one small column (in their place), so busy lanes get the width.
 function groupChips(parts) { let out = '', run = []; const flush = () => { if (run.length) out += `<div class="chip-stack">${run.join('')}</div>`; run = []; };
   for (const p of parts) { if (p.startsWith('<button class="lane-chip')) run.push(p); else { flush(); out += p; } } flush(); return out; }
@@ -577,7 +590,6 @@ function sendList(groups, d, dayItems) {
     const a = r.querySelector('.act'); if (a) a.onclick = () => { closeModal(); setTimeout(() => it.action[1](it), 200); };
     const dn = r.querySelector('.dn'); if (dn) dn.onclick = (e) => { markTodayDone(it, e.currentTarget, r); r.classList.add('leaving'); setTimeout(() => { r.remove(); if (!$('modal').querySelector('.dl-item')) { closeModal(); loadToday(); } }, 160); }; });
 }
-function paintVisits() {}   // replaced by Your Day (paintDay)
 
 // One line before each visit: what's still open for this patient, and when they were last seen.
 let todayItems = [], todaySync = null;
@@ -605,28 +617,6 @@ function visitBrief(v) {
 
 // The day as a strip: each visit its own block (colored by status), hour ticks, a "now" line, and free time
 // labeled only when it's 30 minutes or more. Cancelled and moved visits are left out. Hidden when there's nothing to show.
-function timeStrip(td) {
-  const live = td.filter((v) => category(v) !== 'cancelled'); if (!live.length) return '';
-  const S = settings.sync || {}, base = parseYmd(ymd()), at = (hm) => { const [h, m] = hm.split(':').map(Number); const d = new Date(base); d.setHours(h, m, 0, 0); return d.getTime(); };
-  const endOf = (v) => (v.end ? new Date(v.end).getTime() : new Date(v.start).getTime() + 30 * 60000);
-  const from = Math.min(at(S.busyStart || '08:00'), new Date(live[0].start).getTime()), to = Math.max(at(S.busyEnd || '17:00'), Math.max(...live.map(endOf)));
-  const span = to - from, pct = (t) => ((t - from) / span) * 100, now = Date.now();
-  let html = '', cursor = from, gaps = [];
-  for (const v of live) {
-    const s = new Date(v.start).getTime(), e = endOf(v);
-    if (s - cursor >= 30 * 60000) gaps.push([cursor, s]);
-    const st = stateOf(v), cls = st === 'seen' ? 'in' : st === 'confirmed' || v.confirmed ? 'conf' : st === 'notin' ? 'notin' : 'booked';
-    // Colour by status: teal = checked in / now, sage = done, terracotta = started but not checked in, neutral = upcoming.
-    const late = s < now && st !== 'seen' ? ' late' : '', done = st === 'seen' && e < now ? ' done' : '';
-    html += `<button class="ts-b ${cls}${late}${done} ${e < now ? 'past' : s <= now && now < e ? 'live' : ''}" style="left:calc(${pct(s)}% + 1px);width:calc(${Math.max(0.8, pct(e) - pct(s))}% - 2px)" title="${esc(fmtTime(v.start))} · ${esc(fullName(v))} · ${esc(({ seen: 'Checked In', confirmed: 'Confirmed', notin: 'Not Checked In', booked: 'Booked' })[cls === 'conf' ? 'confirmed' : st] || st)}"></button>`;
-    cursor = Math.max(cursor, e);
-  }
-  if (to - cursor >= 30 * 60000) gaps.push([cursor, to]);
-  const labels = gaps.filter(([a, b]) => pct(b) - pct(a) >= 22 && b > now).map(([a, b]) => `<span class="ts-free" style="left:${pct(a)}%;width:${pct(b) - pct(a)}%">${now >= a ? 'Free now' : 'Free'} until ${esc(fmtTime(new Date(b)).replace(':00', ''))}</span>`).join('');
-  const ticks = []; for (let t = Math.ceil(from / 3600e3) * 3600e3; t <= to; t += 3600e3) { const h = new Date(t).getHours(); ticks.push(`<i class="ts-tick" style="left:${pct(t)}%"><em>${h % 12 || 12}</em></i>`); }
-  const marker = now > from && now < to ? `<i class="ts-now" style="left:${pct(now)}%"></i>` : '';
-  return `<div class="timestrip2"><div class="ts-track">${html}${labels}${marker}</div><div class="ts-ticks">${ticks.join('')}</div></div>`;
-}
 
 // Progress: a running count of what's been finished today.
 async function paintDone() {}   // the focus meter shows done today
@@ -647,7 +637,10 @@ setInterval(() => { if (view === 'today') loadToday(); else if (!$('shell').clas
 window.api.onWatch((ev) => {
   if (ev.type === 'alerts') {
     const loud = ev.events.filter((e) => !e.quiet);
-    if (loud.length) toast(loud[0].text + (loud.length > 1 ? ` (+${loud.length - 1} more)` : ''));
+    // Pop-ups never name a patient (same rule as system notifications): what happened and when; names stay in the lists.
+    const safe = (e) => { const L = { new: 'New booking', cancelled: 'Cancellation', noshow: 'No-show', rescheduled: 'Visit moved', rebooked: 'Rebooked', correction: 'Schedule correction', newpatient: 'New patient in RxNT', fax: e.text && /^\d+ new faxes|^New fax/.test(e.text) ? e.text : 'New fax', backon: 'Back on the schedule' }[e.kind] || 'Schedule change';
+      const t = e.appt && e.appt.start ? ` · ${fmtDateShort(e.appt.start)}, ${fmtTime(new Date(e.appt.start))}` : ''; return L + t; };
+    if (loud.length) toast(safe(loud[0]) + (loud.length > 1 ? ` (+${loud.length - 1} more)` : ''));
     if (view === 'today') loadToday(); else refreshTodayBadge();
     if (ev.events.some((e) => e.kind === 'optout' || e.kind === 'confirmed')) window.api.confirmed().then((c) => (confirmed = c));
   }

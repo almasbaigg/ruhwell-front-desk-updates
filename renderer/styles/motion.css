@@ -1,6 +1,5 @@
 /* MOTION — every animation, transition and keyframe in the app, and the reduced-motion rules. Feature work never edits this file. */
 
-
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { opacity: .35; } }
 @keyframes shimmer { to { background-position: -200% 0; } }
@@ -56,7 +55,6 @@ input, select, textarea { transition: border-color .15s, box-shadow .15s; }
 @media (prefers-reduced-motion: reduce){.boot-bar i{animation:none}}
 .fx-loading .spin{animation:sc-spin .9s linear infinite}
 .changes-today summary::before{transition:transform .2s}
-.ts-b{transition:filter .2s}
 .panel.refreshing .scroll { transition: opacity .3s; }
 .side-sync.spin svg { animation: spin 1s linear infinite; }
 .btn { transition: background .15s, border-color .15s, box-shadow .2s, transform .12s; }
@@ -222,7 +220,6 @@ button.ch-who { transition: background .15s; }
 .lanes.enter .lane, .lanes.enter .lane-chip { animation-duration: .2s !important; animation-delay: 0s !important; }
 .lane, .btn, .icon-btn { transition-duration: .1s; transition-timing-function: ease-out; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } }
-.pt-row { transition: background .1s ease-out; }
 .pt-fold .chev { transition: transform .12s ease-out; }
 .dl-item.leaving { transition: opacity .16s ease-out; }
 #send-bar { transition: opacity .2s ease-out; }
@@ -268,7 +265,6 @@ body.timeup-glow::after { animation: glow-beat 4s ease-in-out infinite; }
 @keyframes dc-tap { 0% { box-shadow: 0 0 0 0 rgba(220,120,90,.35); } 100% { box-shadow: 0 0 0 10px rgba(220,120,90,0); } }
 .pt-next { transition: background .2s, border-color .2s; }
 .pt-next span { transition: transform .2s; }
-.pt-row { transition: background .2s, transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s !important; }
 .ln-head .ln-ic, .board4 .panel-head .ph svg { transition: transform .28s cubic-bezier(.3,1.5,.5,1), box-shadow .28s ease; }
 .act-pill .side-sync { transition: transform .35s cubic-bezier(.3,1.4,.5,1), background .2s, box-shadow .2s; }
 .act-pill .side-sync.spin svg { animation: spin 1s linear infinite; }
@@ -340,3 +336,8 @@ details.history { transition: height .3s var(--glide); }
 @keyframes press-out-big { from { scale: .992; } to { scale: 1; } }
 .press-big.is-pressing { animation: press-in-big .1s var(--glide) forwards !important; }
 .press-big.was-pressed { animation: press-out-big .25s var(--glide) both !important; }
+
+/* Reduce Motion (review 2): last, and strong enough to win over menus and popovers that set their own animation. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(#rm-x), *:not(#rm-x)::before, *:not(#rm-x)::after { animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; transition-delay: 0s !important; }
+}

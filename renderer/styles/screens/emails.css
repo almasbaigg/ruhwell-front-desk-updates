@@ -1,6 +1,5 @@
 /* SCREEN: emails — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
 
-
 .em-row { display: grid; gap: 2px; text-align: left; padding: 10px 12px; width: 100%; }
 .em-row .tr-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .em-row .tr-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -59,15 +58,15 @@ button.em-mh { width: 100%; padding: 0; text-align: left; }
 .em-read-head { padding: 20px 26px 12px; }
 .em-thread { padding: 0 22px 28px; }
 .em-msg { padding: 18px 22px 14px !important; margin: 0 auto 14px; max-width: 760px; }
-.em-msg:first-child { padding-top: 18px !important; }
+.em-msg:first-child { padding-top: 18px; }
 .em-mh { padding-bottom: 12px; }
 .em-msg.old .em-mh { padding-bottom: 0; }
-.em-frame { margin: 12px 0 0 0 !important; width: 100% !important; }
-.em-msg .ec-files { margin: 10px 0 0 0 !important; }
+.em-frame { margin: 12px 0 0 0; width: 100% !important; }
+.em-msg .ec-files { margin: 10px 0 0 0; }
 .em-flag { display: inline-block; margin-right: 6px; padding: 0 7px; vertical-align: 1px; }
 #em-pane > :first-child { position: relative; z-index: 6; }
 .em-prev { padding: 12px 16px; margin: 4px 0 10px; max-height: 260px; overflow: auto; }
 .em-prev-subj { padding-bottom: 8px; margin-bottom: 8px; }
-.em-msg.fitting .em-frame { height: 0 !important; }
+.em-msg.fitting .em-frame { height: 0; }
 #em-pane .em-read-head { position: sticky; top: 0; z-index: 3; padding-bottom: 10px; }
-#em-list { overflow-x: hidden !important; }
+#em-list { overflow-x: hidden; }

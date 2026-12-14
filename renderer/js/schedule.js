@@ -3,21 +3,22 @@
 const dayMode = () => currentDate > ymd() ? 'future' : currentDate === ymd() ? 'today' : 'past';
 function buildVisit(it, prev) {
   const rec = recordFor(it), cat = category(it);
-  const v = { ...it, cat, rec, already: sentSince(it.phone, currentDate), review: lastReview(it.phone), confirmed: isConfirmed(it.phone, `${it.first || ''} ${it.last || ''}`.trim()) || statusOf(it) === 'confirmed' };
+  const v = { ...it, cat, rec, already: sentSince(it.phone, currentDate), review: lastReview(it.phone), confirmed: isConfirmed(it.phone, `${it.first || ''} ${it.last || ''}`.trim(), it.appointmentId) || statusOf(it) === 'confirmed' };
   if (rec && rec.phoneSource === 'Typed' && rec.phone) v.phone = rec.phone;
   v.greet = greetName(v, rec);
-  if (prev) return { ...v, text: prev.text, templateId: prev.templateId, selected: prev.selected, open: prev.open, editing: prev.editing };
   const mode = dayMode(), canText = digits(v.phone).length === 10 && !(rec && rec.dnt);
   let tid = null;
   if (cat === 'seen') tid = settings.defaultTemplate && audienceOf(tplById(settings.defaultTemplate) || {}) === 'after' ? settings.defaultTemplate : (templatesFor('after')[0] || {}).id;
   else if (cat === 'pending' && mode === 'future') tid = (tplById('reminder') && audienceOf(tplById('reminder')) === 'upcoming') ? 'reminder' : (templatesFor('upcoming')[0] || {}).id;
-  const t = tid && tplById(tid);
-  v.templateId = t ? t.id : null; v.text = t ? fill(t.text, v) : '';
+  // On a refresh, what was typed or picked is kept, but who needs a text is worked out again from the new status.
+  const t = prev ? tplById(prev.templateId) : tid && tplById(tid);
+  v.templateId = prev ? prev.templateId : t ? t.id : null; v.text = prev ? prev.text : t ? fill(t.text, v) : '';
   const already = v.already.some((h) => h.templateId === v.templateId);
   // Nothing is ticked on its own; "Select All Who Need a Text" ticks these in one tap.
   v.eligible = !!t && canText && !already && (cat === 'seen' ? mode !== 'future' && !(v.review && audienceOf(t) === 'after') : cat === 'pending' && mode === 'future' && !v.confirmed);
   v.why = !v.eligible ? '' : cat === 'seen' ? 'Seen today · no Google review asked yet' : `${currentDate === ymd(new Date(Date.now() + 864e5)) ? 'Tomorrow' : 'Upcoming'} · not confirmed`;
-  v.selected = false;
+  v.selected = !!(prev && prev.selected && canText && cat !== 'cancelled');   // a visit that changed to cancelled is never left ticked
+  if (prev) Object.assign(v, { open: prev.open, editing: prev.editing });
   return v;
 }
 function applyDay(d) {
@@ -168,7 +169,7 @@ function renderVisits() {
     if (v.editing && q('.composer')) bindComposer(wrap, v, renderVisits);
     if (q('.act-type')) q('.act-type').onclick = (e) => typeMenu(e.currentTarget, v);
     if (q('.act-send')) q('.act-send').onclick = async () => {
-      if (!hasPhone) return toast(`Add a phone number for ${fullName(v)}.`);
+      if (!hasPhone) return toast('Add a phone number for this visit first.');
       if (!v.templateId && !v.text) return typeMenu(q('.act-type'), v);
       if (!finalMessage(v)) { v.editing = true; renderVisits(); return toast('Write a message first.'); }
       confirmAndSend([itemFor(v)], (r, m) => { refreshAlready(r, m); setTimeout(paintDayChanges, 400); });
@@ -213,8 +214,8 @@ $('sel-clear').onclick = () => { visits.forEach((v) => (v.selected = false)); re
 $('bulk-send').onclick = () => {
   const sel = visits.filter((v) => v.selected);
   for (const v of sel) {
-    if (digits(v.phone).length !== 10) return toast(`Add a phone number for ${fullName(v)}.`);
-    if (!finalMessage(v)) return toast(`Write a message for ${fullName(v)}.`);
+    if (digits(v.phone).length !== 10) return toast('Add a phone number for this visit first.');
+    if (!finalMessage(v)) return toast('Write a message for this visit first.');
   }
   confirmAndSend(sel.map(itemFor), refreshAlready);
 };

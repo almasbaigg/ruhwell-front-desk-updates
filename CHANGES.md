@@ -2,13 +2,90 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
+- NEXT BUILD = cleanup only, "all sorts" (Almas, Dec 13). Nothing should look or behave differently; each step checked with the computed-style compare (21 states) and the 64 screenshots, plus npm test:
+  1. !important: remove the ~78 copies from the split, then the ~159 old ones screen by screen; lower the caps in test/v392 to the new counts.
+  2. CSS: merge duplicate rules and selectors, drop rules nothing uses, one place per component.
+  3. JS: unused functions, IPC handlers and preload APIs nothing calls; duplicate helpers merged; old migration code that has already run on both computers.
+  4. Dead files and assets; leftover test tools; tests that check removed code.
+  5. Diagnostics, complete (Almas, Dec 13), same privacy rules (no patient details, no message text, no keys):
+     - computer gone quiet: warn if a computer's daily check is 2+ days late;
+     - every error with where it happened (file:line, scrubbed) and what the user was doing (screen, last button);
+     - every failed read/sign-in/send with its reason and last steps, not just "failed";
+     - "screen didn't match": sent/done but still shown, counts that disagree with the source;
+     - week-over-week trends (slow reads, failures), app memory and CPU over the day, sleep/wake gaps;
+     - update status per computer (version, when installed), settings that changed;
+     - Findings grouped by what needs a person vs what fixed itself.
+  6. ChatGPT review of 3.9.2 (Dec 13), checked against the code. Fix in the next build, each with a behaviour test (not a source-text test):
+     Sending: uncertain recipient in a scheduled batch retried after a sign-out (#1); outbox sends even if "sending" wasn't saved (#2); do-not-text/STOP/sending hours re-checked right before the RingRx post (#3); queued text keeps the patient key and checks that patient at send time (#5); portal reply "unconfirmed" instead of "not sent", no retry until checked (#11).
+     Consent/data: restore never undoes a newer do-not-text or newer typed contact details (#4); "Try again" on locked files re-reads every locked file before allowing writes (#9); no silent 3,000 cap on tracking (#10); callbacks.json encrypted, patient names out of item keys (#19); history migration (#22) removed in cleanup.
+     Accounts: sign-out cancels sign-ins/token refreshes in progress (#12); Gmail Send-as: exact hello@ address and accepted/primary/same-domain only (#6, careful: Workspace aliases can have no status).
+     Lists: RxNT corrections remove the no-show from Tracking (#13); schedule changes cleared only for the exact patient/appointment, scheduled sends too (#14); shared phone numbers never guessed (#15); review list only from attended visits, and lastVisit only from checked-in visits (#16); "Done here" keyed by the RxNT item, expires when it's gone (#18); stale deferred Today repaint (#20); Gmail To Do reads past 100 (#21); scheduled emails fail if an attachment is missing, packet fixed at scheduling, template files saved (#17); billing note edit keeps typed text; new-patient alerts not lost when a contacts read stops early; schedule refresh recalculates who needs a text.
+     Decided by Almas (Dec 13): remove screenshots from problem reports (#7); only Maria's Mac sends scheduled texts (two-computer duplicates); activity log keeps patient names, local and encrypted (#8).
+  7. ChatGPT review 2 (sign-in, design, motion; Dec 13), checked against the code. Correct, fixing in 3.9.3: a failed sign-in check sends a returning user back to the setup screen (#1); startup waits for Gmail (#2); RxNT stays "not connected" with no retry until someone signs in (#3, likely why the daily checks showed days of "sign-in needed"); Doximity signed out hides its Sign In button (#5); Gmail To Do can fail while showing connected (#6); RingRx check uses a 30-min-old answer (#7); manual RxNT sign-in can be raced by the quiet one (#8); New Text cut off at the narrowest window; names cut short on Today cards; low-contrast counters and selected tabs; in-app pop-ups showed patient names on schedule changes (breaks the pop-up rule); sync rows keep spinning after they finish; opening Changes animates the whole schedule; Reduce Motion overridden by some menus.
+     Not doing: keyboard focus trap in dialogs (Almas, Dec 2: not wanted). Not now: full connection manager / per-capability status table (bigger design job), official RxNT/Doximity APIs (ask the vendors).
+  8. Review 3 leftovers: RxNT Rx-tab timing (#22), portal >300 conversations (#24), backups with scheduled items/templates/saved files (#35), outbox read count (#50).
+  9. Repos: delete the old review-1.5.0 / review-1.5.2 branches in the public updates repo (needs Almas's yes); tidy old diagnostics.
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
 - !important outside theme/motion: 237 left in layout files, counted by the guard test and can only go down.
-- After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (3.9.2: Maria's 6 reports of Dec 7–8).
+- After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (3.9.2's done).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.9.2 (not built yet)
+## 3.9.3 (not built yet)
+Safety fixes from the review (ChatGPT, Dec 13; each checked against the code and tested by what it does, test/v393):
+- Texts never go twice: in a scheduled batch, a text the app isn't sure went out is never sent again on its own (even if the batch is retried after a sign-out); the item ends as "check this one". A scheduled item is claimed as "sending" and read back before anything goes; if that can't be saved, nothing is sent.
+- Do-not-text, STOP and sending hours are checked again right before RingRx gets the text (after sign-in and the history read), and a STOP that arrived minutes ago but wasn't processed yet still counts.
+- A scheduled text remembers which patient it's for: if they're marked do-not-text, or the number is no longer theirs, it's held for a person to check.
+- Only one computer sends scheduled and held texts (Maria's Mac; Settings → App → "This computer sends scheduled texts"). On the other computer, Send Later for texts isn't offered and an after-hours text isn't queued.
+- Patient Portal: a reply RxNT didn't confirm shows "not confirmed, check the conversation", and sending another reply there asks first.
+- Restoring a backup never undoes a newer do-not-text or a typed number/email; it only fills in what's missing.
+- "Try again" on locked saved data unlocks only files that really open, and reloads them before anything is saved.
+- Signing out stops sign-ins and RingRx token refreshes that were already under way.
+- Gmail: patient email only when Gmail lists hello@ruhwellmed.com as accepted, primary, or a Workspace alias on the same domain.
+- Problem reports no longer take screenshots (they could show patients). Describe it in words.
+- Callbacks/snooze data is now encrypted; RxNT item keys no longer contain names (hashed).
+Lists:
+- Tracking: no 3,000 cap; an RxNT correction (visit back on the schedule) takes the no-show off the count; shared phone numbers are never guessed; To Ask lists only patients who were actually checked in (fills in from now on).
+- Schedule changes are cleared only for the exact patient/appointment texted (scheduled texts too), never a sibling on the same number.
+- "Done here" on an RxNT item lasts only while RxNT still shows that item; a new request that looks the same shows up.
+- Today: a held refresh can't bring back something you just marked done.
+- Emails To Do reads every unread/starred email from the last 2 weeks (no 100 limit).
+- Scheduled emails: if an attached file can't be opened, or the welcome packet changed since it was set up, nothing is sent and it says why. Template attachments are now saved.
+- Billing note edits survive changing the patient; new-patient alerts aren't lost when a contacts read stops early; a schedule refresh re-works who needs a text (a cancelled visit is never left ticked).
+Diagnostics, complete (same privacy rules):
+- Findings split into "Needs a person" and "Fixed itself"; each with this week vs the week before; "better than the week before" list.
+- Computer gone quiet: another computer's daily check 2+ days late.
+- Errors say where (file:line), on which screen and after which button; "Screen didn't match" checks (sent text still in the box, done item back on Today, email list vs Gmail count).
+- App memory and CPU over the day, sleep stretches, settings changed (names), version and since when, update state, which computer sends scheduled texts.
+Sign-in and design fixes (ChatGPT review 2, Dec 13, checked against the code):
+- The app never sends a returning user back to the setup screen: if RxNT or RingRx is down or signed out, the app opens anyway and that part shows "needs sign-in" (before, one failed check could lock Maria out of everything).
+- Start-up never waits for Gmail.
+- RxNT signs back in by itself after an accidental sign-out: 15 s, 1, 3, 5, then every 10 minutes, and soon after the computer wakes (before, only once at start-up, so it could stay "sign-in needed" for days, as the daily checks showed). Never after a deliberate sign-out, a code/extra step, or a wrong password; never while someone is signing in by hand.
+- Doximity signed out keeps its Sign In button (it said "Paused" with no way back).
+- Gmail: a To Do list that didn't load shows as a problem instead of "connected"; RingRx's account check asks RingRx now, not a 30-minute-old answer; a token refresh that finishes after a sign-out saves nothing.
+- Pop-ups about schedule changes say what happened and when, never a patient's name (same rule as system notifications).
+- Narrow windows: header buttons wrap instead of running off the edge (New Text was cut off at 1040 px); the Texts/Portal switch shrinks. Today cards give the name the room ("Quest Dia…" instead of "Qu…").
+- Contrast: counters and the selected To Do / Sent / Spam tabs use the darker end of their colours (white text readable), counters no smaller than 11 px.
+- Sync card rows stop spinning once they're done; opening Changes (or Refresh) no longer makes the whole schedule glide; Reduce Motion now wins over every menu and popover.
+From ChatGPT review 3 (56 findings, Dec 14; most repeat reviews 1–2 and were already fixed above; the new ones checked against the code):
+- Do-not-text blocks every number the patient has (cell, home, preferred, listed, others), in New Text too; before, a blocked patient's home number could get a text.
+- A visit never borrows another patient's typed number through a shared phone when its RxNT id or chart differs.
+- No patient names in any pop-up: "Text sent", "Email sent", "Reply sent", "Fax saved to the chart" (the name stays in the conversation or list).
+- Fax filing: a title you type gets the fax reference added, so "already in the chart?" can't match an unrelated document with the same name and call it filed without uploading.
+- Backups: today's backup that can't be read is kept aside, never written over; Export refuses while any saved data is locked (it would be incomplete) and checks the file before replacing the one you picked; a restore never makes a second copy of the same RxNT no-show (which would show as "To Charge").
+- Updates: no saved-data change unless the backup just before it worked (tried again next start). Mac: the old app is removed only by the update script after the new one proved it runs, and is only put back if it still exists (an update can't leave neither).
+- Gmail: a token refresh that began before a sign-out or new sign-in can't erase or replace the new sign-in.
+- Schedule alerts: a no-show stays a no-show when a new visit is booked; a second move of the same visit shows; a cancellation after a visit was put back shows; an incomplete read no longer counts as a good read; "tomorrow" is a calendar day (the night the clocks change was 25 hours).
+- A "C" reply confirms only the visit the reminder was about. STOP then START in one read: the message says if the contact is still blocked in the app.
+- Prescription alerts: failed sends alert even when RxNT gives only a count; which ones were alerted is saved as a hash (no names in that plain file).
+- "Back from Later" notices aren't lost when you put off something else at the same moment.
+- The main window only ever shows the app's own page; opened files go to a private temp folder, one subfolder each (same-named files can't overwrite each other), emptied at start-up.
+Not done (logged): RxNT Rx-tab timing check (#22) and portal lists over 300 (#24) need live RxNT to test; backups including scheduled items, templates and saved files (#35); fewer outbox reads (#50, minor). Activity log keeps names (Almas, Dec 13).
+Cleanup (nothing looks or works differently):
+- Unused code removed (old lane sizing, time strip, unused app connections); unused logo file removed.
+- Styles: duplicate declarations and unused rules removed (incl. the old time strip and screenshot styles); !important cut from 237 to 67 (each removal checked element by element against the old look in 21 screen states at 4 window sizes, Mac and Windows, plus 64 screenshots; the ones in states those checks can't reach were left in).
+
+## 3.9.2 (released Dec 13)
 Fixes from Maria's reports (Dec 7–8):
 - Texts: the reply box empties after a text goes out (the refresh used to put the sent text back).
 - Emails: To Do now shows unread and starred email (like Gmail's count); a line says how many read ones are still in the inbox, one click away, and what Gmail's own count is.

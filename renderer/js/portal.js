@@ -1,6 +1,7 @@
 /* RxNT Portal Messages (Maria's idea, Dec 2): patient messages that come to the admin account in RxNT, in their own
    place, laid out and worded like Texts. Read the whole conversation here and reply: write → Send → confirm.
    The reply goes into RxNT only after that confirmation, and only counts as sent once RxNT shows it in the thread. */
+const pmUnsure = {};   // conversation id → when a reply went unconfirmed (no plain retry until checked)
 let pmFilter = 'needs', pmOpen = null, pmData = { conversations: [] }, pmTouched = false;
 $('pm-filter').querySelectorAll('button').forEach((b) => (b.onclick = () => { pmTouched = true; pmFilter = b.dataset.f; $('pm-filter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderPortal(); }));
 $('pm-search').oninput = () => renderPortal();
@@ -65,11 +66,15 @@ function reviewPortal(c, text) {
   setTimeout(() => { const h = $('modal').querySelector('.send-head h2'); if (h) { h.tabIndex = -1; h.focus(); } }, 50);
   $('pm-cancel').onclick = closeModal;
   $('pm-send').onclick = async () => {
-    const b = $('pm-send'); if (b.disabled) return; b.disabled = true; b.innerHTML = '<span class="spinner"></span>Sending…';
+    const b = $('pm-send'); if (b.disabled) return;
+    // The last reply to this conversation wasn't confirmed: look first, so a reply never goes twice.
+    if (pmUnsure[c.id] && Date.now() - pmUnsure[c.id] < 30 * 60000 && !(await askConfirm("Your last reply here wasn't confirmed by RxNT. Check the conversation first. Send this one anyway?", { ok: 'Send Anyway', safe: true }))) return;
+    b.disabled = true; b.innerHTML = '<span class="spinner"></span>Sending…';
     sendBar.start('Sending reply to RxNT…');
     const r = await window.api.portalSend(c.id, text);
     sendBar.end(!!r.ok, r.ok ? 'Reply sent' : "Reply didn't send");
-    if (r.ok) { closeModal(); toast(`Reply sent to ${c.title} · ${fmtTime(new Date())}`, null, 'ok'); if ($('pm-text')) $('pm-text').value = ''; bumpDone(); loadPortal(); return; }
+    if (r.ok) { delete pmUnsure[c.id]; closeModal(); toast(`Reply sent · ${fmtTime(new Date())}`, null, 'ok'); if ($('pm-text')) $('pm-text').value = ''; bumpDone(); loadPortal(); return; }
+    if (r.uncertain) { pmUnsure[c.id] = Date.now(); closeModal(); toast(r.error, null, 'bad'); setTimeout(() => loadPortal(), 15000); return; }
     b.disabled = false; b.innerHTML = `${I.send}Send Reply`;
     $('modal').querySelector('.actions').insertAdjacentHTML('beforebegin', `<p class="bad small">${esc(r.error || "It wasn't sent.")} You can try again, or reply in RxNT.</p>`);
     if (!$('pm-open-rx')) $('pm-cancel').insertAdjacentHTML('afterend', '<button class="btn" id="pm-open-rx">Open in RxNT</button>');

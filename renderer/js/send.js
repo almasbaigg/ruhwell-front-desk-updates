@@ -4,7 +4,7 @@ function messageModal(src, preset) {
   const p = { ...src, text: src.draftText || '', templateId: src.draftTpl || null };
   p.rec = src.rec || recordFor(src) || null;
   p.greet = greetName(p, p.rec || src);
-  if (p.rec && p.rec.dnt) return toast(`${fullName(p)} is marked do not text.`);
+  if (p.rec && p.rec.dnt) return toast('This patient is marked do not text.');
   const show = () => {
     openModal(`${channelTabs('text', p)}<div class="compose-top"><div class="avatar">${esc(initials(p))}</div><div><h2>${esc(fullName(p))}</h2><p class="muted small">${esc(fmtPhone(p.phone) || 'No phone')}${p.start ? ' · ' + esc(fmtDateShort(p.start)) + ', ' + esc(fmtTime(p.start)) : ''}${p.cat ? ' · ' + esc(CAT[p.cat]) : ''}</p></div></div>
       <div class="meta">${phoneBadge(p, p.rec)}${minorBadge(p, p.rec, false)}</div>
@@ -26,6 +26,7 @@ function messageModal(src, preset) {
       return it;
     };
     $('mm-send').onclick = () => { const it = build(); if (it) confirmAndSend([it], () => { if (view === 'visits') refreshAlready(); }); };
+    window.api.outboxSender().then((ok) => { if (!ok && $('mm-later')) $('mm-later').remove(); }).catch(() => {});   // texts that wait go from one computer
     $('mm-later').onclick = async () => {
       const it = build(); if (!it) return;
       const btn = $('mm-later'); if (btn.disabled) return; btn.disabled = true;   // one click = one scheduled text
@@ -75,6 +76,7 @@ async function queueWelcomeEmail(we, when, respectQuiet, id) {
 async function scheduleTexts(items, when, respectQuiet = true, subId) {
   const clean = items.map(({ warn, blocked, welcomeEmail, ...x }) => x);
   const r = await window.api.outboxAdd({ id: subId || `ob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, kind: 'text', label: [...new Set(items.map((i) => i.templateName))].join(', ') || 'Text', to: items.length === 1 ? items[0].name : `${items.length} patients`, payload: { items: clean }, sendAt: new Date(when).toISOString(), respectQuiet });
+  if (!r || r.error) { toast(r && r.error ? r.error : "Couldn't schedule it."); throw Object.assign(new Error('not scheduled'), { quiet: true }); }
   for (const [k, i] of items.entries()) if (i.welcomeEmail) await queueWelcomeEmail(i.welcomeEmail, when, respectQuiet, `${r.id}:email:${k}`);
   return r;
 }
@@ -90,8 +92,8 @@ function groupsHTML(items) {
 // Review, then an explicit Send. Nothing goes out on its own.
 async function confirmAndSend(items, after) {
   const blocked = items.find((i) => i.blocked);
-  if (blocked) return toast(items.length > 1 ? `${blocked.name}: ${blocked.blocked}` : blocked.blocked);
-  const q = await window.api.outboxQuiet();
+  if (blocked) return toast(items.length > 1 ? `One of the patients: ${blocked.blocked}` : blocked.blocked);
+  const q = await window.api.outboxQuiet(), canWait = await window.api.outboxSender().catch(() => true);   // only one computer sends texts that wait
   const flagged = items.filter((i) => i.warn.length), single = items.length === 1, quietNow = !q.allowedNow;
   let stop = false;
   openModal(`<div class="send-head"><h2>${single ? `Send to ${esc(items[0].name)}?` : `Send ${items.length} texts?`}</h2><button class="icon-btn" id="m-x" aria-label="Cancel">${I.x}</button></div>
@@ -100,10 +102,10 @@ async function confirmAndSend(items, after) {
     ${flagged.length ? `<div class="warnbox">${I.bell}<span>${single ? esc(items[0].warn.join(' · ')) : `Check ${flagged.length === 1 ? 'the flagged patient' : `the ${flagged.length} flagged patients`} first.`}</span></div>` : ''}
     ${single ? `<label class="follow-row">${I.bell}<span>Remind Me If No Reply</span><select id="m-follow"><option value="">Off</option><option value="4">In 4 Hours</option><option value="t">Tomorrow 9 AM</option><option value="48">In 2 Days</option></select></label>` : ''}
     ${items.some((i) => i.welcomeEmail) ? `<div class="quiet-line">${I.mail}<span>Also emails the welcome packet${single ? ` to ${esc(items[0].welcomeEmail.to)}` : ''}.</span></div>` : ''}
-    ${quietNow ? `<div class="quiet-line">${I.moon}<span>It's ${esc(fmtTime(new Date()))}, outside sending hours. It can wait until ${esc(fmtWhen(q.next))}.</span></div>` : ''}
+    ${quietNow ? `<div class="quiet-line">${I.moon}<span>It's ${esc(fmtTime(new Date()))}, outside sending hours. ${canWait ? `It can wait until ${esc(fmtWhen(q.next))}.` : "Texts that wait go from Maria's Mac."}</span></div>` : ''}
     <div class="send-foot"><button class="btn ghost" id="m-cancel">Cancel</button><span style="flex:1"></span>
-      ${quietNow ? `<button class="btn" id="m-now">Send Now Anyway</button><button class="btn primary" id="m-wait">${I.clock}Schedule for ${esc(fmtWhen(q.next))}</button>`
-        : `<button class="btn" id="m-later">${I.clock}Send Later</button><button class="btn primary" id="m-now">${I.send}${flagged.length ? 'Send Anyway' : single ? 'Send Now' : `Send ${items.length} Texts`}</button>`}</div>`);
+      ${quietNow ? `<button class="btn" id="m-now">Send Now Anyway</button>${canWait ? `<button class="btn primary" id="m-wait">${I.clock}Schedule for ${esc(fmtWhen(q.next))}</button>` : ''}`
+        : `${canWait ? `<button class="btn" id="m-later">${I.clock}Send Later</button>` : ''}<button class="btn primary" id="m-now">${I.send}${flagged.length ? 'Send Anyway' : single ? 'Send Now' : `Send ${items.length} Texts`}</button>`}</div>`);
   const cancel = () => { stop = true; closeModal(); toast('Cancelled. Nothing was sent.'); };
   if ($('m-follow')) $('m-follow').onchange = (e) => { items[0].follow = e.target.value; };
   $('m-x').onclick = $('m-cancel').onclick = cancel;
@@ -141,7 +143,7 @@ async function doSend(items, after) {
   if (out) paintConnections();
   if (all && items.length === 1) {
     if (inPlace && !matchMedia('(prefers-reduced-motion: reduce)').matches) { $('m-bubble').classList.add('fly'); await new Promise((r) => setTimeout(r, 420)); }
-    $('modal').classList.remove('sending'); closeModal(); toast(`Text sent to ${results[0].name} · ${fmtTime(new Date())}`, null, 'ok'); if (after) after(results); return;
+    $('modal').classList.remove('sending'); closeModal(); toast(`Text sent · ${fmtTime(new Date())}`, null, 'ok'); if (after) after(results); return;
   }
   $('modal').classList.remove('sending');
   const showResults = () => openModal(`<div class="center-text">${ring(RING_C * (1 - ok / items.length), all ? I.check.replace('<svg', '<svg style="width:34px;height:34px;transform:none"') : ok, '', all ? '' : 'stroke:var(--amber)')}

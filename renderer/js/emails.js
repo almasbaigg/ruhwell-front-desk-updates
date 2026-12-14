@@ -261,7 +261,7 @@ async function emailCompose(o = {}) {
     const r = await window.api.outboxAdd({ id: subId, kind: 'email', label: p.subject, to: p.name ? `${p.name} <${p.to}>` : p.to, payload: p, sendAt: when ? when.toISOString() : undefined, respectQuiet });
     $('ec-send').disabled = $('ec-later').disabled = false; $('ec-send').innerHTML = `${I.send}Send`;
     if (!when) sendBar.end(r.status === 'sent', r.status === 'sent' ? 'Email sent' : r.status === 'uncertain' ? 'Email: check Sent' : "Email didn't send");
-    if (r.status === 'sent') { closeModal(); toast(`Email sent to ${p.name || p.to} · ${fmtTime(new Date())}`, null, 'ok'); if (o.after) o.after(); if (view === 'emails') loadEmails(); return; }
+    if (r.status === 'sent') { closeModal(); toast(`Email sent · ${fmtTime(new Date())}`, null, 'ok'); if (o.after) o.after(); if (view === 'emails') loadEmails(); return; }
     if (r.status === 'scheduled') { closeModal(); toast(`Scheduled for ${fmtWhen(r.sendAt)}`); if (o.after) o.after(); return; }
     busy = false;
     if (r.status === 'uncertain') { closeModal(); toast(r.error || 'Not sure it went out. Check Sent in Emails.', null, 'bad'); return; }
@@ -344,6 +344,8 @@ const GM_CATS = [['primary', 'Primary'], ['updates', 'Updates'], ['promotions', 
 function renderEmailList() {
   // Needs you: Inbox threads where the last word is from someone else (archive = Done, like Gmail).
   const rows = emFolder === 'needs' ? emData.items.filter((m) => !ours(m.from.email) && !emSnoozed['em:' + m.id]) : emData.items;
+  { const n = lastSync && lastSync.gmail && lastSync.gmail.todo, all = emData.items.filter((m) => !ours(m.from.email)).length;   // the list and Gmail's count should agree
+    if (emFolder === 'needs' && !$('em-search').value.trim() && n != null && !emData.missing && Math.abs(all - n) > 2 && renderEmailList.warned !== `${all}/${n}`) { renderEmailList.warned = `${all}/${n}`; uiMismatch('emails', `to do list ${all} vs count ${n}`); } }
   filterCounts('em-filter', { needs: emFolder === 'needs' && !$('em-search').value.trim() ? rows.length : lastSync && lastSync.gmail && lastSync.gmail.todo != null ? lastSync.gmail.todo : 0, unread: (lastSync && lastSync.gmail && lastSync.gmail.unread) || 0 });
   // Newest first, grouped by day like Faxes; initials, the person's name (a patient's name when we know the address).
   // Category chips with counts (all visible, wrapping); "All" first, then Appointments.
@@ -369,8 +371,8 @@ function renderEmailList() {
   // To Do never hides mail silently: the rest of the last 14 days is counted, one click away.
   if (emFolder === 'needs' && (emData.others || emData.read)) {
     const gu = lastSync && lastSync.gmail && lastSync.gmail.unread != null ? `Gmail shows ${lastSync.gmail.unread} unread. ` : '';
-    const bits = [emData.read ? `${emData.read} already read` : '', emData.others ? `${emData.others} updates, promotions or social` : ''].filter(Boolean).join(' and ');
-    $('em-list').insertAdjacentHTML('beforeend', `<div class="stale-line">${I.mail}<span>${gu}To Do shows unread and starred email from the last 2 weeks; ${bits} ${emData.read + emData.others > 1 ? 'are' : 'is'} in Inbox. <button class="linkbtn" id="em-others">Show in Inbox</button></span></div>`);
+    const n = (emData.read || 0) + (emData.others || 0);
+    $('em-list').insertAdjacentHTML('beforeend', `<div class="stale-line">${I.mail}<span>${gu}To Do shows unread and starred email from the last 2 weeks. About ${n} other${n > 1 ? 's' : ''} (already read, or updates and promotions) ${n > 1 ? 'are' : 'is'} in Inbox. <button class="linkbtn" id="em-others">Show in Inbox</button></span></div>`);
     $('em-others').onclick = () => document.querySelector('#em-filter button[data-f="all"]').click(); }
   // Never a quietly shorter list: say when some emails didn't load.
   if (emData.missing) $('em-list').insertAdjacentHTML('afterbegin', `<div class="stale-line">${I.bell}<span>${emData.missing} email${emData.missing > 1 ? 's' : ''} didn't load from Gmail. <button class="linkbtn" id="em-reload">Try Again</button></span></div>`);

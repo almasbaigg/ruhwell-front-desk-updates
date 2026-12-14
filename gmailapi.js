@@ -58,7 +58,7 @@ function signIn() {
         if (prof.emailAddress.toLowerCase() !== want) { page(`That was ${prof.emailAddress}. Please sign in with ${want}.`); return finish({ error: 'wrong account' }); }
         // Try the new sign-in on the inbox; keep it only if that works, otherwise put the old one back.
         const oldTok = store.raw.readSecure(TOKEN, null), oldAccess = access, oldExp = accessExp;
-        store.raw.writeSecure(TOKEN, { refresh: t.refresh_token, at: new Date().toISOString() });
+        gen++; store.raw.writeSecure(TOKEN, { refresh: t.refresh_token, at: new Date().toISOString() });   // a new sign-in: older refreshes are stale
         access = t.access_token; accessExp = Date.now() + (Number(t.expires_in) || 3000) * 1000;
         const st = await check();
         if (st.error) { store.raw.writeSecure(TOKEN, oldTok); access = oldAccess; accessExp = oldExp; await check().catch(() => {}); page('Sign-in failed: the inbox could not be read. Try again.'); return finish({ error: 'unverified' }); }
@@ -77,7 +77,9 @@ function signIn() {
   });
   return signingIn;
 }
-function signOut() { store.raw.writeSecure(TOKEN, null); access = null; accessExp = 0; last = { connected: false, account: '', unread: null, at: null, error: null, sendAs: null }; }
+// Sign-in generation: a refresh that started before a sign-out or a new sign-in never clears or sets anything after it.
+let gen = 0;
+function signOut() { gen++; refreshing = null; store.raw.writeSecure(TOKEN, null); access = null; accessExp = 0; last = { connected: false, account: '', unread: null, at: null, error: null, sendAs: null }; }
 
 // One refresh at a time: requests that find the access expired all wait for the same refresh.
 let refreshing = null;
@@ -87,15 +89,16 @@ function token() {
   return refreshing;
 }
 async function refreshToken() {
-  const k = key(), t = tokens();
+  const g0 = gen, k = key(), t = tokens();
   if (!k || !t || !t.refresh) throw new GmailError('Connect Gmail in Settings first.', 'SIGNED_OUT');
   let r;
   try { r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(20000),
     body: new URLSearchParams({ client_id: k.clientId, client_secret: k.secret, refresh_token: t.refresh, grant_type: 'refresh_token' }) }); }
   catch { throw new GmailError("Can't reach Google right now.", 'OFFLINE'); }
   const j = await r.json().catch(() => ({}));
+  if (g0 !== gen) throw new GmailError('Gmail sign-in changed. Try again.', 'SIGNED_OUT');   // stale: touch nothing
   if (!r.ok || !j.access_token) {
-    if (j.error === 'invalid_grant') { store.raw.writeSecure(TOKEN, null); throw new GmailError('Gmail sign-in expired. Sign in again in Settings.', 'SIGNED_OUT'); }
+    if (j.error === 'invalid_grant' && (tokens() || {}).refresh === t.refresh) { store.raw.writeSecure(TOKEN, null); throw new GmailError('Gmail sign-in expired. Sign in again in Settings.', 'SIGNED_OUT'); }
     throw new GmailError("Google isn't answering right now.", 'OFFLINE');
   }
   access = j.access_token; accessExp = Date.now() + (Number(j.expires_in) || 3000) * 1000;
@@ -126,12 +129,12 @@ async function check() {
     const [prof, inbox, sa] = await Promise.all([api('/profile'), api('/labels/INBOX'), api('/settings/sendAs')]);
     const hello = (sa.sendAs || []).find((x) => x.sendAsEmail.toLowerCase() === SENDER);
     // The newest few inbox emails for Today's Emails lane (in memory only; same cache as the Emails list).
-    const todoL = await list({ folder: 'todo', max: 100 }).catch(() => null);
+    const todoL = await list({ folder: 'todo', max: 100 }).catch(() => null);   // null: the To Do list didn't load (reported, not hidden)
     const mine = (m) => m.from.email === SENDER || m.from.email === String(prof.emailAddress || '').toLowerCase();
     const top = todoL ? { items: todoL.items.filter((m) => !mine(m)) } : null;
-    last = { connected: true, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, todo: top ? top.items.length : (last.todo != null ? last.todo : null), todoOthers: todoL ? todoL.others || 0 : (last.todoOthers || 0), todoMore: !!(todoL && todoL.more), at: new Date().toISOString(), error: null,
+    last = { connected: true, todoFailed: !todoL, todoAt: todoL ? new Date().toISOString() : last.todoAt || null, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, todo: top ? top.items.length : (last.todo != null ? last.todo : null), todoOthers: todoL ? todoL.others || 0 : (last.todoOthers || 0), todoMore: !!(todoL && todoL.more), at: new Date().toISOString(), error: null,
       top: top ? top.items.slice(0, 5).map((m) => ({ id: m.id, from: m.from.name || m.from.email, subject: m.subject, snippet: m.snippet, at: m.at, unread: m.unread })) : (last.top || []),
-      sendAs: hello ? { email: hello.sendAsEmail, name: hello.displayName || '', ok: hello.isPrimary || hello.verificationStatus === 'accepted' || !hello.verificationStatus } : null };
+      sendAs: hello ? { email: hello.sendAsEmail, name: hello.displayName || '', ok: sendAsOk(hello, prof.emailAddress) } : null };
   } catch (e) { last = { ...last, connected: e.code !== 'SIGNED_OUT', error: e.code === 'SIGNED_OUT' ? 'signin' : 'failed', at: new Date().toISOString() }; }
   return last;
 }
@@ -147,15 +150,27 @@ async function pool(items, n, fn) { const out = new Array(items.length); let i =
 const metaCache = new Map();
 // "To do" email: in the inbox, from the last 14 days, not sent by us, not promotions/social. The inbox's full size
 // (hundreds of old threads never archived) is not a to-do list.
+// hello@ may send only when Gmail lists exactly that address and it's usable: the account's own address, an alias
+// Gmail marked accepted, or (Google Workspace aliases report no status) an alias on the signed-in account's own domain.
+// Any other status (pending, failed, unknown) means no.
+function sendAsOk(h, account) {
+  if (!h || String(h.sendAsEmail || '').toLowerCase() !== SENDER) return false;
+  if (h.isPrimary || h.verificationStatus === 'accepted') return true;
+  const dom = (e) => String(e || '').toLowerCase().split('@')[1] || '';
+  return !h.verificationStatus && !!dom(account) && dom(account) === dom(SENDER);
+}
 const TODO_Q = 'newer_than:14d -from:me';   // Gmail's own sorting: only Primary (not Promotions, Social, Updates, Forums)
 // folder: inbox | sent | all ; q: Gmail search words
 async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {}) {
   const p = new URLSearchParams({ maxResults: String(max) });
-  if (folder === 'todo') { p.set('labelIds', 'INBOX'); p.set('q', TODO_Q); p.set('maxResults', '100'); }
+  // To Do asks Gmail only for unread or starred mail (a small set) and reads every page of it, so nothing that
+  // qualifies is missed however busy the inbox is.
+  if (folder === 'todo') { p.set('labelIds', 'INBOX'); p.set('q', `${TODO_Q} {is:unread is:starred}`); p.set('maxResults', '100'); }
   else if (folder === 'inbox') p.set('labelIds', 'INBOX'); else if (folder === 'sent') p.set('labelIds', 'SENT'); else if (folder === 'spam') { p.set('labelIds', 'SPAM'); p.set('includeSpamTrash', 'true'); } else if (folder === 'unread') { p.set('labelIds', 'INBOX'); p.set('q', 'is:unread'); }
   if (q) p.set('q', [p.get('q'), q].filter(Boolean).join(' '));
   if (pageToken) p.set('pageToken', pageToken);
   const r = await api(`/threads?${p}`);
+  if (folder === 'todo') for (let page = 0; r.nextPageToken && page < 9; page++) { p.set('pageToken', r.nextPageToken); const n = await api(`/threads?${p}`); r.threads = [...(r.threads || []), ...(n.threads || [])]; r.nextPageToken = n.nextPageToken; }
   // Thread details are kept until the thread changes (its historyId), so reopening a list costs Gmail almost nothing.
   const meta = async (t) => { const c = metaCache.get(t.id); if (c && c.h === t.historyId) return c.t;
     const v = await api(`/threads/${t.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`).catch(() => null);
@@ -178,7 +193,9 @@ async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {})
   // Once read, an email leaves To Do (like Gmail's unread count) unless it's starred; read ones still in the
   // inbox are counted on the list, one click away.
   const want = items.filter(isTodo), todo = want.filter((m) => m.unread || (m.labels || []).includes('STARRED'));
-  return { next: '', missing, items: todo, read: want.length - todo.length, others: items.length - want.length, more: !!r.nextPageToken };
+  // Everything else from the last 2 weeks (read, or updates/promotions) is counted, one click away in Inbox.
+  let all2w = null; try { const e = await api(`/threads?${new URLSearchParams({ labelIds: 'INBOX', q: TODO_Q, maxResults: '1' })}`); all2w = Number(e.resultSizeEstimate); } catch {}
+  return { next: '', missing, items: todo, read: 0, others: all2w != null && !isNaN(all2w) ? Math.max(0, all2w - todo.length) : items.length - todo.length, more: !!r.nextPageToken };
 }
 const CATS = { CATEGORY_PROMOTIONS: 'promotions', CATEGORY_UPDATES: 'updates', CATEGORY_SOCIAL: 'social', CATEGORY_FORUMS: 'forums' };
 const catOf = (labels) => { for (const l of labels || []) if (CATS[l]) return CATS[l]; return 'primary'; };
@@ -264,4 +281,4 @@ async function send(msg) {
   return { id: r.id, threadId: r.threadId };
 }
 
-module.exports = { setKnown, isTodo, catOf, loadKeyFile, hasKey, connected, signIn, signOut, check, status, list, thread, attachment, markRead, archive, unarchive, spam, notSpam, send, mime, plain, validEmail, SENDER, GmailError };
+module.exports = { setKnown, isTodo, catOf, loadKeyFile, hasKey, connected, signIn, signOut, check, status, list, thread, attachment, markRead, archive, unarchive, spam, notSpam, send, mime, plain, validEmail, SENDER, GmailError , sendAsOk };

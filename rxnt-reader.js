@@ -428,7 +428,11 @@ function recordHumanStep(pid, reason) {
   else delete byProfile[pid];
   store.settings.set({ ...s, rxntHumanStep: byProfile });
 }
+// A sign-in someone is doing by hand owns the account until it closes; quiet sign-in waits.
+const manual = {};
+const manualActive = (pid) => !!manual[pid];
 function autoSignIn(pid) {
+  if (manual[pid]) return Promise.resolve('failed');
   const blocked = blockedAuth(pid);
   if (blocked) return Promise.resolve(blocked === 'password' ? 'bad' : blocked);
   if (!autoInflight[pid]) autoInflight[pid] = autoSignInOnce(pid).then((r) => {
@@ -464,9 +468,11 @@ async function autoSignInOnce(pid) {
   // Right after the computer wakes, the network can take a moment: wait for it (up to 30 s) before trying.
   for (let i = 0; i < 15 && !net.isOnline(); i++) { if (!i) trace.push('waiting-for-network'); await sleep(2000); }
   const tryOnce = () => autoSignInSteps(pid, trace).catch((e) => { trace.push('error:' + String((e && e.message) || e).slice(0, 60)); return 'failed'; });
+  const g0 = signGen[pid] || 0, out = () => (signGen[pid] || 0) !== g0;
   let r = await tryOnce();
   // A page that didn't load or a sign-in page that never moved is usually RxNT being slow: one more try.
-  if (r === 'failed' && trace.some((x) => /^(load-error|gave-up|error:)/.test(x))) { trace.push('retry'); await sleep(15000); r = await tryOnce(); }
+  if (r === 'failed' && trace.some((x) => /^(load-error|gave-up|error:)/.test(x))) { trace.push('retry'); await sleep(15000); if (!out() && !manual[pid]) r = await tryOnce(); }
+  if (out()) { trace.push('signed-out-meanwhile'); r = 'failed'; }
   diag('rxnt', 'quiet sign-in steps', { result: r, ms: Date.now() - t0, steps: trace.join(' > ').slice(0, 380) });
   return r;
 }
@@ -503,10 +509,11 @@ async function autoSignInSteps(pid, trace) {
 
 const clearCodeWait = (pid) => { setCodeWait(pid, false); recordHumanStep(pid, ''); };
 function signIn(pid, parent) {
+  manual[pid] = true;
   return new Promise((resolve) => {
     const win = makeWindow(pid, true, parent);
     let done = false;
-    const finish = (ok) => { if (done) return; done = true; if (!win.isDestroyed()) win.destroy(); resolve(ok); };
+    const finish = (ok) => { if (done) return; done = true; manual[pid] = false; if (!win.isDestroyed()) win.destroy(); resolve(ok); };
     win.on('closed', () => finish(false));
     // Only jump to the scheduler once RxNT has landed on its dashboard after sign-in.
     win.webContents.on('did-navigate', (_e, url) => {
@@ -563,7 +570,9 @@ async function status(pid) {
   } finally { if (!win.isDestroyed()) win.destroy(); }
 }
 
+const signGen = {};   // sign-out generation: a quiet sign-in that began before a sign-out never counts after it
 async function logout(pid) {
+  signGen[pid] = (signGen[pid] || 0) + 1;
   await session.fromPartition(partitionFor(pid)).clearStorageData();
 }
 
@@ -1134,6 +1143,9 @@ async function msgSend(pid, id, text) {
     const after = await msgThread(pid, id);
     if (!after.error && after.messages.some((x) => x.mine && !before.messages.some((b) => b.id === x.id) && x.text.replace(/\s+/g, ' ').trim() === body.replace(/\s+/g, ' ').trim())) return { ok: true, status, messages: after.messages };
   }
-  return { error: "RxNT didn't take the reply. It wasn't sent.", status, shape };
+  // RxNT said no (a 4xx): not sent. Anything else (no answer, a 2xx/5xx and the thread didn't show it yet): it may
+  // have gone, so it's "not confirmed" and the app won't offer a plain retry.
+  if (status >= 400 && status < 500) return { error: "RxNT didn't take the reply. It wasn't sent.", status, shape };
+  return { uncertain: true, error: "RxNT didn't confirm the reply yet. Check the conversation before sending again.", status, shape };
 }
-module.exports = { loginUser, msgThread, msgSend, totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };
+module.exports = { manualActive, loginUser, msgThread, msgSend, totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };
