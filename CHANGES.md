@@ -4,12 +4,12 @@
 Still to build:
 - NEXT BUILD (Almas, Dec 14): the unfinished items from 3.9.3. Each with a behaviour test; risky ones in their own small build.
   1. RxNT prescription tabs: make sure the rows read belong to the tab that was asked for (a slow tab could show the previous tab's rows); if not sure, keep the counts and mark details incomplete (review 3 #22). Needs a live RxNT check.
-  2. Patient Portal: read every page of conversations (an unread one past the first 300 could be missed); if a read is incomplete, keep what was there and say so (review 3 #24). Needs a live RxNT check.
-  3. Backups: also save scheduled texts/emails (restored as "check before sending", never sent on their own), "not sure" sends and fax filing records, email templates and saved files; test a restore into a clean profile (review 3 #35).
+  2. Patient Portal: built in 3.9.8 (reads every unread or recent conversation; an incomplete read keeps what was there). Still needs a live RxNT check with more than 300 conversations.
+  3. Backups: 3.9.8 saves scheduled and "not sure" sends, email templates and saved files. Still to add: fax filing records; test a restore into a clean profile on a real computer.
   4. Outbox: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
   5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager").
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
-  7. From reviews 4–5, still to do: To send row removed only after the save; one newest Today refresh wins; visit briefing only with a sure patient match; timer wedge with Reduce Motion; open-conversation continuity and completion choreography (design); morning readiness check, uncertain sends kept on Today, verified closeout (ideas). Gmail sign-in cancelled cleanly on disconnect; Doximity sign-in vs background sync; immediate texts saved before sending (survive a crash mid-send); fax "already in chart" check must be conclusive; Schedule: refresh template text after a time change and use the typed number for history; Gmail To Do partial reads shown as partial; Today keeps keyboard focus on refresh; Contacts over 600; in-app browser windows closed fully; backups with scheduled items, templates and saved files (#3).
+  7. From reviews 4–5: done in 3.9.8.
   8. Before Electron 46: safeStorage's sync encrypt/decrypt (store.js and the sign-in stores) must move to the async versions (deprecated in 45, removed in 46; old data still reads). Check Maria's Mac gets pop-ups on 3.9.5 (if refused, diagnostics say "pop-up refused"; a developer signature would fix it). Later: turn more source-text tests into tests that run the code.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
@@ -17,6 +17,28 @@ Still to build:
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.9.8 (not released yet)
+One larger build so everything can be tested in one sitting (Almas, Dec 14). Tests: e-sending, e-faxes, e-review4, v398.
+Safety and reliability:
+- Sending: each text in a batch is written to a small send journal on disk before it goes. If the app or computer stops mid-send, the next start shows those as "not sure" (never re-sent by themselves).
+- Gmail: an older sign-in can't overwrite a newer one; signing out cancels a sign-in in progress.
+- Doximity: signing in or out stops a fax check in progress; no background check runs during a manual sign-in.
+- Fax filing: if the chart couldn't be read before uploading, nothing is uploaded and it says to try again.
+- Backups also keep scheduled and "not sure" sends (restored as "check before sending"), email templates and saved files.
+- Patient Portal: every unread or recent conversation is read; if the list looks cut off, what was there is kept.
+- Gmail To Do: if some emails couldn't be read, the list counts as not checked (never "Emails clear").
+Today and Schedule:
+- "Not sure it went out" sends stay on Today in red until checked in Scheduled.
+- Morning line under the greeting until the first visit: accounts ready or which need a look, visits and first time, sends to check, charts missing info.
+- End of day: a "Wrap Up" button from 30 minutes before closing, and the evening pop-up opens the same screen: what's left by section (each opens it), sends to check, accounts that couldn't be checked, what's scheduled, tomorrow's first visit.
+- A To-send row is removed only after "done" is saved. Only the newest Today refresh paints. The item you were on keeps focus when lanes refresh.
+- Visit briefings use only sure matches (a shared phone number or shared name adds nothing).
+- Schedule: a visit that moved gets its reminder text refilled with the new time (unless edited by hand) and is unticked; a corrected (typed) number is used to check earlier texts and reviews.
+- Contacts lists every patient (was cut at 600).
+- Texts: opening a conversation no longer flashes "Opening…"; the old one dims and can't be used while the new one loads. A refresh keeps your place when reading older texts.
+- Reduce Motion: the visit timer ring appears and clears at once.
+Not in this build: safeStorage async encryption (its own build before Electron 46).
 
 ## 3.9.7 (released Dec 14)
 From review 5 (ChatGPT, Dec 14; each checked against the code; tests e-review4, e-sending, v397):
