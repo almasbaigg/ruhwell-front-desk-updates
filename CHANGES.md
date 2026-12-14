@@ -18,7 +18,7 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.9.7 (not built yet)
+## 3.9.7 (released Dec 14)
 From review 5 (ChatGPT, Dec 14; each checked against the code; tests e-review4, e-sending, v397):
 - STOP: one definition of a STOP reply everywhere ("STOP!!" counts). The STOP check is now the last thing read before a text goes (a STOP that came in during the history read was missed). It looks back to the last time replies were actually processed and saved (30 days if never), not just to the last time the list arrived.
 - Scheduled batches: the same text to the same number is removed before the batch is saved, so no retry or restart can send a twin; a skipped twin is marked so it's never retried.
