@@ -185,13 +185,11 @@ function segThumb(g) {
   let th = g.querySelector(':scope > .seg-thumb'); const on = g.querySelector(':scope > button.on');
   if (!th) { th = document.createElement('rw-thumb'); th.className = 'seg-thumb'; g.append(th); g.classList.add('has-thumb'); th.dataset.first = 1; }
   if (!on) { th.style.opacity = '0'; return; }
-  const bg = getComputedStyle(on, null).getPropertyValue('--thumb-bg') || '';
   const x = on.offsetLeft, w = on.offsetWidth, h = on.offsetHeight, y = on.offsetTop;
   if (th.dataset.first) { th.style.transition = 'none'; delete th.dataset.first; }
   Object.assign(th.style, { opacity: '1', transform: `translate(${x}px, ${y}px)`, width: w + 'px', height: h + 'px' });
   th.dataset.f = on.dataset.f || on.dataset.v || ''; th.className = 'seg-thumb ' + (g.classList.contains('comm-filter') ? 'tone-' + (on.dataset.f || 'x') : 'tone-plain');
   if (th.style.transition === 'none') requestAnimationFrame(() => { th.style.transition = ''; });
-  void bg;
 }
 const segObs = new MutationObserver((ms) => { const gs = new Set(); for (const m of ms) { if (m.target.classList && m.target.classList.contains('seg-thumb')) continue; if (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every((n) => n.classList && n.classList.contains('seg-thumb'))) continue; const g = m.target.closest && m.target.closest('.seg-toggle'); if (g) gs.add(g); } gs.forEach(segThumb); });
 function segAll() { document.querySelectorAll('.seg-toggle').forEach((g) => { segThumb(g); if (!g.dataset.obs) { g.dataset.obs = 1; segObs.observe(g, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true }); } }); }

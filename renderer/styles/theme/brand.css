@@ -98,3 +98,9 @@ body.mac .sidebar { background: rgba(246, 242, 236, .48) !important; border-righ
 #modal .co-note { font-size: 14px; line-height: 1.45; }
 :is(#tx-pane, #em-pane, #fx-pane) .empty-state svg { color: var(--teal); opacity: 1; }
 :is(#tx-pane, #em-pane, #fx-pane) .empty-state p { line-height: 1.45; }
+
+/* 3.10 (review 7): the welcome greeting is white on teal (a general heading colour made it dark), name in peach.
+   Switches show keyboard focus. */
+#greet .g-card h1 { color: #fff !important; font-size: clamp(36px, 4vw, 46px) !important; line-height: 1.1 !important; }
+#greet .g-card h1 em { color: #f3c3ac; }
+.switch input:focus-visible + span { outline: 2px solid var(--teal); outline-offset: 3px; }

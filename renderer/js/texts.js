@@ -35,7 +35,7 @@ async function loadTexts(keep) {
   filterCounts('tx-filter', { needs: txData.filter((t) => t.needs).length, unread: txData.filter((t) => !t.spam && t.unread).length });
   renderTextList();
   if (txOpen && keep) openThread(txOpen, true);
-  else if (!txOpen) $('tx-pane').innerHTML = `<div class="empty-state">${I.msg}<h3>Pick a conversation</h3><p>Texts from patients, and the texts you send from here or the RingRx app.</p></div>`;
+  else if (!txOpen) $('tx-pane').innerHTML = `<div class="empty-state">${I.msg}<h3>Select a conversation</h3><p>Texts from patients, and the texts you send from here or the RingRx app.</p></div>`;
 }
 function renderTextList() {
   const q = $('tx-search').value.trim().toLowerCase(), qd = digits(q);

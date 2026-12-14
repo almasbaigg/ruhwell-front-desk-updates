@@ -1499,7 +1499,7 @@ details.history > summary { cursor: pointer; }
 .seg-thumb.tone-spam { box-shadow: 0 4px 12px rgba(0,0,0,.15); }
 .seg-thumb.tone-later { background: #fffaf5; box-shadow: 0 1px 4px rgba(120,60,30,.14); }
 .nt-search .ns-x { line-height: 1 !important; }
-.ln-switch::before, .msg-switch::before { border-radius: 9px; background: #fffdf9; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 4px 10px rgba(0, 0, 0, .06); }
+.ln-switch::before { border-radius: 9px; background: #fffdf9; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 4px 10px rgba(0, 0, 0, .06); }
 .ln-switch button, .ln-switch button.on, .msg-switch button, .msg-switch button.on { background: transparent !important; box-shadow: none !important; }
 .ln-switch button.on, .msg-switch button.on { color: var(--teal-deep); }
 #day-changes em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--terra-ink); background: var(--terra-50); border-radius: 999px; }

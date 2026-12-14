@@ -54,7 +54,7 @@ function fxEmpty() {
   const dx = st.doximity || {}, needSign = dx.why === 'not set up' || dx.why === 'signed out' || dx.level === 'red';
   $('fx-pane').innerHTML = needSign
     ? `<div class="empty-state"><h3>Doximity isn't signed in on this computer</h3><p>The app has its own Doximity sign-in. Sign in once and new faxes come in here by themselves.</p><button class="btn primary" id="fx-signin">Sign in to Doximity</button></div>`
-    : `<div class="empty-state">${I.check}<h3>${fxData.some((f) => f.status === 'new') ? 'Pick a fax' : 'No faxes waiting'}</h3><p>New faxes from Doximity show up here. Pick one to file it into a patient's chart.</p></div>`;
+    : `<div class="empty-state">${fxData.some((f) => f.status === 'new') ? I.printer : I.check}<h3>${fxData.some((f) => f.status === 'new') ? 'Select a fax' : 'No faxes waiting'}</h3><p>New faxes from Doximity show up here. Pick one to file it into a patient's chart.</p></div>`;
   if ($('fx-signin')) $('fx-signin').onclick = async () => { if (await window.api.faxSignIn()) { toast('Doximity connected'); await syncEverything(['faxes']); loadFaxes(); } };
 }
 // Read / Done times under each fax, like Calls.

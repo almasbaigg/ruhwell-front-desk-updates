@@ -192,7 +192,7 @@ async function gatherToday(seq) {
   for (const x of (ob || []).filter((o) => o.status === 'uncertain')) {
     const email = x.kind === 'email';
     items.push({ key: 'ob:' + x.id, lane: email ? 'emails' : 'texts', urg: 'red', sec: 'unsure', unsure: true, at: x.doneAt || x.sendAt || new Date().toISOString(), kind: email ? 'email' : 'text', icon: I.bell,
-      title: `Not sure it went out: ${x.to || x.label || (email ? 'an email' : 'a text')}`, sub: 'Check Sent before sending again', action: ['Check', () => { schedKind = email ? 'email' : 'text'; scheduledModal(); }] });
+      title: `Delivery unconfirmed: ${x.to || x.label || (email ? 'an email' : 'a text')}`, sub: 'Check Sent before sending again', action: ['Check', () => { schedKind = email ? 'email' : 'text'; scheduledModal(); }] });
   }
   // Fixes for this week's patients
   const seen = new Set();

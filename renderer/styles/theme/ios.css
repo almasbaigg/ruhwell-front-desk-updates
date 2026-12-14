@@ -138,5 +138,4 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, sele
 .co-row.bad span { color: var(--terra-ink, var(--ink)); font-weight: 600; }
 .co-note { font-size: 13px; color: var(--muted); }
 #tx-pane.opening > * { opacity: .45; }
-.msg-switch::before { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 0 0 .5px rgba(0, 0, 0, .04); border-radius: 8px; }
 #jobs-dot .status-line { background: transparent; border-color: transparent; }   /* inside the activity pill: no second box (3.9.9: a white block covered part of the pill) */

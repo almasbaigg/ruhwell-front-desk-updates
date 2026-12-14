@@ -9,7 +9,7 @@
 input, select, textarea { transition: border-color .15s, box-shadow .15s; }
 .check span { transition: all .15s; }
 .switch > span { transition: background .2s; }
-.switch > span::after { transition: left .22s cubic-bezier(.32,.72,0,1); }
+.switch > span::after { transition: transform 160ms cubic-bezier(.2, .7, .2, 1); }
 .nav { transition: background .15s, color .15s; }
 .nav svg { transition: all .15s; }
 .status-line { transition: background .15s; }
@@ -329,7 +329,7 @@ details.history { transition: height .3s var(--glide); }
 @keyframes swap-in { from { opacity: .82; } to { opacity: 1; } }
 .swap-in { animation: swap-in .15s ease-out both; }
 .seg-thumb { transition: transform .2s cubic-bezier(.2, .7, .2, 1), width .2s cubic-bezier(.2, .7, .2, 1), background .2s ease, opacity .12s ease-out; }
-.ln-switch::before, .msg-switch::before { transition: translate .2s cubic-bezier(.2, .7, .2, 1); }
+.ln-switch::before { transition: translate .2s cubic-bezier(.2, .7, .2, 1); }
 .btn { transition: background-color .12s ease-out, color .12s ease-out; }
 
 /* Review 5 (3.9.7): menus open from where they're anchored, a done row fades up and out, busy icons stay still
@@ -363,3 +363,8 @@ details.history { transition: height .3s var(--glide); }
   .co-row { transition: background-color 100ms ease-out; }
 }
 @media (prefers-reduced-motion: reduce) { #tx-pane > *, #view-today .ln-item, #overlay, #overlay .modal, .co-row { animation: none !important; transition: none !important; } }
+
+/* 3.10 (review 7): the selection glides under labels that stay still; no extra animation on the chosen button. */
+.seg-toggle button.on, .comm-filter button.on { animation: none !important; }
+.seg-thumb { transition: transform 180ms cubic-bezier(.2, .7, .2, 1), width 180ms cubic-bezier(.2, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .switch > span::after, .seg-toggle .seg-thumb, .seg-thumb { transition: none !important; } }

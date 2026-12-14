@@ -351,7 +351,7 @@ function reportProblem() {
   openModal(`<h2>Problem or Idea</h2>
     <label class="rp-l">What's on your mind?<textarea id="rp-note" rows="5" maxlength="4000" placeholder="Something that went wrong, or an idea for the app"></textarea></label>
     <p class="muted small">The app adds the screen, your last clicks and any recent errors. No screenshots are sent; names on the patient list and any numbers are removed from what you type. Please don't type patient details: describe what you saw in words.</p>
-    <div class="modal-actions"><button class="btn" id="rp-cancel">Cancel</button><button class="btn primary" id="rp-send">Send</button></div>`);
+    <div class="modal-actions"><button class="btn" id="rp-cancel">Cancel</button><button class="btn primary" id="rp-send">Send Feedback</button></div>`);
   setTimeout(() => $('rp-note') && $('rp-note').focus(), 50);
   $('rp-cancel').onclick = closeModal;
   $('rp-send').onclick = async () => {

@@ -307,7 +307,7 @@ async function loadEmails(more) {
   }
   emData = { items: more ? emData.items.concat(r.items) : r.items, next: r.next, others: r.others || 0, read: r.read || 0, missing: (more ? emData.missing || 0 : 0) + (r.missing || 0) };   // missing adds up across pages; Try again reloads from the top
   renderEmailList();
-  if (!emOpen) $('em-pane').innerHTML = `<div class="empty-state">${I.mail}<h3>Pick an email</h3><p>Or write a new one.</p></div>`;
+  if (!emOpen) $('em-pane').innerHTML = `<div class="empty-state">${I.mail}<h3>Select an email</h3><p>Or write a new one.</p></div>`;
 }
 function emConnectHTML(st) {
   return `<div class="em-setup"><div class="ic">${I.mail}</div><h2>Connect the practice Gmail</h2><p class="muted">Two steps, once on this computer. Patient emails go out from <b>hello@ruhwellmed.com</b>.</p>
