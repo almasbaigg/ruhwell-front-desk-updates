@@ -136,7 +136,9 @@ async function check() {
     const todoL = await list({ folder: 'todo', max: 100 }).catch(() => null);   // null: the To Do list didn't load (reported, not hidden)
     const mine = (m) => m.from.email === SENDER || m.from.email === String(prof.emailAddress || '').toLowerCase();
     const top = todoL ? { items: todoL.items.filter((m) => !mine(m)) } : null;
-    last = { connected: true, todoFailed: !todoL, todoAt: todoL ? new Date().toISOString() : last.todoAt || null, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, todo: top ? top.items.length : (last.todo != null ? last.todo : null), todoOthers: todoL ? todoL.others || 0 : (last.todoOthers || 0), todoMore: !!(todoL && todoL.more), at: new Date().toISOString(), error: null,
+    // Some emails in the To Do list couldn't be read: the list is partial, and that counts as not fully checked (3.9.8).
+    const partial = !!(todoL && todoL.missing);
+    last = { connected: true, todoFailed: !todoL || partial, todoPartial: partial, todoAt: todoL && !partial ? new Date().toISOString() : last.todoAt || null, account: prof.emailAddress, unread: inbox.threadsUnread, inbox: inbox.threadsTotal, todo: top ? top.items.length : (last.todo != null ? last.todo : null), todoOthers: todoL ? todoL.others || 0 : (last.todoOthers || 0), todoMore: !!(todoL && todoL.more), at: new Date().toISOString(), error: null,
       top: top ? top.items.slice(0, 5).map((m) => ({ id: m.id, from: m.from.name || m.from.email, subject: m.subject, snippet: m.snippet, at: m.at, unread: m.unread })) : (last.top || []),
       sendAs: hello ? { email: hello.sendAsEmail, name: hello.displayName || '', ok: sendAsOk(hello, prof.emailAddress) } : null };
   } catch (e) { last = { ...last, connected: e.code !== 'SIGNED_OUT', error: e.code === 'SIGNED_OUT' ? 'signin' : 'failed', at: new Date().toISOString() }; }

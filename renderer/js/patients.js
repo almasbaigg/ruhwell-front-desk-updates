@@ -42,7 +42,8 @@ function renderPatients() {
   $('p-sort').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === pSort));
   const list = pool.filter(F[pFilter] || F.all).filter((p) => !q || `${p.first} ${p.last}`.toLowerCase().includes(q) || `${p.last}, ${p.first}`.toLowerCase().includes(q) || (qd.length >= 3 && digits(p.phone).includes(qd)));
   let lastG = null;
-  $('p-list').innerHTML = list.length ? list.slice(0, 600).map((p) => { const g = q ? null : groupOf(p), head = g && g !== lastG ? `<div class="p-group" data-g="${esc(g)}">${esc(g)}</div>` : ''; lastG = g || lastG; return head + `
+  $('p-list').innerHTML = list.length ? list.map(   // all of them (3.9.8: was cut at 600, so later letters vanished)
+    (p) => { const g = q ? null : groupOf(p), head = g && g !== lastG ? `<div class="p-group" data-g="${esc(g)}">${esc(g)}</div>` : ''; lastG = g || lastG; return head + `
     <div class="prow ${activePatient && activePatient.key === p.key ? 'active' : ''}" data-key="${esc(p.key)}"><div class="avatar">${esc(initials(p))}</div>
     <div style="min-width:0"><strong>${esc(fullName(p))}</strong>${isNewPt(p) ? '<span class="tag new-pt">New</span>' : ''}<p class="small ${p.phone ? 'muted' : 'bad'}">${p.phone ? esc(fmtPhone(p.phone)) : 'No phone'}${p.phoneSource === 'Typed' ? ' · edited' : /home/i.test(p.phoneSource || '') ? ' · home' : ''}${isMinor(p) ? ' · minor' : ''}${p.pending ? ' · not in RxNT yet' : ''}${dupes.has(p.key) ? ' · possible duplicate' : ''}${p.dnt && p.dntReason ? ' · ' + esc(p.dntReason) : ''}</p></div></div>`; }).join('')
     : `<p class="muted small" style="padding:10px">${patients.length ? 'No matches' : 'Syncing from RxNT…'}</p>`;

@@ -62,7 +62,8 @@ function sendList(groups, d, dayItems) {
   $('sl-x').onclick = $('sl-close').onclick = closeModal;
   $('modal').querySelectorAll('.dl-item').forEach((r) => { const it = all[+r.dataset.n];
     const a = r.querySelector('.act'); if (a) a.onclick = () => { closeModal(); setTimeout(() => it.action[1](it), 200); };
-    const dn = r.querySelector('.dn'); if (dn) dn.onclick = (e) => { markTodayDone(it, e.currentTarget, r); r.classList.add('leaving'); setTimeout(() => { r.remove(); if (!$('modal').querySelector('.dl-item')) { closeModal(); loadToday(); } }, 160); }; });
+    // The row goes only once "done" is saved; if saving fails it stays (3.9.8).
+    const dn = r.querySelector('.dn'); if (dn) dn.onclick = async (e) => { const ok = await markTodayDone(it, e.currentTarget, r); if (!ok) return; setTimeout(() => { r.remove(); if (!$('modal').querySelector('.dl-item')) { closeModal(); loadToday(); } }, 160); }; });
 }
 
 // One line before each visit: what's still open for this patient, and when they were last seen.
@@ -77,9 +78,12 @@ function staleSources(st) {
     .map(([k, a]) => ({ name: N[k] || k, since: a.at ? Date.parse(a.at) : null, rxnt: k === 'rxnt', why: a.why }));
 }
 function visitBrief(v) {
-  const d = digits(v.phone), name = fullName(v).toLowerCase(), out = [];
+  // Only what surely belongs to this patient (3.9.8): a prescription by name only if no other patient has that name,
+  // texts and calls by number only if no other patient shares it.
+  const d0 = digits(v.phone), name = fullName(v).toLowerCase(), out = [];
+  const d = d0 && (idx.phoneN[d0] || 0) <= 1 ? d0 : '', nameSure = (idx.nameN[name] || 0) <= 1;
   for (const it of todayItems) {
-    if (it.sec === 'rx' && it.rxItem && String(it.rxItem.patient || '').toLowerCase() === name) out.push(it.rxItem.kind === 'refill' ? 'refill pending' : it.rxItem.kind === 'failed' ? 'Prescription didn\'t send' : 'Rx pending');
+    if (nameSure && it.sec === 'rx' && it.rxItem && String(it.rxItem.patient || '').toLowerCase() === name) out.push(it.rxItem.kind === 'refill' ? 'refill pending' : it.rxItem.kind === 'failed' ? 'Prescription didn\'t send' : 'Rx pending');
     else if (d && it.phone === d && it.kind === 'text') out.push(`texted ${ago(it.at)}`);
     else if (d && it.phone === d && it.kind === 'call') out.push(`missed call ${ago(it.at)}`);
   }

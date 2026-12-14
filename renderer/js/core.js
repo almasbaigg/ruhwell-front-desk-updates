@@ -57,7 +57,7 @@ const I = {
 };
 
 let settings = null, accounts = { rxnt: {}, ringrx: {} }, info = null, sendFrom = '';
-let visits = [], history = [], patients = [], confirmed = {}, idx = { byPhone: {}, byPid: {}, byChart: {} };
+let visits = [], history = [], patients = [], confirmed = {}, idx = { byPhone: {}, byPid: {}, byChart: {}, phoneN: {}, nameN: {} };
 let currentDate = ymd(), weekStart = null, weekData = {}, activePatient = null, pTab = 'contacts', pFilter = 'all', lastSync = null, busy = { high: 0, low: 0 }, localLoading = 0;
 
 // Texts, Emails, Calls and Faxes share one set of filters: To do · All · Sent (Done for faxes) · Spam.
@@ -217,8 +217,9 @@ function bindComposer(root, p, rerender) {
 
 /* ---------- Patients index, categories, history checks ---------- */
 function indexPatients(list) {
-  idx = { byPhone: {}, byPid: {}, byChart: {} };
-  list.forEach((p) => { [p.phone, ...(p.otherPhones || [])].forEach((ph) => { if (ph) idx.byPhone[ph] = p; }); if (p.patientId) idx.byPid[p.patientId] = p; if (p.chart) idx.byChart[p.chart] = p; });
+  idx = { byPhone: {}, byPid: {}, byChart: {}, phoneN: {}, nameN: {} };
+  list.forEach((p) => { [p.phone, ...(p.otherPhones || [])].forEach((ph) => { if (ph) { idx.byPhone[ph] = p; idx.phoneN[ph] = (idx.phoneN[ph] || 0) + 1; } }); if (p.patientId) idx.byPid[p.patientId] = p; if (p.chart) idx.byChart[p.chart] = p;
+    const nm = `${p.first || ''} ${p.last || ''}`.trim().toLowerCase(); if (nm) idx.nameN[nm] = (idx.nameN[nm] || 0) + 1; });
 }
 const recordFor = (v) => { const r = idx.byPid[v.patientId] || idx.byChart[v.chart]; if (r) return r;
   // By phone only for a contact that isn't someone else in RxNT (a number shared with another patient is never borrowed).

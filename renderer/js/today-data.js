@@ -10,10 +10,11 @@ async function markTodayDone(it, btn, row) {
   // so it comes back the next morning even if the number is the same (3.9.7).
   const doIt = it.done || (() => window.api.snooze(it.key, /^todo:/.test(it.key || '') ? (() => { const t = new Date(); t.setDate(t.getDate() + 1); t.setHours(6, 0, 0, 0); return t.getTime(); })() : DONE_HERE()));
   let ok = true; try { const r = await doIt(); if (r === false || (r && r.error)) ok = false; } catch { ok = false; }
-  if (!ok) { btn.disabled = false; btn.classList.remove('ticked'); row.classList.remove('leaving'); toast("Couldn't mark that done. It's still on your list."); return; }
+  if (!ok) { btn.disabled = false; btn.classList.remove('ticked'); row.classList.remove('leaving'); toast("Couldn't mark that done. It's still on your list."); return false; }
   if (it.key) recentlyDone.set(it.key, Date.now());
   bumpDone(); setTimeout(() => { laneForce = true; loadToday(); }, 320);
   if (it.key) toast(it.done ? 'Marked done' : 'Dismissed here. Still open in RxNT.', async () => { if (it.done) await window.api.undoDone(it.key); else await window.api.snooze(it.key, 0); bumpDone(-1); (laneForce = true, loadToday()); });
+  return true;
 }   // so clearing the last item gets a small celebration, but opening to an empty list doesn't
 /* Today: the home screen. The day at a glance, what needs attention, today's visits, checklist and notes. */
 const ALERT = {
@@ -206,9 +207,12 @@ async function loadToday() {
   $('today-date').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   loadChecklist(); loadNotes();
   if (!$('today-lanes').children.length) $('today-lanes').innerHTML = '<div class="loading-line"><span class="spinner"></span>Getting your day ready…</div>';
+  // Two refreshes at once (a timer and a click): only the newest one paints (3.9.8).
+  const seq = loadToday.seq = (loadToday.seq || 0) + 1;
   const d = await loading(gatherToday);
-  todayItems = d.items; todayLater = d.later || []; todaySync = await window.api.syncStatus();
-  const doneN = await window.api.doneGet().catch(() => 0);
+  const sync = await window.api.syncStatus(), doneN = await window.api.doneGet().catch(() => 0);
+  if (seq !== loadToday.seq) return;
+  todayItems = d.items; todayLater = d.later || []; todaySync = sync;
   paintToday(d, doneN);
   paintNeeds(todaySync); paintStale(todaySync); paintChanges(d.alerts); paintFresh(todaySync);
   window.api.watchRead();

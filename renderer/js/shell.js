@@ -449,6 +449,7 @@ function paintDialTimer() {
   const st = typeof tmLast !== 'undefined' ? tmLast : { running: false }, w = $('dl-wedge');
   if (!st.running) {
     $('dl-left').textContent = ''; $('dl-left').classList.remove('last');
+    if (wedgeFrac > .001 && !wedgeOut && matchMedia('(prefers-reduced-motion: reduce)').matches) { w.setAttribute('d', ''); wedgeFrac = 0; return; }   // Reduce Motion: gone at once (3.9.8)
     if (wedgeFrac > .001 && !wedgeOut) { wedgeOut = Date.now(); const from = wedgeFrac;
       const step = () => { const k = (Date.now() - wedgeOut) / 520; w.setAttribute('d', wedgePath(from * (1 - ease(k)))); w.style.opacity = String(1 - ease(k) * .6); if (k < 1) requestAnimationFrame(step); else { w.setAttribute('d', ''); w.style.opacity = ''; wedgeFrac = 0; wedgeOut = 0; } };
       requestAnimationFrame(step); }
@@ -456,7 +457,7 @@ function paintDialTimer() {
   }
   wedgeOut = 0;
   let frac = Math.max(0, Math.min(1, st.left / st.total)); const s = Math.ceil(st.left / 1000);
-  const k = (Date.now() - wedgeAnim) / 900; if (k < 1) { w.style.opacity = String(.25 + .75 * ease(k)); frac *= ease(k); requestAnimationFrame(paintDialTimer); } else w.style.opacity = '';
+  const k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : (Date.now() - wedgeAnim) / 900; if (k < 1) { w.style.opacity = String(.25 + .75 * ease(k)); frac *= ease(k); requestAnimationFrame(paintDialTimer); } else w.style.opacity = '';
   wedgeFrac = frac; w.setAttribute('d', wedgePath(frac));
   $('dl-left').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('dl-left').classList.toggle('last', s <= 60 && !st.paused);
 }

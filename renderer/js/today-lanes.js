@@ -141,6 +141,11 @@ function paintLanes(d, counts) {
 // Refresh in place: cards that didn't change stay the same elements (so a card under the mouse keeps its hover
 // and its open preview); only changed or new ones are swapped in. A different set of lanes redraws as before.
 function morphLanes(el, html) {
+  // Keyboard focus survives a refresh (3.9.8): the focused card (by its key) gets focus back after the repaint.
+  const fk = document.activeElement && el.contains(document.activeElement) ? (document.activeElement.closest('.ln-item') || {}).dataset?.key : null;
+  try { morphLanesNow(el, html); } finally { if (fk && !el.contains(document.activeElement)) { const t = [...el.querySelectorAll('.ln-item')].find((x) => x.dataset.key === fk); if (t) t.focus({ preventScroll: true }); } }
+}
+function morphLanesNow(el, html) {
   const tpl = document.createElement('template'); tpl.innerHTML = html;
   const sig = (root) => [...root.children].map((c) => c.className.replace(/\s+(enter|swap-in)\b/g, '')).join('|');
   if (!el.children.length || sig(el) !== sig(tpl.content)) { el.innerHTML = html; return; }

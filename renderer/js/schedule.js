@@ -3,8 +3,10 @@
 const dayMode = () => currentDate > ymd() ? 'future' : currentDate === ymd() ? 'today' : 'past';
 function buildVisit(it, prev) {
   const rec = recordFor(it), cat = category(it);
-  const v = { ...it, cat, rec, already: sentSince(it.phone, currentDate), review: lastReview(it.phone), confirmed: isConfirmed(it.phone, `${it.first || ''} ${it.last || ''}`.trim(), it.appointmentId) || statusOf(it) === 'confirmed' };
-  if (rec && rec.phoneSource === 'Typed' && rec.phone) v.phone = rec.phone;
+  // The number that will actually be texted (a typed correction wins) is the one checked for earlier texts,
+  // reviews and confirmations (3.9.8: these used RxNT's number even when a corrected one was used).
+  const phone = rec && rec.phoneSource === 'Typed' && rec.phone ? rec.phone : it.phone;
+  const v = { ...it, phone, cat, rec, already: sentSince(phone, currentDate), review: lastReview(phone), confirmed: isConfirmed(phone, `${it.first || ''} ${it.last || ''}`.trim(), it.appointmentId) || statusOf(it) === 'confirmed' };
   v.greet = greetName(v, rec);
   const mode = dayMode(), canText = digits(v.phone).length === 10 && !(rec && rec.dnt);
   let tid = null;
@@ -12,12 +14,16 @@ function buildVisit(it, prev) {
   else if (cat === 'pending' && mode === 'future') tid = (tplById('reminder') && audienceOf(tplById('reminder')) === 'upcoming') ? 'reminder' : (templatesFor('upcoming')[0] || {}).id;
   // On a refresh, what was typed or picked is kept, but who needs a text is worked out again from the new status.
   const t = prev ? tplById(prev.templateId) : tid && tplById(tid);
-  v.templateId = prev ? prev.templateId : t ? t.id : null; v.text = prev ? prev.text : t ? fill(t.text, v) : '';
+  // The visit moved (new time or date) and the text wasn't edited by hand: the text is filled in again with the new
+  // details, and the tick is cleared so it's looked at again (3.9.8: the old time could stay in a reminder).
+  const moved = prev && (prev.start !== it.start || prev.end !== it.end);
+  const untouched = prev && t && prev.text === fill(t.text, prev);
+  v.templateId = prev ? prev.templateId : t ? t.id : null; v.text = prev && !(moved && untouched) ? prev.text : t ? fill(t.text, v) : '';
   const already = v.already.some((h) => h.templateId === v.templateId);
   // Nothing is ticked on its own; "Select All Who Need a Text" ticks these in one tap.
   v.eligible = !!t && canText && !already && (cat === 'seen' ? mode !== 'future' && !(v.review && audienceOf(t) === 'after') : cat === 'pending' && mode === 'future' && !v.confirmed);
   v.why = !v.eligible ? '' : cat === 'seen' ? 'Seen today · no Google review asked yet' : `${currentDate === ymd(new Date(Date.now() + 864e5)) ? 'Tomorrow' : 'Upcoming'} · not confirmed`;
-  v.selected = !!(prev && prev.selected && canText && cat !== 'cancelled');   // a visit that changed to cancelled is never left ticked
+  v.selected = !!(prev && prev.selected && canText && cat !== 'cancelled' && !moved);   // a visit that changed to cancelled is never left ticked
   if (prev) Object.assign(v, { open: prev.open, editing: prev.editing });
   return v;
 }
