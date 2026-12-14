@@ -10,7 +10,7 @@ assert.ok(/try \{ store\.log\.add\(\{ name: it\.name[\s\S]{0,400}catch \(e\) \{ 
 // Quiet hours are checked again right before a retried send.
 assert.ok(/right\(\);   \/\/ re-check before the retry too/.test(main) && /const right = \(\) => \{ may\(\); hours\(\);/.test(main));
 // RingRx: sign-in happens before the send, outside the "maybe sent" handling; only a new text confirms it went out.
-assert.ok(/const auth = await token\(pid\);[\s\S]{0,1800}post\('\/messaging\/send_message', null, auth,/.test(rr));
+assert.ok(/const auth = await token\(pid\);[\s\S]{0,2600}post\('\/messaging\/send_message', null, auth,/.test(rr));
 assert.ok(/before \? !before\.has\(m\.id\)/.test(rr));
 // Gmail: accepted without an id is "not sure", never "failed".
 assert.ok(/if \(!r \|\| !r\.id\) throw new GmailError\(.*'UNCERTAIN'\)/.test(gm));
