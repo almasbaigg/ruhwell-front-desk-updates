@@ -1,17 +1,6 @@
-# AGENTS.md — rules for Codex and any other coding agent
+<!-- AGENTS.md: the same rules as CLAUDE.md, for Codex and any other coding agent. Kept identical (test/v394 checks). -->
+# Ruhwell Front Desk
 
-Read all of this before changing anything. Same rules as CLAUDE.md (kept in sync).
-
-## How other agents work in this repo
-- Work on a new branch and open a pull request against `main`. Never push to `main` directly. Never force-push.
-- **Never release.** Do not touch the public repo `almasbaigg/ruhwell-front-desk-updates`, do not run or dispatch any workflow,
-  do not change `package.json` "version". Almas (with Claude) reviews, merges and releases Windows + Mac together.
-- Run `npm test` before opening the PR; add tests for new logic (see `test/`, wired into the `test` script).
-- Log every change in `CHANGES.md` under a section "Pending review (from Codex)". No patient names anywhere in code, tests,
-  commits, PR text or logs; use made-up names in tests.
-- You cannot reach RxNT, RingRx, Gmail or Doximity. Do not invent responses as if you had; simulate failures in tests.
-
-## About the app
 A local Electron desktop app for Ruhwell Med (telehealth psychiatry, Texas). Maria Baig PA-C uses it every day on her
 MacBook; Almas Baig MD develops and tests it on Windows. It reads RxNT (schedule, prescriptions, To-Do, billing),
 RingRx (texts and calls) and Gmail, and puts the day's work in one calm, color-coded place.
@@ -25,6 +14,13 @@ RingRx (texts and calls) and Gmail, and puts the day's work in one calm, color-c
 - **No passwords handled by Claude.** The user signs in to RxNT, RingRx, Gmail and Doximity themselves (the app may save them encrypted, as asked).
 - **Updates keep the user's sign-ins, settings and data.** They live outside the app (Mac: ~/Library/Application Support/Ruhwell Front Desk; Windows: %APPDATA%\Ruhwell Front Desk).
 - Name is always **Ruhwell Front Desk** (and the practice is **Ruhwell Med**).
+
+## Where the code lives (one repo, Almas, Dec 14)
+- Everything is in the public repo `almasbaigg/ruhwell-front-desk-updates`: the code and the build workflows on branch `source`,
+  the update feed (`latest.yml`, `latest-mac.yml`, Windows setup) on branch `main`, installers on GitHub Releases.
+- Work on `source`, commit and push there. `main` is written only by the release workflow (never edit it by hand).
+- The old private repo `ruhwell-messenger` is retired (archived; its history stays there). `ruhwell-diagnostics` stays private and separate.
+- The repo is public: never commit patient details, keys, tokens or the Google key file.
 
 ## Releases: Windows and Mac are always the exact same version
 - Changes are logged in `CHANGES.md` and committed, but **nothing is built or published until Almas asks for a build.**
@@ -59,6 +55,8 @@ Don't change app code from the Mac build chat. Code changes happen in Almas's ch
 - RingRx read sync: reading in the app PATCHes `/voicemails/<id>` `{voicemail:{status:'read'}}` (what RingRx's site does); RingRx "read" shows as read/listened in the app. RingRx voicemail `duration` is milliseconds.
 - `comms.js`, `ringrx.js`, `gmail.js`: texts, calls (spam list, listened/answered marks, voicemail audio via `/voicemails/<id>/voice_payload`), email. `checklist.js`: checklist (plain-language times, repeats, Top 3) and day-page notes.
 - Shared UI rules: Texts/Emails/Calls/Faxes use the same filters (Needs you · Unread · All · Sent/Done · Spam) and show Read/Done times; one Message window (Text | Email tabs). Settings has four tabs (Connections · Messages · Alerts · App). Today shows saved data first with per-panel freshness.
+- `tracking.js`: Tracking lists (no-shows/courtesy, reviews, billing notes), encrypted, never logged. `renderer/js/tracking.js` is its screen.
+- `renderer/styles/`: theme.css (the look), motion.css (all motion), components.css, screens/*.css (layout only). Feature work never edits theme/motion; `test/v392.test.js` enforces it. See `renderer/styles/README.md`.
 - `renderer/`: one page app. `js/today.js` (home), `js/pad.js` (checklist + notes), `js/rx.js` (RxNT), `js/faxes.js` (Faxes), `js/texts.js`, `js/calls.js`, `js/settings.js`.
 - Tests: `npm test` (must pass before any release).
 

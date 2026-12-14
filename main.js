@@ -1,4 +1,16 @@
 const { app, BrowserWindow, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification, powerMonitor, powerSaveBlocker, net, globalShortcut, session } = require('electron');
+// Requests from the app's screens are answered only for the app's own pages: the main page gets everything, the
+// quick-capture page only its three. Anything else asking (another page, a frame inside a page) is refused.
+{
+  const { pathToFileURL } = require('url'), pth = require('path');
+  const MAIN_PAGE = pathToFileURL(pth.join(__dirname, 'renderer', 'index.html')).href, CAP_PAGE = pathToFileURL(pth.join(__dirname, 'renderer', 'capture.html')).href;
+  const CAP_OK = new Set(['capture:close', 'checklist:add', 'checklist:parse']);
+  const pageOf = (e) => { try { const f = e.senderFrame; if (!f || f.parent) return ''; return String(f.url || '').split('#')[0].split('?')[0]; } catch { return ''; } };
+  const allowed = (e, ch) => { const u = pageOf(e); return u === MAIN_PAGE || (u === CAP_PAGE && CAP_OK.has(ch)); };
+  const h = ipcMain.handle.bind(ipcMain), o = ipcMain.on.bind(ipcMain);
+  ipcMain.handle = (ch, fn) => h(ch, (e, ...a) => { if (!allowed(e, ch)) throw new Error('Not allowed'); return fn(e, ...a); });
+  ipcMain.on = (ch, fn) => o(ch, (e, ...a) => { if (allowed(e, ch)) return fn(e, ...a); });
+}
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
@@ -86,9 +98,7 @@ function createWindow() {
   // Default shape (Almas, Dec 2): 16:10, about 92% of the screen, centered.
   const def = defaultSize(wa, minW, minH), w0 = def.width, h0 = def.height;
   const fit = (b) => ({ ...b, width: Math.min(b.width, wa.width), height: Math.min(b.height, wa.height) });
-  // 3.8.5: once, every computer starts from the new default shape (after that, the size you leave it at).
-  const reshape = !store.settings.get().winShape385; if (reshape) try { store.settings.set({ ...store.settings.get(), winShape385: true }); } catch {}
-  const bounds = onScreen && !reshape ? fit(saved) : { width: w0, height: h0, x: wa.x + Math.round((wa.width - w0) / 2), y: wa.y + Math.round((wa.height - h0) / 2) };
+  const bounds = onScreen ? fit(saved) : { width: w0, height: h0, x: wa.x + Math.round((wa.width - w0) / 2), y: wa.y + Math.round((wa.height - h0) / 2) };
   win = new BrowserWindow({
     ...bounds, minWidth: minW, minHeight: minH, show: !startHidden,
     // Mac: a translucent native sidebar (like Finder and Mail); the content area paints its own background.
@@ -524,7 +534,11 @@ ipcMain.handle('ringrx:login', async (_e, { username, password, otp }) => {
 ipcMain.handle('ringrx:logout', () => { ringrx.logout(pid()); return true; });
 
 ipcMain.handle('settings:get', () => store.settings.get());
-ipcMain.handle('settings:set', (_e, s) => {
+// Settings the screens may change; the app's own bookkeeping (versions, sign-in state, diagnostics setup) can't be
+// changed from a screen.
+const INTERNAL_SETTINGS = ['ghDiag', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'rxntConnected', 'migratedV2', 'alertsOn343', 'backupOn360', 'dailyOn360', 'winShape385'];
+ipcMain.handle('settings:set', (_e, s0) => {
+  const s = Object.fromEntries(Object.entries(s0 && typeof s0 === 'object' ? s0 : {}).filter(([k]) => !INTERNAL_SETTINGS.includes(k)));
   const cur = store.settings.get();
   store.settings.set({ ...cur, ...s, watch: { ...cur.watch, ...(s.watch || {}) }, sync: { ...(cur.sync || {}), ...(s.sync || {}) } });
   if (s.watch) watcher.reschedule();
@@ -962,7 +976,6 @@ ipcMain.handle('diag:gh:report', (_e, { note, screen, kind, expected, context } 
 // (diag:capture removed: problem reports carry no screenshots.)
 // Daily (Almas, Dec 1): checked every 2 hours; sends when the last upload is 20+ hours old (key + repo set). Turned on
 // once for computers set up before (the setting keeps its old name "weekly" = automatic). Old ones are tidied (last 3 kept).
-setTimeout(() => { const c = ghCfg(); if (!c.dailyOn360) store.settings.set({ ...store.settings.get(), ghDiag: { ...c, weekly: true, dailyOn360: true } }); }, 5000);
 setInterval(() => { const c = ghCfg(); if (c.weekly === false || !c.repo || !ghToken()) return; if (c.lastAt && Date.now() - new Date(c.lastAt) < 20 * 3600e3) return; ghSend('daily').catch(() => {}); }, 2 * 3600e3);
 ipcMain.handle('fax:read', (_e, id, read) => { try { const f = faxes.update(String(id), { readAt: read === false ? null : new Date().toISOString() }); send('sync', syncStatus()); return !!f; } catch { return false; } });
 ipcMain.handle('fax:mark', (_e, id, st) => { if (!['new', 'notpatient', 'spam', 'done'].includes(st)) return false; let f = null; try { f = faxes.update(String(id), { status: st, doneAt: st === 'new' ? null : new Date().toISOString() }); } catch { return false; } activity.add('Doximity', 'fax-marked', { fax: String(id).slice(0, 12), as: st }); send('sync', syncStatus()); return !!f; });
@@ -1645,7 +1658,7 @@ function openCapture() {
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   capWin = new BrowserWindow({ width: 560, height: 118, x: Math.round(area.x + (area.width - 560) / 2), y: Math.round(area.y + area.height * 0.22),
     frame: false, transparent: true, resizable: false, movable: true, alwaysOnTop: true, skipTaskbar: true, show: false, fullscreenable: false,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
+    webPreferences: { preload: path.join(__dirname, 'preload-capture.js'), contextIsolation: true, sandbox: true } });
   capWin.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: true });
   capWin.loadFile(path.join(__dirname, 'renderer', 'capture.html'));
   capWin.once('ready-to-show', () => { capWin.show(); capWin.focus(); });
@@ -1805,7 +1818,10 @@ ipcMain.handle('files:add', async () => {
 ipcMain.handle('files:remove', (_e, id) => { store.raw.writeSecure(FILES_IDX, savedIdx().filter((x) => x.id !== id)); store.raw.writeSecure(`savedfile-${id}.bin`, null); return true; });
 ipcMain.handle('files:update', (_e, id, o = {}) => { store.raw.writeSecure(FILES_IDX, savedIdx().map((x) => (x.id === id ? { ...x, ...(o.name ? { name: String(o.name).trim().slice(0, 120) } : {}), ...(o.category != null ? { category: String(o.category).trim().slice(0, 40) } : {}) } : x))); return true; });
 ipcMain.handle('files:rename', (_e, id, name) => { store.raw.writeSecure(FILES_IDX, savedIdx().map((x) => (x.id === id ? { ...x, name: String(name || x.name).slice(0, 120) } : x))); return true; });
-ipcMain.handle('files:open', (_e, id) => { const f = savedLoad(id); if (!f) return false; const t = path.join(viewDir(), f.name.replace(/[\\/:*?"<>|]/g, '_')); fs.writeFileSync(t, Buffer.from(f.b64, 'base64')); shell.openPath(t); return true; });
+// Saved files open only if they're documents or pictures; anything that could run (an .exe, .command, .app, script…)
+// is refused, whatever it's called.
+const SAFE_OPEN = /\.(pdf|png|jpe?g|gif|heic|tiff?|bmp|webp|txt|rtf|docx?|xlsx?|csv|pptx?|odt|ods)$/i;
+ipcMain.handle('files:open', (_e, id) => { const f = savedLoad(id); if (!f || !SAFE_OPEN.test(String(f.name || ''))) return false; const t = path.join(viewDir(), f.name.replace(/[\\/:*?"<>|]/g, '_')); fs.writeFileSync(t, Buffer.from(f.b64, 'base64')); shell.openPath(t); return true; });
 // Email templates (HTML) and the signature.
 ipcMain.handle('email:templates', () => store.emailTemplates.get());
 ipcMain.handle('email:templatesSave', (_e, list) => { store.emailTemplates.set(list); return true; });

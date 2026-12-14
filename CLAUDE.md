@@ -14,6 +14,13 @@ RingRx (texts and calls) and Gmail, and puts the day's work in one calm, color-c
 - **Updates keep the user's sign-ins, settings and data.** They live outside the app (Mac: ~/Library/Application Support/Ruhwell Front Desk; Windows: %APPDATA%\Ruhwell Front Desk).
 - Name is always **Ruhwell Front Desk** (and the practice is **Ruhwell Med**).
 
+## Where the code lives (one repo, Almas, Dec 14)
+- Everything is in the public repo `almasbaigg/ruhwell-front-desk-updates`: the code and the build workflows on branch `source`,
+  the update feed (`latest.yml`, `latest-mac.yml`, Windows setup) on branch `main`, installers on GitHub Releases.
+- Work on `source`, commit and push there. `main` is written only by the release workflow (never edit it by hand).
+- The old private repo `ruhwell-messenger` is retired (archived; its history stays there). `ruhwell-diagnostics` stays private and separate.
+- The repo is public: never commit patient details, keys, tokens or the Google key file.
+
 ## Releases: Windows and Mac are always the exact same version
 - Changes are logged in `CHANGES.md` and committed, but **nothing is built or published until Almas asks for a build.**
 - A release builds Windows and Mac from the same commit and version (`.github/workflows/release.yml`, run manually in the
