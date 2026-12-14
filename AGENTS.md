@@ -21,6 +21,9 @@ RingRx (texts and calls) and Gmail, and puts the day's work in one calm, color-c
 - Work on `source`, commit and push there. `main` is written only by the release workflow (never edit it by hand).
 - The old private repo `ruhwell-messenger` is retired (archived; its history stays there). `ruhwell-diagnostics` stays private and separate.
 - The repo is public: never commit patient details, keys, tokens or the Google key file.
+- Back end layout (3.9.4): `main.js` wires things up (window, sync planner, RxNT reader queue, start-up); its parts are in
+  `main/*.js`, each `module.exports = function setup($)` called once from main.js with what it uses. Shared helpers in
+  `shared.js`; what an RxNT status means in `renderer/js/visit-status.js` (used by both the back end and the screens).
 
 ## Releases: Windows and Mac are always the exact same version
 - Changes are logged in `CHANGES.md` and committed, but **nothing is built or published until Almas asks for a build.**

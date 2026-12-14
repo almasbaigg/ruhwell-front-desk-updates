@@ -9,12 +9,31 @@ Still to build:
   4. Outbox: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
   5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager").
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
+  7. Audit, still to do (own builds): Phase D Electron upgrade (33 is out of support); Phase E behaviour tests in place of source-text checks; split the rest of main.js (sync planner, RxNT reader queue, start-up) and the large screens (today.js).
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.9.4 (not built yet) — code audit and clean-up (Almas, Dec 14). No change to what the app does.
+Phase A, safety:
+- The quick-capture box gets only the three things it uses (add a task, read a task, close), not the whole app.
+- Requests are answered only for the app's own window (and the capture box for its three); anything else is refused.
+- Saved files open only if they're documents or pictures (PDF, Word, Excel, images, text…); anything that could run is refused with a message.
+- Screens can't change the app's own bookkeeping settings (update history, diagnostics state, one-time markers).
+- Old one-time switches retired (they had already run on both computers).
+- One repo: code and build on `source` in ruhwell-front-desk-updates; ruhwell-messenger retired. CLAUDE.md/AGENTS.md updated.
+Phase B, one copy of each rule:
+- What an RxNT status means (seen, no-show, cancelled, moved, confirmed, booked) is now defined once (renderer/js/visit-status.js) and used by the screens, the schedule watcher, tracking and the patient list. Before, four places had their own copy.
+- Small helpers (date, phone digits, wait) defined once in shared.js.
+- The old browser-window Gmail inbox count (gmail.js) removed: both computers use Google sign-in.
+- Unused exports removed.
+Phase C, main.js split (2,083 → 1,220 lines), moved as-is into main/:
+- diagnostics.js (screen notes, usage, findings, reports, daily upload), faxes.js, comms.js (calls, texts, portal reading), email.js (Gmail, packet, saved files, templates), sending.js (outbox and the text sender), backup.js, reminders.js (pop-up reminders).
+- A leftover second copy of the problem-report text builder removed (the later one was always the one used).
+Checked: all tests (plus new test/v394), app start-up and every screen, account/fax/sync/outbox/backup/history reads, the diagnostics file (same output, line for line), backup export/import, and a send attempt (same answer before and after).
 
 ## 3.9.3 (released Dec 14)
 Safety fixes from the review (ChatGPT, Dec 13; each checked against the code and tested by what it does, test/v393):
