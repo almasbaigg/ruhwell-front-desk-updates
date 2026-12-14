@@ -9,7 +9,7 @@ Still to build:
   4. Outbox: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
   5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager").
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
-  7. Audit, still to do (own builds): Phase D Electron upgrade (33 is out of support); Phase E behaviour tests in place of source-text checks; split the rest of main.js (sync planner, RxNT reader queue, start-up) and the large screens (today.js).
+  7. Audit, still to do: Phase D Electron upgrade (33 is out of support), in its own build with a Mac check. Later: turn more of the older source-text tests into tests that run the code.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
@@ -30,10 +30,15 @@ Phase B, one copy of each rule:
 - Small helpers (date, phone digits, wait) defined once in shared.js.
 - The old browser-window Gmail inbox count (gmail.js) removed: both computers use Google sign-in.
 - Unused exports removed.
-Phase C, main.js split (2,083 → 1,220 lines), moved as-is into main/:
-- diagnostics.js (screen notes, usage, findings, reports, daily upload), faxes.js, comms.js (calls, texts, portal reading), email.js (Gmail, packet, saved files, templates), sending.js (outbox and the text sender), backup.js, reminders.js (pop-up reminders).
+Phase C, main.js split (2,083 → 549 lines; what's left is the window, accounts, settings and start-up), moved as-is into main/:
+- diagnostics, faxes, comms (calls, texts, portal reading), email (Gmail, packet, saved files, templates), sending (outbox and the text sender), backup, reminders (pop-ups), sync (the sync planner and status), reader (the RxNT reading queue and day loading), prescriptions, history, tools (timer, quick capture, patient timeline).
 - A leftover second copy of the problem-report text builder removed (the later one was always the one used).
-Checked: all tests (plus new test/v394), app start-up and every screen, account/fax/sync/outbox/backup/history reads, the diagnostics file (same output, line for line), backup export/import, and a send attempt (same answer before and after).
+- Today screen split into three files (today-data.js, today-lanes.js, today.js), same order, same behaviour.
+Phase E, tests that run the code (not just read it):
+- Sending: do-not-text on every number, STOP (also one arriving mid-send or before a retry), locked data stops the batch, failed history write keeps "sent", sending hours (held on Maria's Mac, refused on the other computer), double click sends once, scheduled text to a number no longer on the contact is held; scheduled email with a missing file or changed packet sends nothing; hello@ send-as check.
+- Fax filing (the only RxNT write): only after confirming, only into the chart just shown, once, two clicks = one filing, an unconfirmed save is never uploaded again by itself, an unreadable chart never counts as "not there".
+- Pop-up reminders: no names in any pop-up, each fires once, cancelled visits skipped.
+Checked: all tests (plus new test/v394 and e-*), app start-up and every screen, 64 screenshots at 4 sizes (only the clock differs), quick capture, account/fax/sync/outbox/backup/history reads, the diagnostics file (same output, line for line), backup export/import, and a send attempt (same answer before and after).
 
 ## 3.9.3 (released Dec 14)
 Safety fixes from the review (ChatGPT, Dec 13; each checked against the code and tested by what it does, test/v393):

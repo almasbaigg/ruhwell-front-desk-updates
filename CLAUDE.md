@@ -20,8 +20,8 @@ RingRx (texts and calls) and Gmail, and puts the day's work in one calm, color-c
 - Work on `source`, commit and push there. `main` is written only by the release workflow (never edit it by hand).
 - The old private repo `ruhwell-messenger` is retired (archived; its history stays there). `ruhwell-diagnostics` stays private and separate.
 - The repo is public: never commit patient details, keys, tokens or the Google key file.
-- Back end layout (3.9.4): `main.js` wires things up (window, sync planner, RxNT reader queue, start-up); its parts are in
-  `main/*.js`, each `module.exports = function setup($)` called once from main.js with what it uses. Shared helpers in
+- Back end layout (3.9.4): `main.js` wires things up (window, tray, accounts, settings, start-up); its parts are in
+  `main/*.js` (sync planner in `main/sync.js`, RxNT reading queue in `main/reader.js`, sending, faxes, email, comms, reminders, …), each `module.exports = function setup($)` called once from main.js with what it uses. Shared helpers in
   `shared.js`; what an RxNT status means in `renderer/js/visit-status.js` (used by both the back end and the screens).
 
 ## Releases: Windows and Mac are always the exact same version
@@ -45,7 +45,7 @@ Do this only for a version Almas has already asked to release, so both computers
 Don't change app code from the Mac build chat. Code changes happen in Almas's chat and come through a release.
 
 ## Code map
-- `main.js`: app shell, IPC, sync planner, notifications (wrap-up/chart nudges, end of day, prescriptions waiting).
+- `main.js`: app shell, window, accounts, settings, start-up. `main/*.js`: its parts (see "Where the code lives").
 - `watcher.js`: schedule alerts (confirmed cancellations, corrections, cancel+rebook = reschedule, delivery tiers, click targets).
 - `rxnt-reader.js`: hidden RxNT windows (schedule, EHR To-Do counts, prescriber dashboard, Billing alerts and unposted payments, portal messages).
 - `rxtasks.js`: prescriptions/To-Do/billing state, Schedule II flag, payment review flags.
@@ -59,8 +59,8 @@ Don't change app code from the Mac build chat. Code changes happen in Almas's ch
 - Shared UI rules: Texts/Emails/Calls/Faxes use the same filters (Needs you · Unread · All · Sent/Done · Spam) and show Read/Done times; one Message window (Text | Email tabs). Settings has four tabs (Connections · Messages · Alerts · App). Today shows saved data first with per-panel freshness.
 - `tracking.js`: Tracking lists (no-shows/courtesy, reviews, billing notes), encrypted, never logged. `renderer/js/tracking.js` is its screen.
 - `renderer/styles/`: theme.css (the look), motion.css (all motion), components.css, screens/*.css (layout only). Feature work never edits theme/motion; `test/v392.test.js` enforces it. See `renderer/styles/README.md`.
-- `renderer/`: one page app. `js/today.js` (home), `js/pad.js` (checklist + notes), `js/rx.js` (RxNT), `js/faxes.js` (Faxes), `js/texts.js`, `js/calls.js`, `js/settings.js`.
-- Tests: `npm test` (must pass before any release).
+- `renderer/`: one page app. `js/today-data.js` + `js/today-lanes.js` + `js/today.js` (home, one scope, loaded in that order), `js/pad.js` (checklist + notes), `js/rx.js` (RxNT), `js/faxes.js` (Faxes), `js/texts.js`, `js/calls.js`, `js/settings.js`.
+- Tests: `npm test` (must pass before any release). `test/e-*.test.js` run the real code with fakes (sending, fax filing, reminders); add one for any risky change.
 
 ## Style
 Ruhwell palette: teal #005758, sage #a3b18a, terracotta #e4926e, ivory #f6f1eb, porcelain #fcf7f5. Fonts: DM Serif Display, Plus Jakarta Sans.
