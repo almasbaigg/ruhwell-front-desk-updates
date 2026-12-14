@@ -1116,7 +1116,11 @@ async function readMessages(pid) {
   const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.data) ? raw.data : null;
   if (!list) return { error: 'unavailable' };
   const out = [], recent = Date.now() - 60 * 864e5;
-  for (const c of list.filter((x) => !x.is_room).slice(0, 300)) {
+  // 3.9.8: all unread or recent conversations are read, however far down the list; only old, read ones past the first 300
+  // are left out. If RxNT says there are more pages, the result is marked incomplete (what was known is kept).
+  const convs = list.filter((x) => !x.is_room), keepAll = (c, i) => i < 300 || !c.is_read || new Date(c.last_message_at) >= recent;
+  const more = !!(raw && !Array.isArray(raw) && ((raw.links && raw.links.next) || raw.next_page_url || (raw.meta && raw.meta.last_page > (raw.meta.current_page || 1))));
+  for (const c of convs.filter(keepAll)) {
     const fromPatient = !/^You:/i.test(c.excerpt || '');
     // Read, older conversations are listed without opening them (saves dozens of requests).
     if (c.is_read && new Date(c.last_message_at) < recent) { out.push({ id: c.id, title: c.title || 'Patient', unread: false, needsReply: false, at: c.last_message_at, excerpt: String(c.excerpt || '').replace(/^You:\s*/i, '') }); continue; }
@@ -1133,7 +1137,7 @@ async function readMessages(pid) {
     }
     out.push(item);
   }
-  return { me: { id: me.id, name: (me.profile && me.profile.name) || '' }, conversations: out };
+  return { me: { id: me.id, name: (me.profile && me.profile.name) || '' }, conversations: out, incomplete: more };
 }
 
 /* RxNT Portal Messages (Maria's idea, Almas approved in-app replies Dec 2). Reading a thread uses the same messaging

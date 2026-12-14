@@ -88,5 +88,14 @@ const json = (d, status = 200) => ({ ok: status < 400, status, text: async () =>
   assert.strictEqual(sent4, 0, 'nothing scheduled goes while settings are unreadable');
   fs.writeFileSync(store.raw.file('settings.json'), JSON.stringify(s)); store.settings.get(); assert.ok(!store.settings.broken());
 
+  // 3.9.8: backups carry what's waiting in the outbox (back as "check this one", never sent by itself), templates and saved files.
+  { const backups = require(APP + '/backups');
+    const snap = { v: 3, settings: {}, patients: {}, outbox: [{ id: 'bk1', kind: 'text', status: 'scheduled', label: 'x', to: 'y', payload: { items: [] }, sendAt: new Date().toISOString() }],
+      emailTemplates: [{ id: 'tpl-x', name: 'From backup', subject: 's', html: 'h' }], savedFiles: [{ id: 'f1', name: 'a.pdf', size: 3, mime: 'application/pdf', b64: 'QUJD' }] };
+    backups.restore(snap);
+    const got = outbox.get('bk1'); assert.ok(got && got.status === 'uncertain' && /Restored from a backup/.test(got.error));
+    assert.ok(store.emailTemplates.get().some((t) => t.id === 'tpl-x'));
+    assert.ok((store.raw.readSecure('saved-files.bin', []) || []).some((m) => m.id === 'f1') && store.raw.readSecure('savedfile-f1.bin', null) === 'QUJD');
+    const snap2 = backups.snapshot ? backups.snapshot() : null; if (snap2) assert.ok(Array.isArray(snap2.outbox) && Array.isArray(snap2.savedFiles)); }
   console.log('e-review4 ok'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

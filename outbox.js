@@ -39,6 +39,13 @@ function add(item) {
   items.push(it); save(items); kick();
   return it;
 }
+// A send the app can't be sure about (it closed mid-send): shown as "Check this one", never sent by itself (3.9.8).
+function addUncertain(item) {
+  const items = all(); if (item.id && items.some((x) => x.id === item.id)) return null;
+  const it = { id: item.id || `un-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date().toISOString(), kind: item.kind || 'text', label: String(item.label || '').slice(0, 120), to: String(item.to || '').slice(0, 200),
+    payload: item.payload || {}, sendAt: new Date().toISOString(), respectQuiet: true, status: 'uncertain', error: item.error || 'Not sure this went out. Check Sent before sending again.', doneAt: new Date().toISOString() };
+  items.push(it); save(items); return it;
+}
 function update(id, fields) { const items = all(); const i = items.findIndex((x) => x.id === id); if (i < 0) return null; items[i] = { ...items[i], ...fields }; save(items); return items[i]; }
 function cancel(id) { const it = all().find((x) => x.id === id); if (!it || it.status !== 'scheduled') return false; update(id, { status: 'cancelled', cancelledAt: new Date().toISOString() }); return true; }
 function sendNow(id) { const it = all().find((x) => x.id === id); if (!it || it.status !== 'scheduled') return false; update(id, { sendAt: new Date().toISOString(), respectQuiet: false }); kick(); return true; }
@@ -114,4 +121,4 @@ function setPayload(id, payload) {
   try { store.raw.writeSecure(FILE, { items }); } catch { return false; }
   const back = all().find((x) => x.id === id); return !!back && JSON.stringify(back.payload) === JSON.stringify(payload);
 }
-module.exports = { get, setPayload, start, add, cancel, sendNow, reschedule, list, pending, allowed, nextAllowed, quiet, tick, dismiss: (id) => update(id, { status: 'checked', doneAt: new Date().toISOString() }) };
+module.exports = { get, setPayload, start, add, addUncertain, cancel, sendNow, reschedule, list, pending, allowed, nextAllowed, quiet, tick, dismiss: (id) => update(id, { status: 'checked', doneAt: new Date().toISOString() }) };

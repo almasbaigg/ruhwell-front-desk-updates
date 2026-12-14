@@ -66,7 +66,9 @@ module.exports = function setup($) {
       // A failed read keeps what we knew (it's not an empty inbox) and says so.
       if (r.error) { portal = { ...portal, error: r.error, failedAt: new Date().toISOString() }; return portal; }
       const before = new Map(portal.conversations.map((c) => [c.id, c.at])), seeded = portal.seeded;
-      portal = { at: new Date().toISOString(), error: null, me: r.me, conversations: r.conversations, seeded: true };
+      // An incomplete read (more pages than RxNT gave) keeps conversations it didn't return, and says so (3.9.8).
+      const convs = r.incomplete ? [...r.conversations, ...portal.conversations.filter((c) => !r.conversations.some((x) => x.id === c.id))] : r.conversations;
+      portal = { at: new Date().toISOString(), error: null, me: r.me, conversations: convs, seeded: true, incomplete: !!r.incomplete };
       if (seeded) {   // after the first successful read, anything new or updated that needs a reply alerts (even if the inbox was empty before)
         const fresh = r.conversations.filter((c) => c.needsReply && c.unread && before.get(c.id) !== c.at);
       if (fresh.length) watcher.addEvents(fresh.map((c) => ({ kind: 'portal', text: `RxNT portal message from ${c.title}` })));

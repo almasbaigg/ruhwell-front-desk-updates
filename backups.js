@@ -15,6 +15,10 @@ function snapshot() {
     v: 3, createdAt: new Date().toISOString(), settings: s, patients: store.patients.all(), history: store.log.all(),
     inbound: store.inbound.get(), ringrxHistory: store.ringrxHistory.get(), calls: store.calls.get(),
     ringrxContacts: store.ringrxContacts.get(), callbacks: store.callbacks.get(), tracking: tracking.get(), personal: checklist.exportAll((s.profiles || []).map((x) => x.id)),
+    // 3.9.8: also what's waiting or unsure in the outbox, email templates and saved email files.
+    outbox: ((store.raw.readSecure('outbox.bin', { items: [] }) || {}).items || []).filter((x) => ['scheduled', 'uncertain'].includes(x.status)),
+    emailTemplates: store.emailTemplates.get(),
+    savedFiles: (store.raw.readSecure('saved-files.bin', []) || []).map((m) => ({ ...m, b64: store.raw.readSecure(`savedfile-${m.id}.bin`, null) })).filter((m) => m.b64),
   };
 }
 
@@ -81,6 +85,23 @@ function restore(b) {
     store.inbound.set({ ...b.inbound, ...now, optOut, optIn, confirmed: { ...(b.inbound.confirmed || {}), ...(now.confirmed || {}) } });
   }
   if (b.personal) checklist.importAll(b.personal);
+  // Outbox items from a backup never send on their own: each comes back as "check this one" (it may have gone out
+  // after the backup was made, or may still be needed), added only if this computer doesn't have it (3.9.8).
+  if (Array.isArray(b.outbox) && b.outbox.length) {
+    const ob = store.raw.readSecure('outbox.bin', { items: [] }) || { items: [] }, have = new Set((ob.items || []).map((x) => x.id));
+    const add = b.outbox.filter((x) => x && x.id && !have.has(x.id)).map((x) => ({ ...x, status: 'uncertain', doneAt: new Date().toISOString(),
+      error: x.status === 'scheduled' ? 'Restored from a backup. It was waiting to go then: send it again only if it is still needed.' : (x.error || 'Not sure this went out. Check Sent before sending again.') }));
+    if (add.length) store.raw.writeSecure('outbox.bin', { items: [...(ob.items || []), ...add] });
+  }
+  if (Array.isArray(b.emailTemplates) && b.emailTemplates.length) {   // templates this computer doesn't have are added
+    const cur = store.emailTemplates.get() || [], have = new Set(cur.map((t) => t.id));
+    const add = b.emailTemplates.filter((t) => t && t.id && !have.has(t.id)); if (add.length) store.emailTemplates.set([...cur, ...add]);
+  }
+  if (Array.isArray(b.savedFiles) && b.savedFiles.length) {   // saved email files: added if missing
+    const idx = store.raw.readSecure('saved-files.bin', []) || [], have = new Set(idx.map((m) => m.id)), add = [];
+    for (const f of b.savedFiles) { if (!f || !f.id || have.has(f.id) || !f.b64 || !/^[\w-]+$/.test(f.id)) continue; const { b64, ...meta } = f; store.raw.writeSecure(`savedfile-${f.id}.bin`, b64); add.push(meta); }
+    if (add.length) store.raw.writeSecure('saved-files.bin', [...idx, ...add]);
+  }
   return { patients: Object.keys(b.patients || {}).length, history: (b.history || []).length };
 }
 

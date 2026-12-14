@@ -170,6 +170,9 @@ module.exports = function setup($) {
         let v0 = await rxnt.verifyInChart(shown.profile, String(internalId), title).catch(() => ({ unknown: true }));
         if (!v0.found && !v0.needsLogin && title !== autoTitle && autoTitle.includes(ref)) v0 = await rxnt.verifyInChart(shown.profile, String(internalId), autoTitle).catch(() => ({ unknown: true }));
         if (v0.needsLogin) { rxntSignedOut(pid()); return { error: 'signin', step: 'precheck' }; }
+        // Couldn't tell whether it's already there (the other computer may have filed it): ask first (3.9.8; before, it
+        // uploaded anyway). The person looks in RxNT and then chooses Upload, which comes back with again: true.
+        if (v0.unknown && again !== true) return { error: 'notfound-after', unknownPrecheck: true, chart: shown.chart, waitMin: 0 };
         if (v0.found) { faxes.update(id, { status: 'filed', doneAt: new Date().toISOString(), filed: { chart: shown.chart, title, at: new Date().toISOString() }, attempt: { state: 'done', internalId: String(internalId) } }); activity.add('RxNT', 'fax-filed', { fax: id.slice(0, 12), chart: shown.chart, document: title, verified: 'yes', note: 'already in chart, not uploaded again' }); send('sync', syncStatus()); return { ok: true, title, already: true }; }
       }
       faxes.update(id, { attempt: { state: 'uploading', profile: shown.profile, internalId: String(internalId), chart: shown.chart, title, at: new Date().toISOString() } });

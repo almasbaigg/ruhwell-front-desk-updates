@@ -52,6 +52,10 @@ const file = (r, x = {}) => r.call('fax:file', { id: r.fx.id, internalId: 77, co
   // An unsettled try in another chart blocks filing into this one.
   { const r = rig({ fax: { attempt: { state: 'saving', internalId: '99', chart: 'C-9', title: 'T', at: new Date().toISOString() } } });
     await r.show(); assert.strictEqual((await file(r)).error, 'previous-chart'); assert.strictEqual(r.uploads.length, 0); }
+  // 3.9.8: couldn't check whether it's already in the chart: asks first (no upload); after the person says Upload, it goes once.
+  { const r = rig({ verify: () => ({ unknown: true }) }); await r.show(); const a = await file(r);
+    assert.strictEqual(a.error, 'notfound-after'); assert.ok(a.unknownPrecheck); assert.strictEqual(r.uploads.length, 0);
+    await r.show(); const b = await file(r, { again: true }); assert.ok(b.ok); assert.strictEqual(r.uploads.length, 1); }
   global.setInterval = realSI;
   console.log('e-faxes ok'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

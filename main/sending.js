@@ -62,13 +62,30 @@ module.exports = function setup($) {
     powerMonitor.on('resume', () => setTimeout(() => outbox.tick().catch(() => {}), 8000));
   });
 
+  // Texts sent right away are written down before each one goes (3.9.8): if the app closes mid-send, the next start
+  // shows the one that was going as "Check this one" (never re-sent), instead of forgetting it.
+  const JOURNAL = 'sendjournal.bin';
+  const journal = { get: () => { try { return store.raw.readSecure(JOURNAL, { ops: {} }) || { ops: {} }; } catch { return { ops: {} }; } },
+    set: (j) => { try { store.raw.writeSecure(JOURNAL, j); return true; } catch { return false; } } };
+  function recoverJournal() {
+    const j = journal.get(), ops = Object.entries(j.ops || {}); if (!ops.length) return;
+    for (const [opId, op] of ops) {
+      const unsure = (op.items || []).filter((x) => x.state === 'sending');
+      if (unsure.length) outbox.addUncertain({ id: `jr-${opId}`, kind: 'text', label: 'Sending when the app closed', to: unsure.length === 1 ? unsure[0].name : `${unsure.length} patients`,
+        payload: { items: unsure.map(({ state, ...x }) => ({ ...x, uncertainAt: new Date().toISOString() })) }, error: 'The app closed while this text was sending. Check Sent before sending again.' });
+      activity.add('RingRx', 'send-interrupted', { texts: unsure.length }, false);
+    }
+    journal.set({ ops: {} });
+  }
+  app.whenReady().then(() => { try { recoverJournal(); } catch {} });
   ipcMain.handle('send:batch', async (e, items, opId, opts) => {
     if (opId) { if (sendOps.has(opId)) return sendOps.get(opId); const p = sendBatch(e, items, opts); sendOps.set(opId, p); setTimeout(() => sendOps.delete(opId), 10 * 60000); return p; }
     return sendBatch(e, items, opts);
   });
   // Immediate sends follow sending hours too (unless "Send now anyway"): anyone not reached before closing goes to the outbox for the morning.
   async function sendBatch(e, items, opts = {}) {
-    const res = await sendTexts(items, (d) => { try { e.sender.send('send:progress', d); } catch {} }, { respectQuiet: opts.respectQuiet !== false });
+    const jid = opts.opId || `op-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const res = await sendTexts(items, (d) => { try { e.sender.send('send:progress', d); } catch {} }, { respectQuiet: opts.respectQuiet !== false, journal: jid });
     // A text that went out to a patient answers their open schedule change (cancellation, no-show, new booking).
     try { clearChangesFor(res); } catch {}
     const held = res.filter((r) => r.held);
@@ -118,7 +135,7 @@ module.exports = function setup($) {
         const hours = () => { if (opts.respectQuiet && !outbox.allowed()) throw Object.assign(new Error('Held for sending hours'), { code: 'HELD' }); };
         may(); hours();
         // Checked again right before RingRx gets it: sign-in and the history read can take a while.
-        const right = () => { may(); hours(); };
+        const right = () => { may(); hours(); if (opts.journal) jmark(opts.journal, items, i, 'sending'); };
         try { await ringrx.sendSms(id, it.phone, it.message, right); }
         catch (err) {
           if (err.code !== 'RETRY') throw err;
@@ -126,7 +143,9 @@ module.exports = function setup($) {
           await ringrx.sendSms(id, it.phone, it.message, right);
         }
         res = { ...it, ok: true };
+        if (opts.journal) jmark(opts.journal, items, i, 'sent');
       } catch (err) {
+        if (opts.journal) jmark(opts.journal, items, i, err.code === 'UNCERTAIN' ? 'sending' : 'failed');   // "not sure" stays for the next start only if the app dies now
         res = err.code === 'HELD' ? { ...it, ok: false, held: true, error: 'Held for sending hours' } : { ...it, ok: false, error: err.message, code: err.code };
         if (res.held) { results.push(res); progress({ done: i + 1, total: items.length, last: res }); continue; }
       }
@@ -140,6 +159,12 @@ module.exports = function setup($) {
       if (res.code === 'SIGNED_OUT' || res.code === 'LOCKED' || res.code === 'NO_STOP_CHECK' || (opts.stopIf && opts.stopIf())) break;
       if (i < items.length - 1) await new Promise((r) => setTimeout(r, 1500));
     }
+    if (opts.journal) { const j = journal.get(); delete (j.ops || {})[opts.journal]; journal.set(j); }   // finished: nothing left to recover
     return results;
+  }
+  function jmark(id, items, i, state) {
+    const j = journal.get(); j.ops = j.ops || {};
+    const op = j.ops[id] || (j.ops[id] = { at: new Date().toISOString(), items: items.map((x) => ({ phone: x.phone, name: x.name, key: x.key || null, message: x.message, templateName: x.templateName, state: 'waiting' })) });
+    if (op.items[i]) op.items[i].state = state; journal.set(j);
   }
 };

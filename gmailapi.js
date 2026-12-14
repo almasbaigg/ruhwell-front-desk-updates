@@ -28,7 +28,7 @@ const hasKey = () => !!(key() && key().clientId);
 const tokens = () => store.raw.readSecure(TOKEN, null);
 
 // ---------- Sign-in: Google's page in the normal browser, answered on this computer (127.0.0.1) ----------
-let signingIn = null;
+let signingIn = null, cancelSignIn = null;
 function signIn() {
   if (signingIn) return signingIn;
   const k = key(); if (!k) return Promise.resolve({ error: 'nokey' });
@@ -37,7 +37,9 @@ function signIn() {
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     const state = crypto.randomBytes(16).toString('hex');
     let done = false;
-    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); try { server.close(); } catch {} signingIn = null; resolve(r); };
+    const g0 = gen;   // a sign-out (or another sign-in) after this point owns Gmail: this one then saves nothing (3.9.8)
+    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); try { server.close(); } catch {} signingIn = null; cancelSignIn = null; resolve(r); };
+    cancelSignIn = () => finish({ error: 'cancelled' });
     const server = http.createServer(async (req, res) => {
       const u = new URL(req.url, 'http://127.0.0.1');
       if (u.pathname !== '/oauth') { res.writeHead(404); return res.end(); }
@@ -57,10 +59,12 @@ function signIn() {
         const want = String(store.settings.get().gmailAccount || 'admin@ruhwellmed.com').toLowerCase();
         if (prof.emailAddress.toLowerCase() !== want) { page(`That was ${prof.emailAddress}. Please sign in with ${want}.`); return finish({ error: 'wrong account' }); }
         // Try the new sign-in on the inbox; keep it only if that works, otherwise put the old one back.
+        if (gen !== g0) { page('Gmail was disconnected meanwhile. Nothing was saved.'); return finish({ error: 'cancelled' }); }
         const oldTok = store.raw.readSecure(TOKEN, null), oldAccess = access, oldExp = accessExp;
-        gen++; store.raw.writeSecure(TOKEN, { refresh: t.refresh_token, at: new Date().toISOString() });   // a new sign-in: older refreshes are stale
+        const mine = ++gen; store.raw.writeSecure(TOKEN, { refresh: t.refresh_token, at: new Date().toISOString() });   // a new sign-in: older refreshes are stale
         access = t.access_token; accessExp = Date.now() + (Number(t.expires_in) || 3000) * 1000;
         const st = await check();
+        if (gen !== mine) { page('Gmail was disconnected meanwhile.'); return finish({ error: 'cancelled' }); }   // a sign-out during the check wins
         if (st.error) { store.raw.writeSecure(TOKEN, oldTok); access = oldAccess; accessExp = oldExp; await check().catch(() => {}); page('Sign-in failed: the inbox could not be read. Try again.'); return finish({ error: 'unverified' }); }
         page('Gmail is connected');
         finish({ ok: true, account: last.account });
@@ -79,7 +83,7 @@ function signIn() {
 }
 // Sign-in generation: a refresh that started before a sign-out or a new sign-in never clears or sets anything after it.
 let gen = 0;
-function signOut() { gen++; refreshing = null; store.raw.writeSecure(TOKEN, null); access = null; accessExp = 0; last = { connected: false, account: '', unread: null, at: null, error: null, sendAs: null }; }
+function signOut() { gen++; if (cancelSignIn) try { cancelSignIn(); } catch {} refreshing = null; store.raw.writeSecure(TOKEN, null); access = null; accessExp = 0; last = { connected: false, account: '', unread: null, at: null, error: null, sendAs: null }; }
 
 // One refresh at a time: requests that find the access expired all wait for the same refresh.
 let refreshing = null;

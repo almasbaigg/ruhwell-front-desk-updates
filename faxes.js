@@ -125,10 +125,12 @@ async function autoSignIn(signal) {
 }
 // Visible sign-in. What's typed is remembered in memory and saved (encrypted) only once Doximity lets you in.
 function signIn(parent) {
+  abort();   // a background read or quiet sign-in stops first: only one Doximity sign-in at a time (3.9.8)
+  faxManual = true;
   return new Promise((resolve) => {
     const win = makeWindow(true, parent);
     let done = false; const typed = { u: '', p: '' };
-    const finish = async (ok) => { if (done) return; done = true; clearInterval(peek); if (ok) { if (typed.u && typed.p) saveLogin(typed.u, typed.p); await keepSignedIn(); last = { ...last, connected: true, error: null }; } if (!win.isDestroyed()) win.destroy(); resolve(ok); };
+    const finish = async (ok) => { if (done) return; done = true; faxManual = false; clearInterval(peek); if (ok) { if (typed.u && typed.p) saveLogin(typed.u, typed.p); await keepSignedIn(); last = { ...last, connected: true, error: null }; } if (!win.isDestroyed()) win.destroy(); resolve(ok); };
     win.on('closed', () => finish(false));
     const peek = setInterval(async () => {
       if (done || win.isDestroyed() || !AUTH_OK.test(win.webContents.getURL())) return;
@@ -143,7 +145,7 @@ function signIn(parent) {
     setTimeout(() => finish(false), 15 * 60000);
   });
 }
-async function signOut() { await session.fromPartition(PART).clearStorageData(); last = { connected: false, error: null, at: null, account: '', lastNewAt: last.lastNewAt }; }
+async function signOut() { abort(); await session.fromPartition(PART).clearStorageData(); last = { connected: false, error: null, at: null, account: '', lastNewAt: last.lastNewAt }; }
 
 /* ---------- Reading the inbox ---------- */
 // The sidebar list: day headings, then one link per fax (sender, fax number, pages, time).
@@ -260,8 +262,9 @@ function watchFaxWindow(win, signal) {
   };
 }
 
+let faxManual = false;   // the person is signing in: no background read meanwhile
 async function sync() {
-  if (faxOwner) return { busy: true };
+  if (faxOwner || faxManual) return { busy: true };
   if ((store.settings.get().faxes || {}).enabled === false) return { off: true };
   const owner = faxOwner = new AbortController();
   let finish;

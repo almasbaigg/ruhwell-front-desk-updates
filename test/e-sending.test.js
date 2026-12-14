@@ -9,13 +9,14 @@ function rig(o = {}) {
   let locked = o.locked || [];
   const ringrx = { sendSms: async (id, phone, msg, before) => {
     if (o.duringSend) o.duringSend({ inbound, patients });
+    if (o.hang) { before(); return new Promise(() => {}); }   // the app "dies" while RingRx has it
     if (o.retryOnce && !ringrx.retried) { ringrx.retried = true; throw Object.assign(new Error('retry'), { code: 'RETRY' }); }
     if (before) before(); sent.push(phone); return { ok: true };
   } };
   const outbox = { allowed: () => !o.afterHours, nextAllowed: () => new Date(Date.now() + 3600e3), pending: () => 0,
-    add: (it) => { const x = { ...it, id: 'ob1', sendAt: it.sendAt }; added.push(x); return x; }, start: (cfg) => { rig.cfg = cfg; }, tick: async () => {} };
+    add: (it) => { const x = { ...it, id: 'ob1', sendAt: it.sendAt }; added.push(x); return x; }, addUncertain: (it) => { added.push({ ...it, status: 'uncertain' }); return it; }, start: (cfg) => { rig.cfg = cfg; }, tick: async () => {} };
   const store = { patients: { all: () => patients }, inbound: { get: () => inbound },
-    raw: { lockedFiles: () => locked }, log: { add: (x) => { if (o.logFails) throw Object.assign(new Error('disk'), { code: 'ENOSPC' }); logs.push(x); } } };
+    raw: { lockedFiles: () => locked, readSecure: (f, d) => (o.disk && f in o.disk ? JSON.parse(o.disk[f]) : d), writeSecure: (f, v) => { if (o.disk) o.disk[f] = JSON.stringify(v); } }, log: { add: (x) => { if (o.logFails) throw Object.assign(new Error('disk'), { code: 'ENOSPC' }); logs.push(x); } } };
   const $ = { activity: { add() {} }, app: { whenReady: () => ({ then: (f) => ready.push(f) }) }, changes, comms: { bust() {} }, diag() {}, gapi: o.gapi || {},
     ipcMain: { handle: (c, f) => { handlers[c] = f; } }, outbox, packet: o.packet || (() => ({})), pid: () => 'acct', powerMonitor: { on() {} }, ringrx,
     savedLoad: o.savedLoad || (() => ({})), send() {}, sendOps: new Map(), sendsScheduledTexts: () => o.sender !== false, store, syncStatus: () => ({}), textSender,
@@ -91,5 +92,11 @@ const it1 = (phone, extra) => ({ phone, message: 'Hi', name: 'P', ...extra });
   // C3 (3.9.7): twins are removed before a scheduled batch is saved, so no retry can send one again.
   { const r = rig(); await r.add({ kind: 'text', label: 't', to: 'x', sendAt: new Date(Date.now() + 864e5).toISOString(), payload: { items: [it1('5125550140'), it1('+1 (512) 555-0140'), it1('5125550141')] } });
     assert.strictEqual(r.added[0].payload.items.length, 2); assert.ok(r.added[0].payload.items.every((x) => x.rid)); }
+  // 3.9.8: an immediate text that was going when the app closed shows as "Check this one" at the next start, never re-sent.
+  { const disk = {}; const r = rig({ disk, hang: true }); r.batch([it1('5125550150', { name: 'P' })], 'opJ'); await new Promise((x) => setTimeout(x, 30));
+    const j = JSON.parse(disk['sendjournal.bin']); assert.strictEqual(Object.values(j.ops)[0].items[0].state, 'sending');
+    const r2 = rig({ disk });   // next start
+    assert.strictEqual(r2.added.length, 1); assert.strictEqual(r2.added[0].status, 'uncertain'); assert.strictEqual(r2.sent.length, 0);
+    assert.deepStrictEqual(JSON.parse(disk['sendjournal.bin']).ops, {}); }
   console.log('e-sending ok'); process.exit(0);   // the double-click guard keeps a 10-minute timer
 })().catch((e) => { console.error(e); process.exit(1); });
