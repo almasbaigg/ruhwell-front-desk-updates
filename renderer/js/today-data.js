@@ -52,6 +52,7 @@ function urgency(i) {
   if (i.sec === 'patients') return byAge(i.at, 1, 4);
   if (i.sec === 'callers') return byAge(i.at, 4, 48) === 'red' ? 'amber' : 'green';
   if (i.sec === 'schedule') { if (!i.apptStart) return 'amber'; const d = (new Date(new Date(i.apptStart).toDateString()) - new Date(new Date().toDateString())) / 864e5; return d <= 1 ? 'red' : 'amber'; }
+  if (i.sec === 'unsure') return 'red';
   if (i.sec === 'fix') return (new Date(i.at) - Date.now()) / 864e5 <= 2 ? 'amber' : 'green';
   return 'green';
 }
@@ -176,6 +177,14 @@ async function gatherToday() {
   const td = (range[today] || {}).items || [];
   const rv = td.filter((v) => statusOf(v) === 'seen' && textable(v) && !lastReview(v.phone) && !sentSinceDay(v.phone, today));
   if (rv.length) items.push({ key: 'send:rv:' + ymd(), lane: 'day', sec: 'send', at: new Date().toISOString(), kind: 'batch', icon: I.check, title: `Send ${rv.length} Google Review Request${rv.length > 1 ? "s" : ""}`, sub: rv.slice(0, 4).map(fullName).join(', ') + (rv.length > 4 ? ` +${rv.length - 4}` : ''), action: ['Review and send', () => { go('visits'); loadDay(today); }] });
+  // Sends the app isn't sure went out (it closed or lost the connection mid-send) stay on Today, red, until
+  // checked in Scheduled: never sent again by themselves (3.9.8).
+  const ob = await window.api.outboxList().catch(() => []);
+  for (const x of (ob || []).filter((o) => o.status === 'uncertain')) {
+    const email = x.kind === 'email';
+    items.push({ key: 'ob:' + x.id, lane: email ? 'emails' : 'texts', urg: 'red', sec: 'unsure', unsure: true, at: x.doneAt || x.sendAt || new Date().toISOString(), kind: email ? 'email' : 'text', icon: I.bell,
+      title: `Not sure it went out: ${x.to || x.label || (email ? 'an email' : 'a text')}`, sub: 'Check Sent before sending again', action: ['Check', () => { schedKind = email ? 'email' : 'text'; scheduledModal(); }] });
+  }
   // Fixes for this week's patients
   const seen = new Set();
   for (const d of Object.keys(range).sort()) for (const v of (range[d].items || [])) {
@@ -202,6 +211,49 @@ async function gatherToday() {
   return { items: visible, later, alerts, range, texts, calls, rx, st };
 }
 
+// Morning readiness (3.9.8): one quiet line under the greeting until the first visit starts (or noon):
+// are all accounts signed in, how many visits, and anything that needs a look before patients.
+function paintReady(d, sync) {
+  const el = $('today-ready'); if (!el) return;
+  const td = ((d.range[ymd()] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
+  const first = td[0] && new Date(td[0].start), now = new Date();
+  const morning = now.getHours() >= 5 && (first ? now < first : now.getHours() < 12);
+  if (!morning) { el.classList.add('hidden'); return; }
+  const stl = staleSources(sync), chk = Object.values((sync || {}).accounts || {}).some((a) => a && ['checking', 'retrying'].includes(a.state));
+  const unsure = d.items.filter((i) => i.sec === 'unsure').length, fixes = d.items.filter((i) => i.sec === 'fix').length;
+  const parts = [stl.length ? `${stl.map((x) => x.name).join(', ')} need${stl.length > 1 ? '' : 's'} a look` : chk ? 'Checking accounts…' : 'All accounts ready',
+    td.length ? `${td.length} visit${td.length > 1 ? 's' : ''}, first at ${fmtTime(first)}` : 'no visits today'];
+  if (unsure) parts.push(`${unsure} send${unsure > 1 ? 's' : ''} to check`);
+  if (fixes) parts.push(`${fixes} chart${fixes > 1 ? 's' : ''} missing info`);
+  el.textContent = parts.join(' · '); el.classList.toggle('warn', !!(stl.length || unsure)); el.classList.remove('hidden');
+}
+
+// End-of-day checkout (3.9.8): one calm screen of what's still open, each line going to it, plus sends
+// that need a check, what's scheduled to go out, accounts that couldn't be checked, and tomorrow at a glance.
+let lastToday = null;
+async function openCheckout() {
+  const d = lastToday; if (!d) { loadToday(); return; }
+  const c = laneCountsFrom(d), ob = await window.api.outboxList().catch(() => []);
+  const unsure = (ob || []).filter((x) => x.status === 'uncertain').length, sched = (ob || []).filter((x) => x.status === 'scheduled').length;
+  const rows = [['Calls to return', c.calls, 'calls'], ['Messages', c.textsOnly, 'texts'], ['Portal messages', c.portal, 'portal'], ['Faxes', c.faxes, 'faxes'], ['Emails', c.emails, 'emails'], ['RxNT tasks', c.rxnt, 'rx'],
+    ['Schedule changes', d.items.filter((i) => i.lane === 'day' && i.sec !== 'fix').length, 'visits']].filter(([, n]) => n);
+  const stl = staleSources(todaySync);
+  const tm = addDays(ymd(), 1), tv = ((d.range[tm] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
+  const clear = !rows.length && !unsure && !stl.length;
+  openModal(`<div class="send-head"><h2>${clear ? 'All done for today' : 'Before you go'}</h2><button class="icon-btn" id="co-x">${I.x}</button></div>
+    <div class="co-list">
+      ${unsure ? `<button class="co-row bad" data-a="unsure"><span>${unsure} send${unsure > 1 ? 's' : ''} to check</span></button>` : ''}
+      ${rows.map(([l, n, v]) => `<button class="co-row" data-v="${v}"><span>${esc(l)}</span><b>${n}</b></button>`).join('')}
+      ${stl.length ? `<p class="co-note warn">Couldn't check ${esc(stl.map((x) => x.name).join(', '))}, so this list may be missing something.</p>` : ''}
+      ${clear ? '<p class="co-note">Nothing left waiting. Nice work.</p>' : ''}
+      ${sched ? `<p class="co-note">${sched} scheduled send${sched > 1 ? 's' : ''} waiting to go out.</p>` : ''}
+      <p class="co-note">${tv.length ? `Tomorrow: ${tv.length} visit${tv.length > 1 ? 's' : ''}, first at ${esc(fmtTime(new Date(tv[0].start)))}` : 'No visits tomorrow'}</p>
+    </div>
+    <div class="actions"><span style="flex:1"></span><button class="btn primary" id="co-done">Close</button></div>`);
+  $('co-x').onclick = $('co-done').onclick = closeModal;
+  $('modal').querySelectorAll('.co-row').forEach((b) => (b.onclick = () => { closeModal(); if (b.dataset.a === 'unsure') { schedKind = ''; setTimeout(scheduledModal, 200); } else goTodo(b.dataset.v); }));
+}
+
 async function loadToday() {
   $('today-hello').textContent = hello();
   $('today-date').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
@@ -214,6 +266,9 @@ async function loadToday() {
   if (seq !== loadToday.seq) return;
   todayItems = d.items; todayLater = d.later || []; todaySync = sync;
   paintToday(d, doneN);
+  paintReady(d, sync); lastToday = d;
+  const [ce, cm] = ((settings.sync || {}).busyEnd || '17:00').split(':').map(Number), ct = new Date(); ct.setHours(ce, (cm || 0) - 30, 0, 0);
+  if ($('today-checkout')) { $('today-checkout').classList.toggle('hidden', Date.now() < ct); $('today-checkout').onclick = () => openCheckout(); }
   paintNeeds(todaySync); paintStale(todaySync); paintChanges(d.alerts); paintFresh(todaySync);
   window.api.watchRead();
 }

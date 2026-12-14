@@ -156,3 +156,13 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, sele
 .btn.primary:not(:disabled):hover { background: #00474a !important; }
 .btn.primary:not(:disabled):active { background: #003a3c !important; }
 :focus-visible { outline: 2px solid #0b6e6f; outline-offset: 2px; }
+
+/* Morning readiness line and end-of-day checkout (3.9.8) */
+.today-ready { font-size: 13px; color: var(--muted); letter-spacing: -.003em; }
+.today-ready.warn, .co-note.warn { color: var(--terra-ink, var(--muted)); }
+.co-row { border-radius: 12px; background: transparent; border: 0; font: inherit; color: var(--ink); cursor: pointer; }
+.co-row:hover { background: var(--hover); }
+.co-row b { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+.co-row.bad span { color: var(--terra-ink, var(--ink)); font-weight: 600; }
+.co-note { font-size: 13px; color: var(--muted); }
+#tx-pane.opening > * { opacity: .45; }

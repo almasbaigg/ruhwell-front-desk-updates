@@ -197,7 +197,7 @@ function go(v) {
   $('content').scrollTop = 0; document.querySelectorAll('.view:not(.hidden) .vscroll').forEach((x) => { x.scrollTop = 0; });
   ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), tracking: () => loadTracking(), texts: loadTexts, portal: loadPortal, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: loadSettings }[v] || (() => {}))();
 }
-window.api.onNav((v) => go(v));
+window.api.onNav((v) => { if (v === 'checkout') { go('today'); setTimeout(() => openCheckout(), 450); } else go(v); });
 window.api.onNavDate((d) => { go('visits'); loadDay(d); });
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {

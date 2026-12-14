@@ -183,8 +183,9 @@
     <!-- Today: fits the window; each panel scrolls on its own -->
     <section class="view hidden" id="view-today">
       <header class="hero today-hero">
-        <div><p class="eyebrow" id="today-date"></p><h1 id="today-hello">Good morning</h1></div>
+        <div><p class="eyebrow" id="today-date"></p><h1 id="today-hello">Good morning</h1><p class="today-ready hidden" id="today-ready"></p></div>
         <button class="focus-meter hidden" id="today-focus" title="Your progress today"><span class="fm-ring" id="fm-ring"><svg viewBox="0 0 44 44"><circle class="fm-bg" cx="22" cy="22" r="18"/><circle class="fm-fg" id="fm-fg" cx="22" cy="22" r="18"/></svg><b id="fm-n"></b></span><span class="fm-t"><b id="fm-left"></b><small id="fm-sub"></small></span></button>
+        <button class="btn small hidden" id="today-checkout" title="What's left before you go">Wrap Up</button>
         <button class="icon-btn hidden" id="today-refresh" title="Check everything now"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
       </header>
       <div class="needs-banner hidden" id="today-needs"></div>

@@ -60,7 +60,10 @@ async function openThread(phone, keepDraft) {
   // previous conversation's message box can't be used while the new one loads.
   const prevDraft = keepDraft && txOpen === phone && $('tx-pane').querySelector('textarea') ? $('tx-pane').querySelector('textarea').value : '';
   const seq = ++txSeq;
-  if (txOpen !== phone || !keepDraft) $('tx-pane').innerHTML = '<div class="fx-loading"><span class="spin"></span>Opening conversation…</div>';
+  // Smoother open (3.9.8): the previous conversation dims and can't be used at once (inert), and "Opening…"
+  // shows only if loading takes longer than a moment, so a quick open never flashes a spinner.
+  const same = txOpen === phone && keepDraft, pane = $('tx-pane'), wasAtEnd = (() => { const b = $('tx-body'); return !b || b.scrollHeight - b.scrollTop - b.clientHeight < 40; })(), keepTop = same && $('tx-body') ? $('tx-body').scrollTop : null;
+  if (!same) { pane.inert = true; pane.classList.add('opening'); setTimeout(() => { if (seq === txSeq && pane.classList.contains('opening')) pane.innerHTML = '<div class="fx-loading"><span class="spin"></span>Opening conversation…</div>'; }, 260); }
   txOpen = phone;
   const tr = txData.find((x) => x.phone === phone); if (tr && tr.unread) { tr.unread = 0; window.api.markSeen(phone); }
   renderTextList();
@@ -79,6 +82,7 @@ async function openThread(phone, keepDraft) {
     return `${sep}<div class="bubble-row ${m.inbound ? 'in' : 'out'}"><div class="bubble">${esc(m.body)}</div><span class="meta-line">${esc(fmtTime(d))}${m.inbound ? '' : ` · ${esc(m.via === 'Front Desk' ? 'Front Desk' : 'RingRx app')}`}</span></div>`;
   }).join('');
   const unknown = t.who.kind === 'unknown';
+  pane.inert = false; pane.classList.remove('opening'); pane.classList.toggle('refresh', same);   // a refresh of the open conversation doesn't fade in again
   $('tx-pane').innerHTML = `
     <div class="convo-head"><${rec ? 'button class="ch-who" id="tx-patient" title="Open contact"' : 'div class="ch-who"'}><span class="avatar ${unknown ? 'unk' : ''}">${whoInitials(t.who)}</span>
       <div><h2>${esc(whoName(t.who, phone))} ${whoTag(t.who)}</h2>${unknown ? '' : `<p class="muted small">${esc(fmtPhone(phone))}</p>`}</div></${rec ? 'button' : 'div'}>
@@ -86,7 +90,8 @@ async function openThread(phone, keepDraft) {
     ${t.closer && !t.doneAt ? `<div class="receipt-line soft-hint">Probably no reply needed. <button class="link-btn" id="tx-closer-done">Mark Done</button></div>` : t.doneAt ? `<div class="receipt-line">${stamp('Done', t.doneAt)}</div>` : ''}
     <div class="convo-body" id="tx-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No texts yet.</p>'}</div>
     ${rec && rec.dnt ? '<div class="convo-foot dnt-foot"><span class="muted small">Marked do not text.</span><button class="btn small" id="tx-undnt">Allow Texts Again</button></div>' : `<div class="convo-foot" id="tx-comp">${composerHTML(p, { rows: 3, placeholder: 'Write a reply…' })}<div class="row-gap foot-actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><span style="flex:1"></span><span class="to-chip">To ${esc(fmtPhone(phone))}</span><button class="btn primary" id="tx-send">${I.send}Send</button></div></div>`}`;
-  const body = $('tx-body'); body.scrollTop = body.scrollHeight;
+  // New conversation or reading the newest: go to the end. Reading older texts in this one: stay put (3.9.8).
+  const body = $('tx-body'); body.scrollTop = same && !wasAtEnd && keepTop != null ? keepTop : body.scrollHeight;
   // Undo "do not text" right here; a number that replied STOP goes to its contact page, which asks first.
   if ($('tx-undnt')) $('tx-undnt').onclick = async () => {
     if (await window.api.optOutStatus(phone)) { go('patients'); openPatient(rec); return; }

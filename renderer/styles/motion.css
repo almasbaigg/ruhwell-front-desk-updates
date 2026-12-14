@@ -382,3 +382,8 @@ details.history { transition: height .3s var(--glide); }
 #view-today .ln-item.leaving { animation: ruhwell-complete .16s var(--glide) both; }
 .fb-busy.v-done .fb-ic svg, .fb-busy.v-send .fb-ic svg { animation: none; }
 @media (prefers-reduced-motion: reduce) { #view-today .ln-item.leaving, .popover:not(.hidden), .more-menu:not(.hidden) { animation: none !important; transition: none !important; } }
+/* 3.9.8: opening a conversation dims the old one briefly instead of flashing a spinner; a refresh of the open one doesn't fade again. */
+#tx-pane.opening > * { transition: opacity .12s ease-out; }
+#tx-pane.refresh > * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { #tx-pane.opening > * { transition: none; } }
+.co-row { transition: background .18s ease; }

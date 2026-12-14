@@ -293,3 +293,9 @@ body > .ln-item.lni-peek.measure { height: auto !important; interpolate-size: nu
 #view-today .ln-items { gap: 0; }
 /* Review 5 (3.9.7): in a narrow window the Next up name gets room and its time stays on one line. */
 @media (max-width: 1180px) { #today-next .ns-top { max-width: 80%; } #today-next .ns-top em { flex: none; white-space: nowrap; } #today-next .ns-acts { gap: 5px; } }
+/* Morning readiness line and end-of-day checkout (3.9.8): layout here, look in theme/ios.css */
+.today-ready { margin: 4px 0 0; }
+.co-list { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 4px; }
+.co-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; text-align: left; }
+.co-row span { flex: 1; }
+.co-note { margin: 8px 12px 0; }
