@@ -7,7 +7,7 @@ module.exports = function setup($) {
   // Outbox
   const outboxEvent = () => { send('outbox', { pending: outbox.pending(), email: outbox.pending('email'), text: outbox.pending('text') }); send('sync', syncStatus()); };
   const packetHash = (pk) => require('crypto').createHash('sha256').update(String(pk.b64 || '')).digest('hex').slice(0, 16);
-  async function sendEmailNow(p) {
+  async function sendEmailNow(p, item) {
     // What was confirmed is what goes: every attachment must load, and the welcome packet must be the one it was set
     // up with. Otherwise nothing is sent and it says why (never a quiet send without the file).
     const saved = (p.savedFiles || []).map(savedLoad);
@@ -15,12 +15,14 @@ module.exports = function setup($) {
     const files = [...(p.files || []), ...saved];
     if (p.packet) { let pk; try { pk = packet(); } catch (e) { return { ok: false, code: 'ATTACH', error: e.message }; } if (p.packetHash && packetHash(pk) !== p.packetHash) return { ok: false, code: 'ATTACH', error: 'The welcome packet changed since this was set up, so nothing was sent. Check it and send again.' }; files.unshift(pk); }
     try {
-      const r = await gapi.send({ to: p.to, cc: p.cc, subject: p.subject, html: p.html, files, threadId: p.threadId, inReplyTo: p.inReplyTo, refs: p.refs });
+      // Sending hours are checked again right before Gmail gets it: the sign-in and mailbox check can take a while (3.9.7).
+      const beforeSend = () => { if (item && item.respectQuiet !== false && !outbox.allowed()) throw Object.assign(new Error('Held for sending hours'), { code: 'HELD' }); };
+      const r = await gapi.send({ to: p.to, cc: p.cc, subject: p.subject, html: p.html, files, threadId: p.threadId, inReplyTo: p.inReplyTo, refs: p.refs, beforeSend });
       // Once Gmail has it, a local logging hiccup must never turn it into a "failed" (and a second send).
       try { activity.add('Gmail', 'email-sent', { files: files.length, reply: !!p.threadId }, true); } catch {}
       if (p.patientKey) try { store.log.add({ name: p.name || '', phone: p.phone || '', template: p.templateName || 'Email', templateId: p.templateId || null, ok: true, error: '', message: `Email: ${p.subject}`, channel: 'email' }); } catch {}
       return { ok: true, id: r.id, threadId: r.threadId };
-    } catch (e) { activity.add('Gmail', 'email-sent', { code: e.code || '' }, false); return { ok: false, error: e.message, code: e.code }; }
+    } catch (e) { if (e.code === 'HELD') return { ok: false, code: 'HELD', error: 'Waiting for sending hours' }; activity.add('Gmail', 'email-sent', { code: e.code || '' }, false); return { ok: false, error: e.message, code: e.code }; }
   }
   ipcMain.handle('outbox:add', async (_e, item) => {
     if (!item || !['text', 'email'].includes(item.kind)) return { error: 'bad' };
@@ -28,8 +30,10 @@ module.exports = function setup($) {
     if (item.kind === 'text') {
       const list = item.payload.items || [];
       if (list.length > 200) return { error: 'Too many texts in one batch (over 200). Split it into smaller batches.' };   // never quietly cut
-      // Each recipient row gets its own id, so its "sent" / "not sure" mark can never land on a twin row (3.9.6).
-      item.payload = { items: list.map((x, i) => ({ ...x, rid: x.rid || `r${i}-${Math.random().toString(36).slice(2, 8)}` })) };
+      // Each recipient row gets its own id, so its "sent" / "not sure" mark can never land on a twin row (3.9.6). The same
+      // text to the same number is kept once before it's saved, so no retry or restart can bring a twin back (3.9.7).
+      const seen = new Set(), uniq = list.filter((x) => { const k = `${d10(x.phone)}|${String(x.message || '').trim()}`; if (seen.has(k)) return false; seen.add(k); return true; });
+      item.payload = { items: uniq.map((x, i) => ({ ...x, rid: x.rid || `r${i}-${Math.random().toString(36).slice(2, 8)}` })) };
     }
     if (item.kind === 'email' && item.payload && item.payload.packet) { let pk; try { pk = packet(); } catch (e) { return { error: e.message }; } item.payload = { ...item.payload, packetHash: packetHash(pk) }; }   // the packet as it is now
     const it = outbox.add(item);
@@ -51,7 +55,7 @@ module.exports = function setup($) {
       senders: {
         // Each patient is marked as sent in the item as soon as it goes, so a retry or restart never texts them twice.
         text: textSender({ outbox, sendTexts: (...x) => sendTexts(...x), sendsScheduledTexts: () => sendsScheduledTexts(), clearChangesFor: (r) => clearChangesFor(r) }),
-        email: (p) => sendEmailNow(p),
+        email: (p, item) => sendEmailNow(p, item),
       },
       onChange: () => { try { outboxEvent(); } catch {} },
     });
@@ -102,8 +106,11 @@ module.exports = function setup($) {
           if (it.key) { const all = store.patients.all(); let rec = all[it.key];
             // A scheduled text whose patient record is gone (merged or removed): only the single patient who owns this
             // number can stand in for it; otherwise a person checks it first (3.9.6, never the old number blindly).
+            // 3.9.7: the stand-in must be the same patient (same chart or RxNT id from the text's key), never just whoever
+            // has the number now; a key made from the phone alone (a typed contact) may be matched by that phone.
             if (!rec && opts.queued) { const own = Object.values(all).filter((p) => [p.phone, p.cell, p.home, p.preferred, p.listedPhone, ...(p.otherPhones || [])].map(d10).includes(d10(it.phone)));
-              if (own.length !== 1) throw Object.assign(new Error("This patient isn't in Contacts any more. Check the number before sending."), { code: 'CHANGED' });
+              const k = String(it.key), same = (p) => (k.startsWith('ch:') ? String(p.chart || '') === k.slice(3) : k.startsWith('rx:') ? String(p.patientId || '') === k.slice(3) : k.startsWith('ph:'));
+              if (own.length !== 1 || !same(own[0])) throw Object.assign(new Error("This patient isn't in Contacts any more. Check the number before sending."), { code: 'CHANGED' });
               rec = own[0]; }
             if (rec && rec.dnt) throw Object.assign(new Error('Marked do-not-text'), { code: 'DNT' });
             if (rec && opts.queued && ![rec.phone, rec.cell, rec.home, rec.preferred, rec.listedPhone, ...(rec.otherPhones || [])].map(d10).includes(d10(it.phone))) throw Object.assign(new Error("This number isn't on the patient's contact any more. Check it before sending."), { code: 'CHANGED' }); }

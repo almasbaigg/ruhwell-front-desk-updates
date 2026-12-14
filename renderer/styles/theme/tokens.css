@@ -6,6 +6,7 @@
 @font-face { font-family: "Ruhwell Serif"; src: url("../../fonts/DMSerifDisplay.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 
 :root {
+  --badge-fill: #b4502c; --placeholder: #646d69;
   --r-sm: 8px;
   --r-md: 12px;
   --r-lg: 16px;
@@ -26,12 +27,12 @@
   --ink: #1f2a29;
   --ink-2: #3b4746;
   --muted: #5f6967;   /* 3.9.6: readable secondary text (4.5:1+) */
-  --faint: #7d8784;
+  --faint: #68726f;   /* 3.9.7: readable */
   --line: rgba(70, 52, 30, .13);
   --line-2: rgba(70, 52, 30, .07);
   --hover: rgba(70, 52, 30, .045);
-  --shadow-1: 0 1px 2px rgba(60, 40, 20, .05);
-  --shadow-2: 0 1px 2px rgba(60, 40, 20, .04), 0 8px 24px rgba(60, 40, 20, .06);
+  --shadow-1: 0 1px 2px rgba(60, 40, 20, .03);
+  --shadow-2: 0 1px 3px rgba(60, 40, 20, .025), 0 4px 12px rgba(60, 40, 20, .035);   /* 3.9.7: one calm plane; depth is for menus and dialogs */
   --shadow-3: 0 2px 8px rgba(60, 40, 20, .07), 0 22px 54px rgba(60, 40, 20, .16);
   --teal: #005758;
   --teal-hi: #0b6e6f;

@@ -145,11 +145,16 @@ module.exports = function setup($) {
     return { ok: true };
   }
   // A problem report typed by the user: known patient names, long numbers and email addresses are removed before upload.
+  // 3.9.7: short names too (2 letters), names in any alphabet, any run of 4+ digits (codes, dates of birth, numbers); and if
+  // the patient list can't be read, the typed text stays on this computer (only "[description kept on this computer]" goes).
   function scrubNote(t) {
     let s = String(t || '').slice(0, 4000);
-    try { const names = new Set(); for (const p of Object.values(store.patients.all())) for (const n of [p.first, p.last]) { const x = String(n || '').trim(); if (x.length >= 3) names.add(x.toLowerCase()); }
-      s = s.replace(/[A-Za-z][A-Za-z'\-]{2,}/g, (w) => (names.has(w.toLowerCase()) ? '[name]' : w)); } catch {}
-    return s.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/\d[\d\s().-]{5,}\d/g, '[number]');
+    try {
+      const all = store.patients.all(); if (store.raw.lockedFiles().includes('patients.bin')) throw new Error('locked');
+      const names = new Set(); for (const p of Object.values(all)) for (const n of [p.first, p.last]) for (const part of String(n || '').trim().split(/[\s-]+/)) if (part.length >= 2) names.add(part.toLowerCase());
+      s = s.replace(/\p{L}[\p{L}']+/gu, (w) => (names.has(w.toLowerCase()) ? '[name]' : w));
+    } catch { return '[description kept on this computer: the patient list could not be checked]'; }
+    return s.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/\d[\d\s().\/-]{2,}\d/g, '[number]');
   }
   // Each computer keeps only its last 3 Diagnostics files in the repo; older ones go when a new one is sent.
   // Problem or Idea reports are never removed here (they're removed once a release addresses them).

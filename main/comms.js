@@ -12,6 +12,9 @@ module.exports = function setup($) {
     if (r && r.ok) setTimeout(retryRingrxReads, 1000);
     if (r && r.fresh) {
       comms.handleReplies(r.fresh, (ev) => watcher.addEvents(ev));
+      // Replies up to the start of this read are processed and saved: the last check before a send only needs to look
+      // at what came after (3.9.7: this was set when the list arrived, before the STOPs were handled).
+      if (r.textsOk && r.readStart) try { store.inbound.set({ ...store.inbound.get(), stopCheckedAt: new Date(r.readStart).toISOString() }); } catch {}
       let n = 0; for (const m of r.fresh) n += checklist.resolveFollowUps(pid(), m.phone, m.at);
       if (n) send('checklist-updated', true);
     }

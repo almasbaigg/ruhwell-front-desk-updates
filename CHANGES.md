@@ -9,7 +9,7 @@ Still to build:
   4. Outbox: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
   5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager").
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
-  7. From review 4, still to do: Gmail sign-in cancelled cleanly on disconnect; Doximity sign-in vs background sync; immediate texts saved before sending (survive a crash mid-send); fax "already in chart" check must be conclusive; Schedule: refresh template text after a time change and use the typed number for history; Gmail To Do partial reads shown as partial; Today keeps keyboard focus on refresh; Contacts over 600; in-app browser windows closed fully; backups with scheduled items, templates and saved files (#3).
+  7. From reviews 4–5, still to do: To send row removed only after the save; one newest Today refresh wins; visit briefing only with a sure patient match; timer wedge with Reduce Motion; open-conversation continuity and completion choreography (design); morning readiness check, uncertain sends kept on Today, verified closeout (ideas). Gmail sign-in cancelled cleanly on disconnect; Doximity sign-in vs background sync; immediate texts saved before sending (survive a crash mid-send); fax "already in chart" check must be conclusive; Schedule: refresh template text after a time change and use the typed number for history; Gmail To Do partial reads shown as partial; Today keeps keyboard focus on refresh; Contacts over 600; in-app browser windows closed fully; backups with scheduled items, templates and saved files (#3).
   8. Before Electron 46: safeStorage's sync encrypt/decrypt (store.js and the sign-in stores) must move to the async versions (deprecated in 45, removed in 46; old data still reads). Check Maria's Mac gets pop-ups on 3.9.5 (if refused, diagnostics say "pop-up refused"; a developer signature would fix it). Later: turn more source-text tests into tests that run the code.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
@@ -17,6 +17,24 @@ Still to build:
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.9.7 (not built yet)
+From review 5 (ChatGPT, Dec 14; each checked against the code; tests e-review4, e-sending, v397):
+- STOP: one definition of a STOP reply everywhere ("STOP!!" counts). The STOP check is now the last thing read before a text goes (a STOP that came in during the history read was missed). It looks back to the last time replies were actually processed and saved (30 days if never), not just to the last time the list arrived.
+- Scheduled batches: the same text to the same number is removed before the batch is saved, so no retry or restart can send a twin; a skipped twin is marked so it's never retried.
+- A scheduled text whose patient record is gone only goes to the same patient (same chart or RxNT id), never to whoever has the number now.
+- Damaged settings: every save keeps a last-good copy, which is used if the settings file is damaged (also valid JSON that isn't settings); with no good copy, only a save made in Settings can write over it, so start-up bookkeeping can't save defaults.
+- Only a Mac sends scheduled texts (Windows can't be switched on).
+- Today: "All caught up" can't cover newer work that arrived while it was loading. "Emails clear" (and the others) only when that service was actually read; otherwise "not checked". A count-only RxNT group ("3 labs") marked done comes back the next morning.
+- End of day: runs once in the 90 minutes after closing (the Mac may sleep through the minute), and counts portal messages, faxes, emails, sends to check and accounts that couldn't be checked (then never "All done"). Tomorrow's reminder pop-up counts only visits that will happen.
+- Scheduled emails check sending hours right before Gmail gets them. A welcome email that couldn't be scheduled with its text now says so. A second Send while one is still going leaves the window usable. "N of M sent" no longer counts "not sure" ones as sent. RxNT sign-out closes a quiet sign-in under way.
+- Problem reports: short and non-English names and any 4+ digit numbers are removed; if the patient list can't be read, the typed text stays on the computer. The dialog says exactly what's removed.
+- Today shows email subjects without &amp; and similar codes.
+- Look: calmer shadows (one plane; depth for menus and dialogs), warmer frosted sidebar and menus (plain under Reduce Transparency), readable badges, placeholders, small text and avatar initials, one quiet teal icon style for the lower Today panels, quieter Next up time, warm unchecked-in visits, calmer chips, Settings status badges and Tracking rows. Menus open from their anchor, a done row fades up, busy icons stay still, all off with Reduce Motion.
+Not taken from review 5 (with reason):
+- Portal replies as a second RxNT write: Almas allowed them (each after confirmation); CLAUDE.md now says so.
+- Two columns up to 1360 px instead of 1440: four columns at 1360–1440 were the cramped look Almas reported; kept 1440.
+- Watcher pop-ups on a computer without system notifications: the same alerts are already in the app's alert list.
 
 ## 3.9.6 (released Dec 14)
 Ruhwell iOS look and the theme in four files:

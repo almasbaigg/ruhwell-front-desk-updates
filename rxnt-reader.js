@@ -592,6 +592,7 @@ async function status(pid) {
 const signGen = {};   // sign-out generation: a quiet sign-in that began before a sign-out never counts after it
 async function logout(pid) {
   signGen[pid] = (signGen[pid] || 0) + 1;
+  for (const w of quietWins[pid] || []) { try { if (!w.isDestroyed()) w.destroy(); } catch {} }   // a quiet sign-in under way stops now (3.9.7)
   await session.fromPartition(partitionFor(pid)).clearStorageData();
 }
 

@@ -6,7 +6,9 @@ let todayHadItems = false;
 const recentlyDone = new Map();   // key → when it was marked done here (to notice one that comes back)
 async function markTodayDone(it, btn, row) {
   if (btn.disabled) return; btn.disabled = true; btn.classList.add('ticked'); row.classList.add('leaving');
-  const doIt = it.done || (() => window.api.snooze(it.key, DONE_HERE()));   // "Done here": hidden until it changes in RxNT
+  // "Done here": hidden until it changes in RxNT. A count-only RxNT group ("3 labs") can't tell which items are which,
+  // so it comes back the next morning even if the number is the same (3.9.7).
+  const doIt = it.done || (() => window.api.snooze(it.key, /^todo:/.test(it.key || '') ? (() => { const t = new Date(); t.setDate(t.getDate() + 1); t.setHours(6, 0, 0, 0); return t.getTime(); })() : DONE_HERE()));
   let ok = true; try { const r = await doIt(); if (r === false || (r && r.error)) ok = false; } catch { ok = false; }
   if (!ok) { btn.disabled = false; btn.classList.remove('ticked'); row.classList.remove('leaving'); toast("Couldn't mark that done. It's still on your list."); return; }
   if (it.key) recentlyDone.set(it.key, Date.now());
@@ -138,7 +140,8 @@ async function gatherToday() {
   }
   // The newest inbox emails (the Emails lane); Later hides one, replying or archiving happens in Emails.
   for (const m of ((st && st.gmail && st.gmail.connected && st.gmail.top) || [])) {
-    items.push({ key: 'em:' + m.id, lane: 'emails', sec: 'emails', at: m.at, kind: 'email', icon: I.mail, title: m.from, sub: hideSecrets(m.subject + (m.snippet ? ` · ${m.snippet}` : '')), unread: m.unread,
+    const dec = typeof decodeEnt === 'function' ? decodeEnt : (x) => x;   // Gmail sends &amp; and friends; show them as Emails does (3.9.7)
+    items.push({ key: 'em:' + m.id, lane: 'emails', sec: 'emails', at: m.at, kind: 'email', icon: I.mail, title: dec(m.from), sub: hideSecrets(dec(m.subject) + (m.snippet ? ` · ${dec(m.snippet)}` : '')), unread: m.unread,
       urg: byAge(m.at, 24, 72) === 'green' ? 'green' : 'amber', action: ['Reply', () => { go('emails'); setTimeout(() => typeof openEmail === 'function' && openEmail(m.id), 300); }, 'mail'], open: () => { go('emails'); setTimeout(() => typeof openEmail === 'function' && openEmail(m.id), 300); } });
   }
   for (const [k, one, many, lvl, tag] of TODO) {

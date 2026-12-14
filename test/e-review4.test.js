@@ -29,6 +29,13 @@ const json = (d, status = 200) => ({ ok: status < 400, status, text: async () =>
     return json([]); };
   await assert.rejects(rr.sendSms('p1', '5125550123', 'hi'), (e) => e.code === 'DNT');
   assert.strictEqual(posted, 0, 'old unprocessed STOP: not sent');
+  // 3.9.7: a STOP that arrives during the history read is caught (the STOP check is the last read before sending),
+  // and "STOP!!" counts the same as "STOP".
+  { let reads = 0; global.fetch = async (url) => { const u = String(url);
+      if (u.includes('/send_message')) { posted++; return json({ ok: true }); }
+      if (u.includes('/voicemails') && u.includes('inbox')) { reads++; return json(reads > 1 ? [{ id: 9, caller: '5125550123', message: 'STOP!!', created_at: new Date().toISOString() }] : []); }
+      return json([]); };
+    await assert.rejects(rr.sendSms('p1', '5125550123', 'hi'), (e) => e.code === 'DNT'); assert.strictEqual(posted, 0); }
   // H1: signed out while the history was being read: not sent.
   let hold; global.fetch = async (url) => { const u = String(url);
     if (u.includes('/send_message')) { posted++; return json({ ok: true }); }
@@ -68,8 +75,13 @@ const json = (d, status = 200) => ({ ok: status < 400, status, text: async () =>
   assert.strictEqual(s.quietHours.start, 9, 'shared settings do come back');
 
   // H15: settings that exist but can't be read hold scheduled sending (and the damaged file is kept aside).
+  // 3.9.7: with a last-good copy, damaged settings read from it (no defaults); without one, nothing but a save by the
+  // person can write over them, and scheduled sending waits.
   fs.writeFileSync(store.raw.file('settings.json'), '{ broken');
-  store.settings.get(); assert.ok(store.settings.broken());
+  assert.strictEqual(store.settings.get().quietHours.start, 9, 'damaged: the last good copy is used'); assert.ok(!store.settings.broken());
+  fs.writeFileSync(store.raw.file('settings.json'), '[1,2]'); fs.unlinkSync(store.raw.file('settings.good.json'));
+  store.settings.get(); assert.ok(store.settings.broken(), 'valid JSON that is not settings counts as damaged');
+  assert.strictEqual(store.settings.set({ lastVersion: 'x' }), false, 'bookkeeping cannot save defaults over it');
   assert.ok(fs.readdirSync(path.dirname(store.raw.file('settings.json'))).some((f) => /settings\.json\.unreadable-/.test(f)));
   let sent4 = 0; outbox.start({ senders: { email: async () => { sent4++; return { ok: true }; } }, onChange() {} });
   outbox.add({ kind: 'email', label: 'e', to: 'x', payload: {}, respectQuiet: false }); await outbox.tick();

@@ -350,7 +350,7 @@ const INTERNAL_SETTINGS = ['ghDiag', 'lastVersion', 'prevVersion', 'versionAt', 
 ipcMain.handle('settings:set', (_e, s0) => {
   const s = Object.fromEntries(Object.entries(s0 && typeof s0 === 'object' ? s0 : {}).filter(([k]) => !INTERNAL_SETTINGS.includes(k)));
   const cur = store.settings.get();
-  store.settings.set({ ...cur, ...s, watch: { ...cur.watch, ...(s.watch || {}) }, sync: { ...(cur.sync || {}), ...(s.sync || {}) } });
+  store.settings.set({ ...cur, ...s, watch: { ...cur.watch, ...(s.watch || {}) }, sync: { ...(cur.sync || {}), ...(s.sync || {}) } }, { byPerson: true });   // a save in Settings may repair damaged settings
   if (s.watch) watcher.reschedule();
   if ('openAtLogin' in s) applyLoginItem();
   // History: which settings changed (names only, never values like numbers or keys); template changes by name.
@@ -414,7 +414,7 @@ function notify(title, body, onClick) {
   if (onClick) n.on('click', onClick);
   n.show();
 }
-require('./main/reminders')({ addDays, dayCache, loadDay, notify, openRxntIn, pid, rxtasks, send, showWindow, store, syncStatus, watcher, ymd });   // Pop-up reminders: morning summary, evening nudge, visit-soon, wrap-up and charting nudges, and the end-of-day check.
+require('./main/reminders')({ addDays, dayCache, loadDay, notify, openRxntIn, outbox, pid, rxtasks, send, showWindow, store, syncStatus, watcher, ymd });   // Pop-up reminders: morning summary, evening nudge, visit-soon, wrap-up and charting nudges, and the end-of-day check.
 
 // "Done today": a running count of things finished, for a visible sense of progress.
 const { openCapture } = require('./main/tools')({ BrowserWindow, Notification, app, attention, comms, dayCache, globalShortcut, icon, ipcMain, isMac, path, pid, rxtasks, send, showWindow, store, timer, ymd, get tray() { return tray; } });   // Timer, quick capture (Cmd/Ctrl+Shift+Space), patient timeline and the done-today count.
@@ -425,7 +425,7 @@ require('./main/backup')({ activity, backups, crypto, dialog, fs, ipcMain, store
 const { packet, savedLoad, sendOps } = require('./main/email')({ activity, app, dialog, fs, gapi, ipcMain, mail, path, send, shell, store, syncStatus, get win() { return win; } });   // Email: Google sign-in, inbox, the welcome packet, the saved files library, templates and opening files safely.
 // Only one computer sends scheduled and held texts (Almas, Dec 13): Maria's Mac by default, so the two computers can
 // never both send the same reminder. Settings → App can move it.
-function sendsScheduledTexts() { const v = store.settings.get().sendsScheduledTexts; return v == null ? isMac : !!v; }
+function sendsScheduledTexts() { if (!isMac) return false; const v = store.settings.get().sendsScheduledTexts; return v == null ? true : !!v; }   // only a Mac (Maria's), never Windows (3.9.7)
 ipcMain.handle('outbox:sender', () => sendsScheduledTexts());
 require('./main/sending')({ activity, app, changes, comms, diag, gapi, ipcMain, outbox, packet, pid, powerMonitor, ringrx, savedLoad, send, sendOps, sendsScheduledTexts, store, syncStatus, textSender, watcher });   // Sending: the outbox (scheduled texts and emails), Send now, and the text sender with its last-moment checks.
 

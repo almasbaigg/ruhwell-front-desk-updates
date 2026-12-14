@@ -61,3 +61,34 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, te
 .next-strip.u-amber .ns-tag { background: #fbeedb !important; color: #8a4a10 !important; }
 /* The field inside a search capsule never draws its own fill (it beats the general field rule above). */
 .search-box input:not(.x-a):not(.x-b):not(.x-c), .search-box input:not(.x-a):not(.x-b):not(.x-c):focus { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+.lane-chip.unsure { color: var(--muted) !important; } .lane-chip.unsure .lc-ic { background: #d9a44f !important; }
+
+/* Review 5 (3.9.7): calmer depth, readable small text and badges, one quiet icon style for the lower Today panels,
+   warm Apple materials for the sidebar and menus, and status colours only where they mean something. */
+::placeholder { color: var(--placeholder) !important; }
+.badge, .sidebar .nav .badge, .sidebar .nav [id^="nb-"] { background: var(--badge-fill) !important; }
+.avatar:not(.unk) { background: var(--sage-100) !important; color: #34472d !important; font-weight: 600 !important; }
+.trow-btn .wait:not(.u-red):not(.u-amber) { color: var(--muted) !important; }
+#tx-list .nm-line .rstat.wait, .trow-btn .wait.u-amber { color: #96501c !important; font-size: 12px !important; }
+.list-day { color: var(--muted); font-size: 12px; font-weight: 600; }
+.trow-btn.active { background: var(--teal-50) !important; }
+#view-today .yourday .panel-head .ph svg, #view-today .rxpanel .panel-head .ph svg, #view-today .checklist .panel-head .ph svg, #view-today .panel.notes .panel-head .ph svg { background: var(--teal-50) !important; color: var(--teal) !important; stroke: var(--teal) !important; border-radius: 9px !important; }
+#view-today .ln-faxes .ln-ic { background: #647a4d !important; }
+#view-today .ln-emails .ln-ic { background: #a36b26 !important; }
+#today-next .ns-top b { font-size: 15px; font-weight: 600; }
+#today-next .ns-top em { color: var(--muted) !important; background: transparent !important; font-size: 12px; font-weight: 500; }
+body.mac .sidebar { background: rgba(246, 242, 236, .48) !important; border-right-color: rgba(70, 52, 30, .10) !important; }
+.menu, .more-menu, .popover, .later-pop { background: rgba(255, 253, 249, .92) !important; -webkit-backdrop-filter: blur(24px) saturate(145%); backdrop-filter: blur(24px) saturate(145%); border: 1px solid rgba(70, 52, 30, .10) !important; border-radius: 16px !important; box-shadow: var(--shadow-3) !important; }
+@media (prefers-reduced-transparency: reduce) { body.mac .sidebar, .menu, .more-menu, .popover, .later-pop { background: #f8f5f0 !important; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.empty-state svg { color: var(--teal-hi); opacity: .8; }
+.item.st-notin { background: #fbfaf7 !important; border-left-color: #a5aea5 !important; }
+.chip:not(.on) { background: #f5f2ed; border-color: transparent; color: var(--ink-2); }
+.chip.on { background: var(--teal-50) !important; border-color: transparent !important; color: var(--teal-deep) !important; font-weight: 600; }
+#p-list .p-group { background: #f7f4ef !important; border-bottom: 0 !important; }
+.health { font-weight: 600; }
+.health.good { background: var(--sage-50) !important; color: #435b2e !important; }
+.health.warn { background: #fcf1e3 !important; color: #884000 !important; }
+.health.bad { background: #fbe9e5 !important; color: #a33424 !important; }
+.health.idle { background: #f0eee9 !important; color: #555e59 !important; }
+.trk-row { border-radius: 16px; border: 1px solid var(--line-2) !important; box-shadow: var(--shadow-1) !important; }
+.trk-row .small { color: var(--muted); font-size: 13px; }

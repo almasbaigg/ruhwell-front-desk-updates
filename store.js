@@ -23,13 +23,21 @@ function readPlain(name, fallback) {
 }
 // Settings that exist but can't be read (damaged) are not the same as no settings (3.9.6): the damaged file is kept aside
 // once, and scheduled sending waits (sending hours could otherwise fall back to the defaults) until settings read again.
+// 3.9.7: every save also keeps a last-good copy; damaged settings are read from it (nothing falls back to defaults), and
+// with no good copy, the app's own bookkeeping can't save over them (only a save the person makes in Settings can).
 let settingsBroken = false;
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 function readSettingsFile() {
-  const f = file('settings.json');
+  const f = file('settings.json'), good = file('settings.good.json');
   if (!fs.existsSync(f)) { settingsBroken = false; return {}; }
-  try { const v = JSON.parse(fs.readFileSync(f, 'utf8')); settingsBroken = false; return v; }
-  catch { if (!settingsBroken) { try { fs.copyFileSync(f, `${f}.unreadable-${Date.now()}`); } catch {} } settingsBroken = true; return {}; }
+  try { const v = JSON.parse(fs.readFileSync(f, 'utf8')); if (!isObj(v)) throw new Error('not settings'); settingsBroken = false; return v; }
+  catch {
+    if (!settingsBroken) { try { fs.copyFileSync(f, `${f}.unreadable-${Date.now()}`); } catch {} }
+    try { const g = JSON.parse(fs.readFileSync(good, 'utf8')); if (isObj(g)) { settingsBroken = false; settingsFromGood = true; return g; } } catch {}
+    settingsBroken = true; return {};
+  }
 }
+let settingsFromGood = false;
 let writes = 0;   // bumped on every save, so caches elsewhere know when data changed
 function writePlain(name, data) {
   writes++; atomicWrite(file(name), JSON.stringify(data, null, 2)); }
@@ -197,7 +205,11 @@ module.exports = {
       if (Array.isArray(out.templates)) out.templates = out.templates.map((t) => (OLD_NAMES[t.id] && t.name === OLD_NAMES[t.id][0] ? { ...t, name: OLD_NAMES[t.id][1] } : t));
       return out;
     },
-    set: (s) => writePlain('settings.json', s),   // (one-time 3.4.3/3.6.0 upgrade flags retired in 3.9.4: both computers ran them)
+    set: (s, opts = {}) => {
+      if (settingsBroken && !opts.byPerson) return false;   // damaged, no good copy: never save defaults over it
+      writePlain('settings.json', s); try { writePlain('settings.good.json', s); } catch {}
+      settingsBroken = false; settingsFromGood = false; return true;
+    },   // (one-time 3.4.3/3.6.0 upgrade flags retired in 3.9.4: both computers ran them)
   },
   // Email templates (HTML). The Welcome one matches the practice's Gmail welcome email.
   emailTemplates: {

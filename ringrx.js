@@ -111,24 +111,27 @@ function normalize(phone) {
 // A send whose answer never arrived (connection dropped, timeout, server error) may still have gone out.
 // Before reporting anything, look in RingRx's sent texts: if it's there it was sent; if not, say we couldn't
 // confirm it, so nobody blindly sends it twice.
-const STOP_WORDS = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|optout|opt out|revoke)\s*[.!]?\s*$/i;
+const { STOP_RE: STOP_WORDS } = require('./shared');   // the same STOP words the reply processor uses (3.9.7)
 // beforePost: called right before the text is handed to RingRx (after sign-in and the history read, which can take a
 // while). It re-checks do-not-text, STOP and sending hours at that moment and throws if the text mustn't go.
 async function sendSms(pid, to, message, beforePost) {
   const num = normalize(to), started = Date.now(), g0 = gen[pid] || 0;
   // Sign-in first, outside the "maybe sent" handling: a sign-in problem means nothing was sent (a clear failure).
   const auth = await token(pid);
-  // A STOP that arrived but hasn't been processed yet still counts (3.9.6): the inbox is read back to the last time it was
-  // read successfully (plus overlap; 3 days if unknown, e.g. after a long sleep), and if it can't be read nothing is sent.
-  const d = String(num).replace(/\D/g, '').slice(-10);
-  const back = Math.min(14 * 864e5, Math.max(10 * 60000, inboxOkAt[pid] ? started - inboxOkAt[pid] + 10 * 60000 : 3 * 864e5));
-  const inbox = await inboxSince(pid, new Date(started - back).toISOString());
-  if (!inbox) throw new RingRxError("Couldn't check RingRx for a recent STOP reply, so nothing was sent. Try again in a moment.", 'NO_STOP_CHECK');
-  if (inbox.some((m) => m.phone === d && STOP_WORDS.test(m.body))) throw new RingRxError('This number replied STOP. Nothing was sent.', 'DNT');
   let ids0 = null;   // texts already in RingRx before this send, so an older identical text can't count as this one
   try { const l0 = await messages(pid, new Date(started - 10 * 60000).toISOString()); ids0 = l0 ? new Set(l0.map((m) => m.id)) : null; } catch {}
+  // The STOP check is the LAST thing read before the text goes (3.9.7: it came before the history read, so a STOP that
+  // arrived during that read was missed). It reaches back to the last time replies were fully processed and saved
+  // (plus overlap; 30 days if never), and if the inbox can't be read nothing is sent.
+  const d = String(num).replace(/\D/g, '').slice(-10);
+  const checked = Date.parse((store.inbound.get() || {}).stopCheckedAt || '') || 0;
+  const back = Math.min(30 * 864e5, Math.max(10 * 60000, checked ? started - checked + 10 * 60000 : 30 * 864e5));
+  const inbox = await inboxSince(pid, new Date(started - back).toISOString());
+  if (!inbox && stale(pid, g0)) throw new RingRxError('Signed out of RingRx. Nothing was sent.', 'SIGNED_OUT');
+  if (!inbox) throw new RingRxError("Couldn't check RingRx for a recent STOP reply, so nothing was sent. Try again in a moment.", 'NO_STOP_CHECK');
+  if (inbox.some((m) => m.phone === d && STOP_WORDS.test(m.body))) throw new RingRxError('This number replied STOP. Nothing was sent.', 'DNT');
   if (stale(pid, g0)) throw new RingRxError('Signed out of RingRx. Nothing was sent.', 'SIGNED_OUT');   // signed out while checking
-  if (beforePost) beforePost();
+  if (beforePost) beforePost();   // synchronous: nothing else is awaited between the last checks and the send
   let r;
   try { r = await post('/messaging/send_message', null, auth, { to: num, message }, 30000); }
   catch { r = null; }
@@ -214,7 +217,6 @@ async function ours(pid) {
 const isOurs = (set, raw) => { const s = String(raw || '').trim(); return !s || set.has(s) || set.has(digits10(s)) || !digits10(s); };
 
 // Inbound texts only (for the STOP check right before a send). null = couldn't read it.
-const inboxOkAt = {};
 async function inboxSince(pid, sinceISO) {
   let rows; try { rows = await get(pid, '/voicemails', { message_folder: 'inbox', since: sinceISO }); } catch { return null; }
   if (!Array.isArray(rows)) return null;
@@ -228,7 +230,6 @@ async function messages(pid, sinceISO) {
   // Only a real list counts. Anything else (an error page, a changed format) is a failed read, so the
   // saved texts are kept instead of being replaced with nothing. An empty list [] is a real "no messages".
   if (!Array.isArray(inbox) || !Array.isArray(sent)) return null;
-  if (!sinceISO || Date.parse(sinceISO) < Date.now() - 864e5) inboxOkAt[pid] = Date.now();   // a full read (comms sync), whose STOPs get processed
   const us = await ours(pid);
   const out = [];
   for (const [folder, rows] of [['inbox', inbox], ['sent', sent]]) {

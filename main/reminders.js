@@ -2,7 +2,7 @@
 // Moved out of main.js in 3.9.4 (no behaviour change). main.js passes in what this part uses; names that
 // main.js changes later (or sets up after this part) are read through $ so they are always current.
 module.exports = function setup($) {
-  const { addDays, dayCache, loadDay, notify, openRxntIn, pid, rxtasks, send, showWindow, store, syncStatus, watcher, ymd } = $;
+  const { addDays, dayCache, loadDay, notify, openRxntIn, outbox, pid, rxtasks, send, showWindow, store, syncStatus, watcher, ymd } = $;
   // ---------- Morning summary and evening reminder nudge ----------
   const dayStamp = {};
   function hhmm(d = new Date()) { return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
@@ -26,7 +26,8 @@ module.exports = function setup($) {
     if (s.nudge.on && t >= s.nudge.time && dayStamp.nudge !== today && t < '23:00') {
       dayStamp.nudge = today;
       const tm = addDays(today, 1), r = await loadDay(tm);
-      if (r.items && r.items.length && !r.closed) notify('Tomorrow\'s reminders', `${r.items.length} visit${r.items.length === 1 ? '' : 's'} tomorrow. Tap to send reminders.`, () => { showWindow(); send('nav-date', tm); });
+      const live = (r.items || []).filter((v) => !/cancel|deleted|no ?show|missed|rescheduled/i.test(v.statusText || ''));   // only visits that will happen (3.9.7)
+      if (live.length && !r.closed) notify('Tomorrow\'s reminders', `${live.length} visit${live.length === 1 ? '' : 's'} tomorrow. Tap to send reminders.`, () => { showWindow(); send('nav-date', tm); });
     }
   }
   setInterval(() => dailyTasks().catch(() => {}), 60000);
@@ -82,10 +83,22 @@ module.exports = function setup($) {
   let eodStamp = '';
   function endOfDay() {
     const s = store.settings.get(), now = new Date(), end = (s.sync || {}).busyEnd || '17:00';
-    if (now.getDay() < 1 || now.getDay() > 5 || hhmm(now) !== end || eodStamp === ymd(now) || !pid()) return;
+    // Once per weekday, at closing time or up to 90 minutes after (the Mac may have slept through the exact minute; 3.9.7).
+    const [eh, em] = end.split(':').map(Number), mins = now.getHours() * 60 + now.getMinutes(), endMin = eh * 60 + (em || 0);
+    if (now.getDay() < 1 || now.getDay() > 5 || mins < endMin || mins > endMin + 90 || eodStamp === ymd(now) || !pid()) return;
     eodStamp = ymd(now);
     const st = syncStatus(), c = (rxtasks.list().counts) || {}, N = st.needs || {};
+    // Everything Today counts, not just part of it (3.9.7): portal messages, faxes, emails, sends that need checking, and
+    // any account that couldn't be checked (then it never says "All done").
+    const unsure = (() => { try { return outbox.list().filter((x) => x.status === 'uncertain').length; } catch { return 0; } })();
+    const portalN = (st.portal && st.portal.waiting) || 0, faxN = (st.faxes && st.faxes.count) || 0, mailN = (st.gmail && st.gmail.unread) || 0;
+    const unchecked = Object.entries(st.accounts || {}).filter(([, a]) => a && ['needs', 'unconfirmed', 'offline'].includes(a.state)).map(([k]) => ({ rxnt: 'RxNT', ringrx: 'RingRx', gmail: 'Gmail', doximity: 'Doximity' }[k] || k));
     const left = [
+      unsure && `${unsure} send${unsure > 1 ? 's' : ''} to check`,
+      portalN && `${portalN} portal message${portalN > 1 ? 's' : ''}`,
+      faxN && `${faxN} new fax${faxN > 1 ? 'es' : ''}`,
+      mailN && `${mailN} email${mailN > 1 ? 's' : ''} to do`,
+      unchecked.length && `couldn't check ${unchecked.join(', ')}`,
       c.unsigned && `${c.unsigned} note${c.unsigned > 1 ? 's' : ''} to sign`,
       (rxtasks.status().count) && `${rxtasks.status().count} prescription${rxtasks.status().count > 1 ? 's' : ''} waiting`,
       N.texts && `${N.texts} text${N.texts > 1 ? 's' : ''} unanswered`,

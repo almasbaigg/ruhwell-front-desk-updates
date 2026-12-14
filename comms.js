@@ -5,7 +5,7 @@ const ringrx = require('./ringrx');
 
 const DAY = 864e5;
 const { phone10: d10 } = require('./shared');   // a full number or ''
-const STOP_RE = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout|opt out)\s*[.!]*\s*$/i;
+const { STOP_RE } = require('./shared');   // shared with the last check before a send (3.9.7)
 const CONFIRM_RE = /^\s*(c|confirm|confirmed|yes|y)\s*[.!]*\s*$/i;
 let running = false;
 
@@ -41,9 +41,9 @@ async function sync(pid) {
   bust();
   if (running || !pid || !ringrx.status(pid).connected) return { skipped: true };
   running = true;
-  const since = Date.now() - 90 * DAY, keep = (x) => new Date(x.at) >= since;
+  const since = Date.now() - 90 * DAY, keep = (x) => new Date(x.at) >= since, readStart = Date.now();
   const prevTexts = store.ringrxHistory.get(), prevCalls = store.calls.get();
-  let fresh = [], ok = true;
+  let fresh = [], ok = true, textsOk = false;
   try {
     const [msgs, calls, contacts] = await Promise.all([
       ringrx.messages(pid, new Date(since).toISOString()), ringrx.calls(pid, 90), ringrx.contacts(pid).catch(() => null),
@@ -58,6 +58,7 @@ async function sync(pid) {
       const done = new Set(store.inbound.get().processed || []);
       fresh = texts.filter((m) => m.inbound && !done.has(m.id));
       store.ringrxHistory.set({ items: texts.filter(keep), at: new Date().toISOString(), error: null, v: 2 });
+      textsOk = true;
     }
     if (calls === null) { ok = false; store.calls.set({ ...prevCalls, error: 'unavailable', failedAt: new Date().toISOString() }); }
     else {
@@ -73,7 +74,7 @@ async function sync(pid) {
   } finally { running = false; bust(); }
   // A failed pull keeps the old texts/calls but says so (their "at" stays at the last success).
   try { spamCleanup(); } catch {}
-  return { fresh, ok };
+  return { fresh, ok, textsOk, readStart };
 }
 
 // Who is behind a number: RxNT patient(s) (main phone or a linked extra number), else a RingRx contact.

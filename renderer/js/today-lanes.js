@@ -100,14 +100,17 @@ function paintLanes(d, counts) {
   if (!busy.length) {
     el.className = 'lanes all-clear-mode';
     if (stale.length || checking) { el.innerHTML = `<div class="caught partial"><div class="cu-ic">${I.clock || I.bell}</div><div class="cu-t"><b>Nothing waiting so far</b><p>${stale.length ? `Couldn't check ${esc(stale.map((x) => x.name).join(', '))} yet. The app keeps trying.` : 'Still checking a few places.'}</p></div></div>`; return; }
-    paintCaughtUp(el, d);
+    paintCaughtUp(el, d, laneGen);
     return;
   }
   el.className = 'lanes';
   const prevKeys = new Set([...el.querySelectorAll('.ln-item')].map((x) => x.dataset.key));
   const html = groupChips(LANES.map((L, li) => {
     const n = counts[L.k];
-    if (!n) return `<button class="lane-chip lc-${L.k}" data-view="${L.view}"><span class="lc-ic">${I.check}</span>${esc(L.name)} clear</button>`;
+    // "Clear" only when that service was actually read; otherwise say it couldn't be checked (3.9.7).
+    if (!n) { const acc = ((todaySync || {}).accounts || {})[{ calls: 'ringrx', texts: 'ringrx', faxes: 'doximity', emails: 'gmail', rxnt: 'rxnt' }[L.k]];
+      const unsure = acc && !['ok', 'off'].includes(acc.state);
+      return `<button class="lane-chip lc-${L.k}${unsure ? ' unsure' : ''}" data-view="${L.view}"><span class="lc-ic">${unsure ? (I.clock || I.bell) : I.check}</span>${esc(L.name)} ${unsure ? 'not checked' : 'clear'}</button>`; }
     let all = d.items.filter((i) => i.lane === L.k), sw = '', view = L.view;
     // Messages: texts and portal messages never mixed; a switch shows one kind (opens on the longest wait).
     if (L.k === 'texts') { const tx = all.filter((i) => i.chan !== 'portal'), pm = all.filter((i) => i.chan === 'portal');
@@ -232,8 +235,10 @@ const CHEERS = [
   "That's everything. Patients heard back fast today.", 'Inbox zero. Nicely done.', 'All handled. Take a breath.', 'Clear desk, clear head.',
   'Nothing waiting. Good time for a stretch.', 'Everyone has an answer. Well done.', 'Caught up. The next thing can wait for you.', 'All clear. Steady work today.',
 ];
-async function paintCaughtUp(el, d) {
+async function paintCaughtUp(el, d, gen) {
   const h = await window.api.historyAll({ days: 1 }).catch(() => []), today = new Date().toDateString();
+  // A newer paint (new work arrived while this was loading) wins: "All caught up" never covers newer work (3.9.7).
+  if (gen !== undefined && gen !== laneGen) return;
   const done = h.filter((x) => new Date(x.at).toDateString() === today && x.ok && !x.sys);
   const n = { texts: done.filter((x) => x.cat === 'Texts' || x.cat === 'Reviews').length, faxes: done.filter((x) => /saved to chart|filed/i.test(x.title)).length, calls: done.filter((x) => x.cat === 'Calls').length, emails: done.filter((x) => x.cat === 'Emails').length };
   const line = CHEERS[(new Date().getDate() + new Date().getHours()) % CHEERS.length];

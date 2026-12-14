@@ -268,6 +268,7 @@ async function send(msg) {
   const bound = 'rfdup' + crypto.randomBytes(8).toString('hex');
   const body = Buffer.concat([Buffer.from(`--${bound}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(msg.threadId ? { threadId: msg.threadId } : {})}\r\n--${bound}\r\nContent-Type: message/rfc822\r\n\r\n`), Buffer.from(raw), Buffer.from(`\r\n--${bound}--`)]);
   await token();   // a sign-in problem shows up here, before anything is submitted
+  if (msg.beforeSend) msg.beforeSend();   // last check right before Gmail gets it (sending hours; 3.9.7)
   let r;
   try { r = await api('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart', { method: 'POST', raw: true, body, timeout: 120000, headers: { 'Content-Type': `multipart/related; boundary=${bound}` } }); }
   catch (e) {

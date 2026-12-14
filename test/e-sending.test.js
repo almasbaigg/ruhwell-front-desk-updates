@@ -22,7 +22,7 @@ function rig(o = {}) {
     watcher: { alerts: () => [], handle() {} } };
   setup($); ready.forEach((f) => f());
   const ev = { sender: { send() {} } };
-  return { batch: (items, opId) => handlers['send:batch'](ev, items, opId, {}), sent, logs, added, inbound, cfg: () => rig.cfg, lock: (l) => { locked = l; } };
+  return { add: (item) => handlers['outbox:add']({}, item), batch: (items, opId) => handlers['send:batch'](ev, items, opId, {}), sent, logs, added, inbound, cfg: () => rig.cfg, lock: (l) => { locked = l; } };
 }
 const it1 = (phone, extra) => ({ phone, message: 'Hi', name: 'P', ...extra });
 
@@ -85,6 +85,11 @@ const it1 = (phone, extra) => ({ phone, message: 'Hi', name: 'P', ...extra });
   { const r = rig(); const res = await r.batch([it1('5125550120'), it1('5125550120')]); assert.deepStrictEqual(r.sent, ['5125550120']); assert.strictEqual(res[1].code, 'DUPLICATE'); }
   // C5: a scheduled text whose patient record is gone is held, unless exactly one patient owns the number.
   { const r = rig({ patients: {} }); await r.cfg().senders.text({ items: [it1('5125550130', { key: 'gone' })] }, { id: 'q3' }).catch(() => {}); assert.strictEqual(r.sent.length, 0, 'missing patient: held'); }
-  { const r = rig({ patients: { k2: { phone: '5125550131' } } }); await r.cfg().senders.text({ items: [it1('5125550131', { key: 'gone' })] }, { id: 'q4' }).catch(() => {}); assert.deepStrictEqual(r.sent, ['5125550131'], 'merged record: its one owner stands in'); }
+  { const r = rig({ patients: { 'ch:C7': { chart: 'C7', phone: '5125550131' } } }); await r.cfg().senders.text({ items: [it1('5125550131', { key: 'rx:old' })] }, { id: 'q4' }).catch(() => {}); assert.strictEqual(r.sent.length, 0, 'a different patient now on that number: held (3.9.7)'); }
+  { const r = rig({ patients: { 'ch:C8': { chart: 'C8', phone: '5125550132' } } }); await r.cfg().senders.text({ items: [it1('5125550132', { key: 'ch:C8-old' })] }, { id: 'q5' }).catch(() => {}); assert.strictEqual(r.sent.length, 0, 'different chart: held'); }
+  { const r = rig({ patients: { 'rx:9': { chart: 'C9', patientId: '9', phone: '5125550133' } } }); await r.cfg().senders.text({ items: [it1('5125550133', { key: 'ch:C9' })] }, { id: 'q6' }).catch(() => {}); assert.deepStrictEqual(r.sent, ['5125550133'], 'same chart under a new key: sends'); }
+  // C3 (3.9.7): twins are removed before a scheduled batch is saved, so no retry can send one again.
+  { const r = rig(); await r.add({ kind: 'text', label: 't', to: 'x', sendAt: new Date(Date.now() + 864e5).toISOString(), payload: { items: [it1('5125550140'), it1('+1 (512) 555-0140'), it1('5125550141')] } });
+    assert.strictEqual(r.added[0].payload.items.length, 2); assert.ok(r.added[0].payload.items.every((x) => x.rid)); }
   console.log('e-sending ok'); process.exit(0);   // the double-click guard keeps a 10-minute timer
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -9,7 +9,7 @@ RingRx (texts and calls) and Gmail, and puts the day's work in one calm, color-c
 - **Patient data stays on the computer.** Nothing patient-related is sent anywhere except texts and emails the user sends on purpose.
 - **Patient email only from hello@ruhwellmed.com.** The app checks Gmail lists it as a verified Send-as address and refuses to send otherwise (never falls back to admin@).
 - **Sending hours.** Texts/emails to patients go out only in Settings → Sending hours (default 8 AM–8 PM Mon–Sat) unless the user picks "Send now anyway". Scheduled items are never sent twice; one caught mid-send is shown as "Check this one".
-- **RxNT is read-only, with one exception.** The app never writes prescriptions, charts, payments or anything else into RxNT. Every item has "Open in RxNT". The only write allowed (Almas, 2026-11-20): uploading a received fax PDF to a patient's Documents, one at a time, after Maria confirms the patient name and DOB shown from RxNT.
+- **RxNT is read-only, with one exception.** The app never writes prescriptions, charts, payments or anything else into RxNT. Every item has "Open in RxNT". The writes allowed: uploading a received fax PDF to a patient's Documents, one at a time, after Maria confirms the patient name and DOB shown from RxNT (Almas, 2026-11-20); and a Patient Portal reply Maria types and confirms (Almas). Nothing else.
 - **Alert texts never include patient names** (or drug names).
 - **No passwords handled by Claude.** The user signs in to RxNT, RingRx, Gmail and Doximity themselves (the app may save them encrypted, as asked).
 - **Updates keep the user's sign-ins, settings and data.** They live outside the app (Mac: ~/Library/Application Support/Ruhwell Front Desk; Windows: %APPDATA%\Ruhwell Front Desk).

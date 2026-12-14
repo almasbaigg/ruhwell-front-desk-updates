@@ -32,7 +32,9 @@ async function loadSettings() {
   $('s-sum-on').checked = !!draft.summary.on; $('s-sum-time').value = draft.summary.time;
   $('s-nudge-on').checked = !!draft.nudge.on; $('s-nudge-time').value = draft.nudge.time;
   $('s-login').checked = true; $('s-close').checked = true;
-  window.api.outboxSender().then((v) => { $('s-sendsched').checked = !!v; }).catch(() => {});   // always on (no longer a choice)
+  window.api.outboxSender().then((v) => { $('s-sendsched').checked = !!v; }).catch(() => {});
+  // Only a Mac sends scheduled texts (3.9.7): on Windows the switch is off and can't be turned on.
+  if (!isMac) { $('s-sendsched').checked = false; $('s-sendsched').disabled = true; $('s-sendsched').closest('label').title = "Scheduled texts go out from Maria's Mac"; }
   $('s-min').checked = !!draft.minimizeToTray; $('s-sound').checked = draft.sound !== false;   // were inside the comment above, so never loaded (UI review)
   $('s-keep').value = draft.historyKeep || 'forever';
   $('s-autobackup').checked = draft.autoBackup !== false;
@@ -348,7 +350,7 @@ function reportProblem() {
   // No screenshots (Almas, Dec 13): a picture of the app can show patients, and reports never carry patient details.
   openModal(`<h2>Problem or Idea</h2>
     <label class="rp-l">What's on your mind?<textarea id="rp-note" rows="5" maxlength="4000" placeholder="Something that went wrong, or an idea for the app"></textarea></label>
-    <p class="muted small">The app adds the screen, your last clicks and any recent errors. No screenshots and no patient names are sent. Describe what you saw in words.</p>
+    <p class="muted small">The app adds the screen, your last clicks and any recent errors. No screenshots are sent; names on the patient list and any numbers are removed from what you type. Please don't type patient details: describe what you saw in words.</p>
     <div class="modal-actions"><button class="btn" id="rp-cancel">Cancel</button><button class="btn primary" id="rp-send">Send</button></div>`);
   setTimeout(() => $('rp-note') && $('rp-note').focus(), 50);
   $('rp-cancel').onclick = closeModal;

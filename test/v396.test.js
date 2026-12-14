@@ -4,7 +4,7 @@ const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const send = R('renderer/js/send.js'), rx = R('rxnt-reader.js'), main = require('./main-src')();
 // One choice per preview window: Send/Schedule/Cancel switch each other off at once; the busy guard lasts as long as the send.
 assert.ok(/const lock = \(\) => \{ stop = true; \['m-now', 'm-wait', 'm-later', 'm-cancel', 'm-x'\]/.test(send));
-assert.ok(/\$\('m-now'\)\.onclick = \(\) => \{ if \(stop\) return; lock\(\);/.test(send) && /const later = async \(when, rq\) => \{ if \(stop\) return; lock\(\);/.test(send));
+assert.ok(/\$\('m-now'\)\.onclick = \(\) => \{ if \(stop\) return;[^\n]*\n\s*lock\(\);/.test(send) && /const later = async \(when, rq\) => \{ if \(stop\) return; lock\(\);/.test(send));
 assert.ok(/const cancel = \(\) => \{ if \(stop\) return;/.test(send), 'Cancel after Send never says nothing was sent');
 assert.ok(/try \{ return await doSendNow\(items, after\); \} finally \{ doSend\.busy = false; \}/.test(send) && !/setTimeout\(\(\) => \{ doSend\.busy = false; \}, 3000\)/.test(send));
 // The welcome email follows sending hours unless Send Now Anyway was chosen.

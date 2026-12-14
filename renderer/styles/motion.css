@@ -372,3 +372,13 @@ details.history { transition: height .3s var(--glide); }
 .seg-thumb { transition: transform .2s cubic-bezier(.2, .7, .2, 1), width .2s cubic-bezier(.2, .7, .2, 1), background .2s ease, opacity .12s ease-out; }
 .ln-switch::before, .msg-switch::before { transition: translate .2s cubic-bezier(.2, .7, .2, 1); }
 .btn { transition: background-color .12s ease-out, color .12s ease-out; }
+
+/* Review 5 (3.9.7): menus open from where they're anchored, a done row fades up and out, busy icons stay still
+   (the words say what's happening), and Reduce Motion turns all of it off. */
+@keyframes ruhwell-menu-in { from { opacity: 0; scale: .975; } to { opacity: 1; scale: 1; } }
+.popover:not(.hidden):not(.cal-pop), .more-menu:not(.hidden) { animation: ruhwell-menu-in .15s var(--glide) both !important; }
+.later-pop { transform-origin: top right; }
+@keyframes ruhwell-complete { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 -3px; } }
+#view-today .ln-item.leaving { animation: ruhwell-complete .16s var(--glide) both; }
+.fb-busy.v-done .fb-ic svg, .fb-busy.v-send .fb-ic svg { animation: none; }
+@media (prefers-reduced-motion: reduce) { #view-today .ln-item.leaving, .popover:not(.hidden), .more-menu:not(.hidden) { animation: none !important; transition: none !important; } }

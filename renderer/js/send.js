@@ -77,7 +77,10 @@ async function scheduleTexts(items, when, respectQuiet = true, subId) {
   const clean = items.map(({ warn, blocked, welcomeEmail, ...x }) => x);
   const r = await window.api.outboxAdd({ id: subId || `ob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, kind: 'text', label: [...new Set(items.map((i) => i.templateName))].join(', ') || 'Text', to: items.length === 1 ? items[0].name : `${items.length} patients`, payload: { items: clean }, sendAt: new Date(when).toISOString(), respectQuiet });
   if (!r || r.error) { toast(r && r.error ? r.error : "Couldn't schedule it."); throw Object.assign(new Error('not scheduled'), { quiet: true }); }
-  for (const [k, i] of items.entries()) if (i.welcomeEmail) await queueWelcomeEmail(i.welcomeEmail, when, respectQuiet, `${r.id}:email:${k}`);
+  // The welcome email that goes with a text: if it couldn't be scheduled, say so (the texts are scheduled either way; 3.9.7).
+  let mailFailed = 0;
+  for (const [k, i] of items.entries()) if (i.welcomeEmail) { const m = await queueWelcomeEmail(i.welcomeEmail, when, respectQuiet, `${r.id}:email:${k}`).catch((e) => ({ error: e.message })); if (!m || m.error) mailFailed++; }
+  if (mailFailed) toast(`Texts scheduled, but ${mailFailed === 1 ? 'the welcome email' : `${mailFailed} welcome emails`} couldn't be scheduled. Send it from Emails.`);
   return r;
 }
 
@@ -112,7 +115,8 @@ async function confirmAndSend(items, after) {
   const cancel = () => { if (stop) return; stop = true; closeModal(); toast('Cancelled. Nothing was sent.'); };
   if ($('m-follow')) $('m-follow').onchange = (e) => { items[0].follow = e.target.value; };
   $('m-x').onclick = $('m-cancel').onclick = cancel;
-  $('m-now').onclick = () => { if (stop) return; lock(); doSend.anyway = quietNow; doSend(items, after); };
+  $('m-now').onclick = () => { if (stop) return; if (doSend.busy) { toast('Another send is still going. Try again in a moment.'); return; }   // this window stays usable (3.9.7)
+    lock(); doSend.anyway = quietNow; doSend(items, after); };
   const subId = `ob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;   // the same for every click on this window
   const unlock = () => { stop = false; ['m-now', 'm-wait', 'm-later', 'm-cancel', 'm-x'].forEach((id) => { const b = $(id); if (b) b.disabled = false; }); };
   const later = async (when, rq) => { if (stop) return; lock(); let r; try { r = await scheduleTexts(items, when, rq, subId); } catch { unlock(); return; }   // not scheduled: says why, the window stays usable

@@ -291,3 +291,5 @@ body > .ln-item.lni-peek.measure { height: auto !important; interpolate-size: nu
 #view-today .ln-item.u-red::before, #view-today .ln-item.u-amber::before { content: ""; position: absolute; left: 6px; top: 15px; width: 7px; height: 7px; }
 #view-today .ln-item .lni-age svg { display: none; }
 #view-today .ln-items { gap: 0; }
+/* Review 5 (3.9.7): in a narrow window the Next up name gets room and its time stays on one line. */
+@media (max-width: 1180px) { #today-next .ns-top { max-width: 80%; } #today-next .ns-top em { flex: none; white-space: nowrap; } #today-next .ns-acts { gap: 5px; } }
