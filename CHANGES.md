@@ -2,17 +2,33 @@
 
 ## OPEN LIST (not built yet; kept current)
 Still to build:
-- Theme separation (Almas, Dec 5: styling, animation and theme must stand alone and not break when features change). Next build, nothing new in it:
-  1. Split the one style file into: theme.css (colours, fonts, the 3 shadow levels, radii, motion curves/durations — the only place these values live), motion.css (every animation and transition, built only from theme values), components.css (how each kind of thing looks: buttons, cards, lanes, menus, tabs, panels), and per-screen layout files (only positions and sizes, no colours/shadows/animations).
-  2. Move every old animation, transition and shadow into motion/theme, deleting what the new system already covers.
-  3. A guard test that fails the build if feature code or a screen's layout file sets its own colour, shadow, animation or transition, or uses !important outside the theme files.
-  4. Checked with before/after screenshots and frame-by-frame recordings.
-STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only.
-- RxNT Portal reply confirmed working (Almas, Dec 2). Next: start a new portal message to any patient (patient picker → write → Review → Send), once RxNT's "new conversation" call is found the same way.
-- Today refresh updates rows in place (keeps scroll/focus while a lane is hovered) — left from the ChatGPT UI review. Keyboard focus trap / arrow keys in menus dropped (Almas, Dec 2: not wanted).
-- Schedule page scrolls a few pixels inside its content at every window size (seen in the layout sweep; was there before 3.8.0).
-- After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed.
+- New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
+- !important outside theme/motion: 237 left in layout files, counted by the guard test and can only go down.
+- After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (3.9.2: Maria's 6 reports of Dec 7–8).
+STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.9.2 (not built yet)
+Fixes from Maria's reports (Dec 7–8):
+- Texts: the reply box empties after a text goes out (the refresh used to put the sent text back).
+- Emails: To Do now shows unread and starred email (like Gmail's count); a line says how many read ones are still in the inbox, one click away, and what Gmail's own count is.
+- Schedule: a Changes button on the Schedule page lists cancellations, no-shows, new bookings and moves still open, each with Done, plus Mark All Done (with Undo). Texting a patient clears their change automatically.
+New: Tracking (sidebar, under Look up), all stored encrypted on the computer, never in reports or logs, included in backups:
+- Reviews: To Ask (seen in the last 4 months, not asked), Asked (with date; Ask Again after 2 weeks), Reviewed (marked by hand; Google doesn't tell the app).
+- No-shows: filled in from RxNT schedule changes (no-shows, late cancellations, cancellations, reschedules), per patient; the first is the courtesy, later ones show under To Charge with Charged / Waive; wrong ones can be removed; Add for one RxNT didn't show.
+- Billing Notes: notes with or without a patient, Open / Resolved, edit and delete.
+From the daily checks:
+- Contacts: when 3 letters in a row don't load (RxNT signed out or slow), the read stops and picks up there next time, instead of failing all 26.
+- RxNT quiet sign-in waits for the network after the computer wakes, allows 90 s, and tries once more if RxNT was slow; the daily check now shows the last steps of a failed sign-in.
+- Startup error ("userName" of nothing) fixed. Fax files that keep failing are retried every 6 hours after 10 tries (they kept retrying every 5 minutes). The daily check lists the biggest folders in the data folder (Maria's is 1.1 GB).
+Left from earlier:
+- Today: a refresh while you hover a lane keeps the cards that didn't change (the preview under the mouse stays open); only changed cards swap.
+- Schedule page no longer scrolls a few pixels (the hidden selection bar sat 110 px below the panel).
+- Patient Portal: New Message opens RxNT messages in the app (see open list).
+Look and feel, separated (nothing looks different):
+- The one style file is now theme.css (every colour, background, border, shadow, font, opacity and token), motion.css (every animation, transition, keyframe), components.css and one layout file per screen (layout only). See renderer/styles/README.md.
+- Checked: computed styles of every element in 21 screen states identical before/after; 64 screenshots (Mac and Windows, 1300 and 1800 wide, hover, menus, timer, Later) identical except the clock.
+- Guard test (test/v392.test.js) fails the build if a layout file or feature code sets a colour, shadow, font, animation or transition, if a screen's file isn't loaded, or if !important grows.
 
 ## 1.0.1
 - New look in the Ruhwell Med palette (teal, sage, terracotta on ivory) with the website's fonts (DM Serif Display, Plus Jakarta Sans); one clean stylesheet.

@@ -23,7 +23,7 @@ assert.ok(/key: `todo:\$\{k\}:\$\{rc\[k\]\}`/.test(today) && /todo:\$\{k\}:\$\{n
 assert.ok(/Next Week/.test(today) && /Pick a Time/.test(today) && /Done Here/.test(today));
 
 // Lanes: min width (wrap, never squeeze), up to 5 items, full names, two-line previews.
-const css = read('renderer/styles.css');
+const css = read('renderer/styles/ORDER').trim().split('\n').map((f) => read('renderer/styles/' + f)).join('\n');
 assert.ok(/\.lane \{ flex: 1 1 184px; min-width: 184px; \}/.test(css));
 assert.ok(/function fitLanes/.test(today) && /requestAnimationFrame\(fitLanes\)/.test(today), 'lanes show what fits');
 assert.ok(/\.lni-peek/.test(css), 'cut-off previews show in full on hover');

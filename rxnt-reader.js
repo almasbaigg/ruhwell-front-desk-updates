@@ -1,7 +1,7 @@
 // Reads today's schedule from RxNT using the app's own signed-in browser session.
 // RxNT's scheduler page already holds each appointment (name, phones, age, status)
 // in memory, so we read it straight from the page — no clicking through charts.
-const { BrowserWindow, session } = require('electron');
+const { BrowserWindow, session, net } = require('electron');
 const store = require('./store');
 const { diag } = require('./diag');
 const fs = require('fs');
@@ -461,7 +461,12 @@ async function proveSchedule(pid, win, trace) {
 // quiet sign-in says exactly where it stopped.
 async function autoSignInOnce(pid) {
   const trace = [], t0 = Date.now();
-  const r = await autoSignInSteps(pid, trace).catch((e) => { trace.push('error:' + String((e && e.message) || e).slice(0, 60)); return 'failed'; });
+  // Right after the computer wakes, the network can take a moment: wait for it (up to 30 s) before trying.
+  for (let i = 0; i < 15 && !net.isOnline(); i++) { if (!i) trace.push('waiting-for-network'); await sleep(2000); }
+  const tryOnce = () => autoSignInSteps(pid, trace).catch((e) => { trace.push('error:' + String((e && e.message) || e).slice(0, 60)); return 'failed'; });
+  let r = await tryOnce();
+  // A page that didn't load or a sign-in page that never moved is usually RxNT being slow: one more try.
+  if (r === 'failed' && trace.some((x) => /^(load-error|gave-up|error:)/.test(x))) { trace.push('retry'); await sleep(15000); r = await tryOnce(); }
   diag('rxnt', 'quiet sign-in steps', { result: r, ms: Date.now() - t0, steps: trace.join(' > ').slice(0, 380) });
   return r;
 }
@@ -470,7 +475,7 @@ async function autoSignInSteps(pid, trace) {
   const win = makeWindow(pid, false);
   try {
     await win.loadURL('https://auth.rxnt.com/auth/login').catch((e) => trace.push('load-error:' + String((e && e.code) || '').slice(0, 30)));
-    const end = Date.now() + 60000, done = new Set();
+    const end = Date.now() + 90000, done = new Set();
     let last = '', codeAt = 0;
     while (Date.now() < end && !win.isDestroyed()) {
       await sleep(1500);
@@ -491,7 +496,7 @@ async function autoSignInSteps(pid, trace) {
         done.add(look.step); await call(win, autofillStep, c.u, c.p, true);
       } else if (look.step === 'password' && done.has('password')) { await sleep(3000); const again = await call(win, autofillStep, '', '', false); if (again.step === 'bad') { markLoginBad(pid); return 'bad'; } /* still on the password page: slow, not wrong; keep waiting */ }
     }
-    trace.push('gave-up-after-60s');
+    trace.push('gave-up-after-90s');
     return 'failed';
   } finally { if (!win.isDestroyed()) win.destroy(); }
 }

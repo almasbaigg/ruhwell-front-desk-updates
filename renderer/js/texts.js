@@ -112,9 +112,11 @@ async function openThread(phone, keepDraft) {
       // Only a reply that really went out clears the draft and marks the conversation done. A scheduled reply
       // leaves it in Needs you until it's sent; a failed one keeps the draft.
       confirmAndSend([itemFor(p)], async (results, mode) => {
-        if (mode === 'scheduled') { p.text = ''; loadTexts(true); return; }
+        // The reload keeps whatever is in the box, so empty the box itself first.
+        const clearBox = () => { p.text = ''; const ta = $('tx-pane').querySelector('textarea'); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); } };
+        if (mode === 'scheduled') { clearBox(); loadTexts(true); return; }
         if (!results || !results.length || !results.every((r) => r.ok)) return;
-        p.text = ''; await window.api.markDone('t', phone); bumpDone(); window.api.commsSync().then(() => loadTexts(true)); history = await window.api.history(); loadTexts(true);
+        clearBox(); await window.api.markDone('t', phone); bumpDone(); window.api.commsSync().then(() => loadTexts(true)); history = await window.api.history(); loadTexts(true);
       });
     };
   }

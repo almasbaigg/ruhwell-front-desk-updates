@@ -1,0 +1,23 @@
+/* SCREEN: tracking — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
+
+
+#view-tracking { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.trk-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
+.trk-bar .search-box { flex: 1 1 260px; max-width: 420px; }
+.trk-sub { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.trk-sub .seg-toggle i { margin-left: 2px; }
+.trk-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; align-content: start; gap: 8px; padding: 2px 2px 12px; }
+.trk-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; }
+.trk-row.tall { align-items: start; }
+.trk-main { min-width: 0; }
+.trk-main strong { margin-right: 8px; }
+.trk-main .muted { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trk-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.trk-tag { display: inline-block; padding: 1px 8px; vertical-align: 1px; }
+.trk-evs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.trk-ev { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; }
+.trk-ev-x { padding: 2px; display: inline-flex; }
+.trk-ev-x svg { width: 11px; height: 11px; }
+.trk-note { white-space: pre-wrap; margin: 4px 0 2px; overflow-wrap: anywhere; }
+.trk-foot { margin: 8px 2px 0; }
+.trk-pick { max-height: 300px; overflow: auto; }

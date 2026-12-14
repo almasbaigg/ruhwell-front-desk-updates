@@ -1,0 +1,62 @@
+/* SCREEN: calls — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
+
+
+#ca-due { margin-bottom: 16px; }
+.call-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 150px 70px auto; gap: 12px; align-items: center; padding: 10px 12px; margin-bottom: 6px; }
+.call-row .who { min-width: 0; display: grid; }
+.call-row .who span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.call-row .vm { flex-basis: 100%; }
+.call-row .kind { display: inline-flex; align-items: center; gap: 6px; }
+.call-row .kind svg { width: 14px; height: 14px; }
+.call-row time { text-align: right; }
+.call-row .acts { display: flex; gap: 6px; }
+.call-row .acts .btn { height: 30px; padding: 0 10px; }
+.call-row .acts .icon-btn { width: 30px; height: 30px; }
+.call-row.due { position: relative; }
+.call-row.due::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; }
+.call-row time { white-space: nowrap; }
+.vm-player:empty{display:none}
+.vm-player{margin-top:6px}
+.vm-bar{display:flex;align-items:center;gap:10px;padding:6px 10px;max-width:420px}
+.vm-bar .icon-btn{width:28px;height:28px}
+.vm-track{flex:1;height:6px;overflow:hidden}
+.vm-track i{display:block;height:100%;width:0}
+.vm-time{min-width:32px}
+.vm-speed{display:flex;gap:2px}
+.vm-speed button{padding:3px 6px}
+.call-row { grid-template-columns: 78px minmax(0, 1fr) minmax(170px, 260px) auto; }
+.call-row .kind { white-space: normal; }
+.call-row { grid-template-columns: 78px minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 12px 14px; }
+.call-row .c-time { padding-top: 1px; }
+.call-row .who { display: flex; flex-direction: column; gap: 3px; }
+.call-row .c-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.call-row .c-name .rstat { margin: 0; }
+.call-row .c-sub { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.call-row .c-kind { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.call-row .c-kind svg, .call-row .c-trail svg { width: 14px; height: 14px; flex: none; }
+.call-row .c-trail { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding-left: 10px; }
+.call-row .c-trail span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.call-row .c-trail b { min-width: 58px; }
+.call-row em.vm { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; padding: 4px 8px; margin-top: 2px; max-width: 720px; }
+.call-row em.vm.full { -webkit-line-clamp: unset; }
+.call-row .acts { display: flex; gap: 6px; align-items: center; justify-content: flex-end; padding-top: 1px; }
+.call-row .acts .act-text { order: 9; }
+#view-calls > .search-box { margin: 0 0 12px; }
+#ca-list .acts .icon-btn, #ca-list .acts .icon-btn.ghost { width: 34px; height: 34px; }
+#ca-list .when em, #ca-list .wait { white-space: nowrap; }
+.ca-more { display: block; margin: 12px auto 20px; }
+.ca-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.search-box.ca-search { width: 300px; max-width: 40%; flex: none; height: 38px; }
+#ca-list, #view-calls .ca-tools { max-width: 1120px; }
+#ca-list > * { max-width: 1120px; box-sizing: border-box; }
+@media (max-width: 980px) {
+  #ca-list .row-actions, #ca-list [class*="acts"] { flex-wrap: wrap; }
+}
+#ca-list { overflow-x: hidden !important; }
+#ca-list { max-width: none !important; display: grid !important; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 10px 14px; align-items: start; }
+#ca-list > * { max-width: none !important; margin: 0 !important; }
+#ca-list > .group-head, #ca-list > .ca-more, #ca-list > .all-clear, #ca-list > .empty-state { grid-column: 1 / -1; }
+#ca-list > .group-head { margin-top: 10px !important; }
+#view-calls .ca-tools { max-width: none !important; }
+#ca-list > .all-clear { padding: 28px 20px !important; max-width: 760px; }
+#ca-list > .all-clear { max-width: 760px !important; width: 100%; justify-self: start; box-sizing: border-box; }

@@ -91,7 +91,7 @@ function dayLine() {
   return parts.join(' · ');
 }
 function greet(force) {
-  if (!settings.userName) setTimeout(() => { if (!$('greet')) askWhoUses(); }, 1500);
+  if (!(settings || {}).userName) setTimeout(() => { if (!$('greet')) askWhoUses(); }, 1500);
   if (!greetingsOn() && !force) return;
   if (document.hidden) return;   // started in the background: greeted the first time the window is seen
   if (!force && lsGet('briefDay') === dayKey()) return;
@@ -104,7 +104,7 @@ function greet(force) {
   const el = document.createElement('div'); el.id = 'greet'; el.className = reduce ? 'still' : '';
   el.innerHTML = `<div class="g-card"><img src="../assets/logo.svg" alt="" class="g-logo"><h1>${esc(word)}${n ? `,<br><em>${esc(n)}</em>${q}` : q}</h1><p>${esc(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }))}</p><i class="g-line"></i><div class="g-brief" id="g-brief"></div><button class="g-go" id="g-go">Let's Go</button></div>`;
   document.body.appendChild(el);
-  const end = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => { el.remove(); if (!settings.userName) askWhoUses(); }, 650); removeEventListener('keydown', end, true); };
+  const end = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => { el.remove(); if (!(settings || {}).userName) askWhoUses(); }, 650); removeEventListener('keydown', end, true); };
   el.onclick = end; addEventListener('keydown', end, true);
   // The day's line appears once Today has loaded (usually within a second).
   let tries = 0; const fillBrief = () => { const t = dayLine(); if (t) { $('g-brief').textContent = t; $('g-brief').classList.add('in'); } else if (tries++ < 12) setTimeout(fillBrief, 250); };
@@ -128,7 +128,7 @@ function welcomeBack(since) {
   const newer = (todayItems || []).filter((i) => i.at && new Date(i.at) > since);
   const tx = newer.filter((i) => i.kind === 'text').length, cl = newer.filter((i) => i.kind === 'call').length, other = newer.length - tx - cl;
   const bits = [tx && `${tx} new text${tx > 1 ? 's' : ''}`, cl && `${cl} missed call${cl > 1 ? 's' : ''}`, other && `${other} other thing${other > 1 ? 's' : ''}`].filter(Boolean);
-  const nm = (settings.userName || '').trim();
+  const nm = ((settings || {}).userName || '').trim();
   const b = document.createElement('div'); b.id = 'wb-banner'; b.className = 'wb-banner';
   b.innerHTML = `<span class="wb-wave">👋</span><span><b>Welcome back${nm ? ', ' + esc(nm) : ''}</b> · ${bits.length ? esc(bits.join(', ')) + ' since ' + esc(fmtTime(new Date(since))) : 'nothing new came in while you were away'}</span><button class="icon-btn" title="Close">${I.x || '×'}</button>`;
   b.querySelector('button').onclick = () => { b.classList.add('out'); setTimeout(() => b.remove(), 300); };
@@ -147,7 +147,7 @@ setInterval(async () => {
     const txt = done.filter((x) => x.cat === 'Texts' || x.cat === 'Reviews').length, em = done.filter((x) => x.cat === 'Emails').length, fx = done.filter((x) => /saved to chart|sorted/i.test(x.title)).length;
     const left = (todayItems || []).filter((i) => i.urg !== 'green').length;
     const card = document.createElement('div'); card.className = 'wrap-card';
-    card.innerHTML = `<button class="icon-btn wc-x" title="Close">${I.x || '×'}</button><b>Nice work today${settings.userName ? ', ' + esc(settings.userName) : ''}</b>
+    card.innerHTML = `<button class="icon-btn wc-x" title="Close">${I.x || '×'}</button><b>Nice work today${(settings || {}).userName ? ', ' + esc((settings || {}).userName) : ''}</b>
       <div class="wc-stats"><span><em>${txt}</em>texts sent</span><span><em>${em}</em>emails</span><span><em>${fx}</em>faxes handled</span></div>
       <p>${left ? `${left} thing${left > 1 ? 's' : ''} left before you go.` : 'Nothing left. Have a good evening!'}</p>${left ? '<button class="btn primary small wc-go">Show Me</button>' : ''}`;
     document.body.appendChild(card);
@@ -160,7 +160,7 @@ setInterval(async () => {
 // Asked once per computer (after the update): who uses it. Sets the name in greetings and in the activity log.
 // Changeable later in Settings → You & Alerts → Your Name.
 function askWhoUses() {
-  if (settings.userName || $('overlay').classList.contains('hidden') === false) return;
+  if ((settings || {}).userName || $('overlay').classList.contains('hidden') === false) return;
   openModal(`<div class="who-ask"><img src="../assets/logo.svg" alt="" class="who-logo"><h2>Who uses this computer?</h2><p class="muted">So the app can greet you by name. You can change it later in Settings.</p>
     <div class="who-pick"><button class="who-btn" data-n="Maria"><span>M</span>Maria</button><button class="who-btn" data-n="Almas"><span>A</span>Almas</button></div>
     <div class="who-other"><input id="who-name" placeholder="Someone else? Type a name" maxlength="40"><button class="btn" id="who-ok">Save</button></div></div>`);
@@ -191,7 +191,7 @@ function go(v) {
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('hidden', x.id !== 'view-' + v));
   $('actionbar').style.display = v === 'visits' ? '' : 'none';
   $('content').scrollTop = 0; document.querySelectorAll('.view:not(.hidden) .vscroll').forEach((x) => { x.scrollTop = 0; });
-  ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), texts: loadTexts, portal: loadPortal, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: loadSettings }[v] || (() => {}))();
+  ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), tracking: () => loadTracking(), texts: loadTexts, portal: loadPortal, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: loadSettings }[v] || (() => {}))();
 }
 window.api.onNav((v) => go(v));
 window.api.onNavDate((d) => { go('visits'); loadDay(d); });

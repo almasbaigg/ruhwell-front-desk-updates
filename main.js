@@ -33,6 +33,7 @@ const store = require('./store');
 const rxnt = require('./rxnt-reader');
 const ringrx = require('./ringrx');
 const watcher = require('./watcher');
+const tracking = require('./tracking');
 const comms = require('./comms');
 const activity = require('./activity');
 // Safety net: a background failure (OCR, a site reader) should never put an error box in front of Maria.
@@ -288,7 +289,25 @@ ipcMain.handle('rx:list', () => rxtasks.list());
 ipcMain.handle('rx:refresh', async () => { await runPart('rx', 'manual'); return rxtasks.list(); });
 // "Open in RxNT": inside the app, already signed in (the app's own RxNT session).
 const RX_URLS = { todo: 'https://app2.rxnt.com/ehrv9/dashboard', billing: 'https://app2.rxnt.com/BillingV2/#/', messages: 'https://app2.rxnt.com/dashboard/', unsigned: 'https://app2.rxnt.com/ehrv9/legacy/prescriberDashboard#/dashboard/encounters/unsigned' };
-const openRxntIn = (url) => inapp.open('rxnt', rxnt.partitionFor(pid()), url, win) || shell.openExternal(url);
+const openRxntIn = (url) => { watchMsgCalls(); return inapp.open('rxnt', rxnt.partitionFor(pid()), url, win) || shell.openExternal(url); };
+// Learning step for "start a new portal message": while RxNT is open in the app, note which address RxNT's own page
+// calls when a message is sent, and the names of the fields it sends. Never values, never text: address + field names.
+const msgWatched = new Set();
+function watchMsgCalls() {
+  const part = rxnt.partitionFor(pid()); if (msgWatched.has(part)) return; msgWatched.add(part);
+  const keys = (o, pre = '', out = []) => { if (o && typeof o === 'object' && !Array.isArray(o)) for (const [k, v] of Object.entries(o)) { if (!/^[\w$-]{1,40}$/.test(k)) continue; out.push(pre + k); if (out.length < 40 && v && typeof v === 'object' && !Array.isArray(v) && pre.split('.').length < 3) keys(v, pre + k + '.', out); } return out; };
+  session.fromPartition(part).webRequest.onBeforeRequest({ urls: ['https://messaging.rxnt.com/*'] }, (d, cb) => {
+    try {
+      if (/^(POST|PUT|PATCH)$/.test(d.method)) {
+        const u = new URL(d.url), where = u.pathname.replace(/\/[0-9a-f-]{6,}(?=\/|$)/gi, '/:id').replace(/\/\d+(?=\/|$)/g, '/:n').slice(0, 120);
+        let fields = '';
+        try { const raw = (d.uploadData || []).map((x) => (x.bytes ? x.bytes.toString('utf8') : '')).join(''); fields = keys(JSON.parse(raw)).join(',').slice(0, 300); } catch { fields = (d.uploadData || []).length ? 'not-json' : 'none'; }
+        diag('rxnt', 'msg call', { method: d.method, where, fields });
+      }
+    } catch {}
+    cb({});
+  });
+}
 ipcMain.handle('rx:open', (_e, where) => openRxntIn(RX_URLS[where] || RX_URLS.todo));
 async function refreshRx() {
   if (!store.settings.get().rxntConnected?.[pid()]) return { skipped: 'RxNT not connected' };
@@ -733,7 +752,9 @@ function findings() {
   for (const { day: d, line } of L) {
     const m = line.replace(/\r$/, '').match(/^(\d\d:\d\d):\d\d (\S+)\s+(.*)$/); if (!m) continue; const [, t, part, rest] = m;
     const why = ((rest.match(/why=(.*?)(?: tries=|$)/) || [])[1] || '').replace(/\s*ms=\d+/g, '').trim();
-    if (/quiet sign-in result=(code|failed|step|bad)/.test(rest)) add(`Sign-in · ${part}: quiet sign-in stopped (${rest.match(/result=(\w+)/)[1] === 'code' ? 'needs a verification code' : rest.match(/result=(\w+)/)[1]})`, d, t);
+    if (/^msg call /.test(rest)) add(`RxNT message call · ${rest.replace(/^msg call\s*/, '').slice(0, 220)}`, d, t);
+    else if (/quiet sign-in steps result=(failed|step)/.test(rest)) add(`Sign-in detail · ${part}: ${((rest.match(/steps=(.*)$/) || [])[1] || '').split(' > ').slice(-3).join(' > ').slice(0, 120)}`, d, t);
+    else if (/quiet sign-in result=(code|failed|step|bad)/.test(rest)) add(`Sign-in · ${part}: quiet sign-in stopped (${rest.match(/result=(\w+)/)[1] === 'code' ? 'needs a verification code' : rest.match(/result=(\w+)/)[1]})`, d, t);
     else if (/^failed /.test(rest) && !/cancelled/.test(why)) add(`Read failed · ${part}: ${why.trim() || 'no reason given'}`, d, t);
     else if (/^skipped /.test(rest) && /not connected/.test(why)) add(`Paused · ${part}: ${why.trim()}`, d, t);
     else if (/file stopped|file uncertain|upload.*(failed|uncertain)/.test(rest)) add(`Fax not filed · ${rest.replace(/\s+/g, ' ').slice(0, 90)}`, d, t);
@@ -763,7 +784,9 @@ function diagText() {
   const acc = Object.entries(accountHealth()).map(([k, a]) => `  ${k}: ${a.state || a.level}${a.action ? ' (' + a.action + ')' : ''}${a.why ? ' · ' + scrub(a.why) : ''}${a.at ? ' · last confirmed ' + a.at : ''}`).join('\n');
   const size = (d) => { let n = 0; try { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); n += f.isDirectory() ? size(p) : fs.statSync(p).size; } } catch {} return n; };
   const mb = (b) => (b / 1048576).toFixed(1) + ' MB', ud = app.getPath('userData');
-  const head = `Ruhwell Front Desk ${app.getVersion()} · ${process.platform} ${process.arch} · saved ${new Date().toISOString()}\nData folder: ${mb(size(ud))} (cache ${mb(size(path.join(ud, 'Cache')) + size(path.join(ud, 'Code Cache')))})\nAccounts:\n${acc}\n\n`;
+  // The biggest top-level folders (app folder names only), to see what fills the data folder.
+  let big = ''; try { big = fs.readdirSync(ud, { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => [f.name, size(path.join(ud, f.name))]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, b]) => `${n.replace(/[^\w .-]/g, '').slice(0, 24)} ${mb(b)}`).join(', '); } catch {}
+  const head = `Ruhwell Front Desk ${app.getVersion()} · ${process.platform} ${process.arch} · saved ${new Date().toISOString()}\nData folder: ${mb(size(ud))} (cache ${mb(size(path.join(ud, 'Cache')) + size(path.join(ud, 'Code Cache')))})${big ? `\nBiggest: ${big}` : ''}\nAccounts:\n${acc}\n\n`;
   return head + findings() + '\n' + usageSummary() + '\n===== Last 100 log lines (for detail) =====\n' + diagLines(1).slice(-100).map((x) => x.line).join('\n') + '\n';
 }
 ipcMain.handle('diag:save', async () => {
@@ -1051,8 +1074,10 @@ ipcMain.handle('alerts:test', async (_e, typed) => {
 });
 ipcMain.handle('watch:check', () => runPart('schedule', 'manual'));   // shared with the timer and Sync now
 ipcMain.handle('watch:alerts', () => watcher.alerts());
+ipcMain.handle('track:get', () => { try { tracking.backfill(watcher.alerts()); } catch {} return tracking.get(); });
+ipcMain.handle('track:update', (_e, kind, id, patch) => tracking.update(kind, id, patch));
 ipcMain.handle('watch:read', () => { watcher.markRead(); return true; });
-ipcMain.handle('watch:handle', (_e, id) => { watcher.handle(id); return true; });
+ipcMain.handle('watch:handle', (_e, id, on) => { watcher.handle(id, on !== false); return true; });
 // Undo for "Done" on Today: t:/c:/p: are texts, calls, portal messages; a: is a schedule alert.
 ipcMain.handle('undo:done', (_e, key) => {
   const [kind, ...rest] = String(key || '').split(':'), id = rest.join(':');
@@ -1112,12 +1137,19 @@ async function syncPatientsNow() {
     // Only letters still outstanding in this pass (missed ones first); finished letters aren't read again.
     const order = [...new Set([...(prevState.missed || []), ...LETTERS.slice(startAt), ...LETTERS.slice(0, startAt)])].filter((L) => !doneLetters.has(L));
     let pendingCharts = 0;
-    let cursor = null;
+    let cursor = null, streak = 0;
     for (const [i, L] of order.entries()) {
       if (Date.now() - started > 30 * 60000) { error = 'took too long; continues next time'; cursor = L; diag('patients', 'time limit', { letter: L }); break; }
       let list = await rxQueue((w) => rxnt.listLetter(w, L));
       if (list.needsLogin) { if (await rxntSignedOut(id)) { error = 'RxNT signed out'; cursor = L; break; } list = await rxQueue((w) => rxnt.listLetter(w, L)); }   // signed back in: read this letter again
-      if (list.needsLogin || list.timedOut) { missed.push(L); diag('patients', 'letter not loaded', { letter: L }); continue; }
+      if (list.needsLogin || list.timedOut) {
+        missed.push(L); streak++; diag('patients', 'letter not loaded', { letter: L, why: list.needsLogin ? 'signin' : 'timeout' });
+        // Three in a row means RxNT isn't answering (signed out or very slow): stop here and pick up from this
+        // letter next time, instead of failing all 26.
+        if (streak >= 3) { error = list.needsLogin ? 'RxNT signed out' : 'RxNT is slow right now; continues next time'; cursor = missed[missed.length - streak]; missed.splice(missed.length - streak, streak); break; }
+        continue;
+      }
+      streak = 0;
       const quick = [];
       for (const [ri, row] of list.rows.entries()) {
         if (row.done || !needsDetail(row)) { quick.push(row); continue; }
@@ -1759,12 +1791,19 @@ ipcMain.handle('send:batch', async (e, items, opId, opts) => {
 // Immediate sends follow sending hours too (unless "Send now anyway"): anyone not reached before closing goes to the outbox for the morning.
 async function sendBatch(e, items, opts = {}) {
   const res = await sendTexts(items, (d) => { try { e.sender.send('send:progress', d); } catch {} }, { respectQuiet: opts.respectQuiet !== false });
+  // A text that went out to a patient answers their open schedule change (cancellation, no-show, new booking).
+  try { clearChangesFor(res.filter((r) => r.ok).map((r) => r.phone)); } catch {}
   const held = res.filter((r) => r.held);
   if (held.length) {
     const it = outbox.add({ kind: 'text', label: 'Held for sending hours', to: held.length === 1 ? held[0].name : `${held.length} patients`, payload: { items: held.map(({ held: _h, ok: _o, error: _e, ...x }) => x) }, sendAt: outbox.nextAllowed().toISOString(), id: opts.opId ? opts.opId + ':held' : undefined });
     held.forEach((r) => { r.error = `Will send ${new Date(it.sendAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`; });
   }
   return res;
+}
+function clearChangesFor(phones) {
+  const d = (x) => String(x || '').replace(/\D/g, '').slice(-10), set = new Set(phones.map(d).filter((x) => x.length === 10));
+  if (!set.size) return;
+  for (const a of watcher.alerts()) if (!a.handled && a.appt && ['new', 'cancelled', 'noshow', 'rescheduled'].includes(a.kind) && set.has(d(a.appt.phone))) watcher.handle(a.id);
 }
 async function sendTexts(items, progress = () => {}, opts = {}) {
   const id = pid();
@@ -1893,6 +1932,7 @@ app.whenReady().then(() => {
     onEvent: (ev) => {
       if (ev.type === 'open-alerts') { showWindow(); const t = ev.target || { view: 'today' }; if (t.date) send('nav-date', t.date); else send('nav', t.view); if (t.phone) send('open-thread', t.phone); return; }
       send('watch', ev);
+      if (ev.type === 'alerts') { try { if (tracking.fromEvents(ev.events)) send('tracking', true); } catch {} }
       if (ev.type === 'watch-status' && !ev.running) { if (!ev.lastError) store.syncState.set({ schedule: { at: new Date().toISOString() } }); send('sync', syncStatus()); }
     },
   });

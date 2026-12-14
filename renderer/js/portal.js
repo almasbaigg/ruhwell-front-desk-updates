@@ -76,3 +76,7 @@ function reviewPortal(c, text) {
     $('pm-open-rx').onclick = () => { closeModal(); window.api.openRxnt ? window.api.openRxnt('messages') : null; };
   };
 }
+
+// New conversation: for now it starts in RxNT (opened inside the app). While it's open the app notes how RxNT sends
+// it (address and field names only), so a later update can start new messages right here.
+$('pm-new').onclick = () => { window.api.openRxnt('messages'); toast('Opened RxNT messages. Start the new message there.'); };

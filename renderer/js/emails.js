@@ -305,7 +305,7 @@ async function loadEmails(more) {
     if (busy) setTimeout(() => view === 'emails' && loadEmails(), 60000);
     return;
   }
-  emData = { items: more ? emData.items.concat(r.items) : r.items, next: r.next, others: r.others || 0, missing: (more ? emData.missing || 0 : 0) + (r.missing || 0) };   // missing adds up across pages; Try again reloads from the top
+  emData = { items: more ? emData.items.concat(r.items) : r.items, next: r.next, others: r.others || 0, read: r.read || 0, missing: (more ? emData.missing || 0 : 0) + (r.missing || 0) };   // missing adds up across pages; Try again reloads from the top
   renderEmailList();
   if (!emOpen) $('em-pane').innerHTML = `<div class="empty-state">${I.mail}<h3>Pick an email</h3><p>Or write a new one.</p></div>`;
 }
@@ -367,7 +367,10 @@ function renderEmailList() {
     : emData.missing ? '' : `<div class="all-clear small-clear">${I.check}<b>${{ needs: emData.next ? 'Nothing waiting in these emails' : 'Nothing waiting for you', sent: 'Nothing sent', spam: 'No spam' }[emFolder] || 'No emails'}</b></div>`;
   if (emData.next) $('em-list').insertAdjacentHTML('beforeend', '<button class="btn small em-more" id="em-loadmore">Load Older Emails</button>');
   // To Do never hides mail silently: the rest of the last 14 days is counted, one click away.
-  if (emFolder === 'needs' && emData.others) { $('em-list').insertAdjacentHTML('beforeend', `<div class="stale-line">${I.mail}<span>${emData.others} other email${emData.others > 1 ? 's' : ''} from the last 2 weeks (updates, promotions, social). <button class="linkbtn" id="em-others">Show in Inbox</button></span></div>`);
+  if (emFolder === 'needs' && (emData.others || emData.read)) {
+    const gu = lastSync && lastSync.gmail && lastSync.gmail.unread != null ? `Gmail shows ${lastSync.gmail.unread} unread. ` : '';
+    const bits = [emData.read ? `${emData.read} already read` : '', emData.others ? `${emData.others} updates, promotions or social` : ''].filter(Boolean).join(' and ');
+    $('em-list').insertAdjacentHTML('beforeend', `<div class="stale-line">${I.mail}<span>${gu}To Do shows unread and starred email from the last 2 weeks; ${bits} ${emData.read + emData.others > 1 ? 'are' : 'is'} in Inbox. <button class="linkbtn" id="em-others">Show in Inbox</button></span></div>`);
     $('em-others').onclick = () => document.querySelector('#em-filter button[data-f="all"]').click(); }
   // Never a quietly shorter list: say when some emails didn't load.
   if (emData.missing) $('em-list').insertAdjacentHTML('afterbegin', `<div class="stale-line">${I.bell}<span>${emData.missing} email${emData.missing > 1 ? 's' : ''} didn't load from Gmail. <button class="linkbtn" id="em-reload">Try Again</button></span></div>`);

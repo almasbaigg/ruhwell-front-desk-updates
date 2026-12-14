@@ -175,8 +175,10 @@ async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {})
   if (folder !== 'todo') return { next: r.nextPageToken || '', missing, items };
   // To Do: Gmail's own sorting first (Primary), plus anything Gmail marked important or starred, from a patient,
   // or about clinic business (prior auths, refills, records...). The rest stays in Inbox and is counted, not hidden.
-  const todo = items.filter(isTodo);
-  return { next: '', missing, items: todo, others: items.length - todo.length, more: !!r.nextPageToken };
+  // Once read, an email leaves To Do (like Gmail's unread count) unless it's starred; read ones still in the
+  // inbox are counted on the list, one click away.
+  const want = items.filter(isTodo), todo = want.filter((m) => m.unread || (m.labels || []).includes('STARRED'));
+  return { next: '', missing, items: todo, read: want.length - todo.length, others: items.length - want.length, more: !!r.nextPageToken };
 }
 const CATS = { CATEGORY_PROMOTIONS: 'promotions', CATEGORY_UPDATES: 'updates', CATEGORY_SOCIAL: 'social', CATEGORY_FORUMS: 'forums' };
 const catOf = (labels) => { for (const l of labels || []) if (CATS[l]) return CATS[l]; return 'primary'; };

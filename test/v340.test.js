@@ -40,7 +40,7 @@ assert.ok(!g.isTodo(em(['INBOX', 'CATEGORY_PROMOTIONS', 'IMPORTANT'], 'shop@b.co
 assert.ok(g.isTodo(em(['INBOX', 'CATEGORY_UPDATES'], 'pt@example.com')), 'patient, any category');
 assert.ok(g.isTodo(em(['INBOX', 'CATEGORY_UPDATES'], 'x@cvs.com', 'Prior authorization needed')), 'clinic business');
 assert.ok(!g.isTodo(em(['INBOX', 'CATEGORY_PROMOTIONS'], 'x@shop.com', 'Pharmacy sale', 'Unsubscribe')), 'promo wording');
-assert.ok(/others: items\.length - todo\.length/.test(gsrc), 'the rest is counted, not hidden');
+assert.ok(/others: items\.length - want\.length/.test(gsrc) && /read: want\.length - todo\.length/.test(gsrc), 'the rest is counted, not hidden');
 // Key refusals explain themselves and are logged by shape only.
 const ti = rx.indexOf('function totpProblem'), tj = rx.indexOf('function saveTotp');
 const t = {}; new Function('t', rx.slice(ti, tj) + '; t.p = totpProblem;')(t);

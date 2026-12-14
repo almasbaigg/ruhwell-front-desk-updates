@@ -28,7 +28,7 @@ const ALERT = {
 let lastOpenGapDays = 0;
 try { const lo = Number(localStorage.getItem('lastOpenAt') || 0); lastOpenGapDays = lo ? (Date.now() - lo) / 864e5 : 0; localStorage.setItem('lastOpenAt', String(Date.now())); } catch {}
 function smartHello() {
-  const d = new Date(), h = d.getHours(), wd = d.getDay(), n = (settings.userName || '').trim(), nm = n ? `, ${n}` : '';
+  const d = new Date(), h = d.getHours(), wd = d.getDay(), n = ((settings || {}).userName || '').trim(), nm = n ? `, ${n}` : '';
   const pick = (arr) => arr[(d.getDate() * 24 + h) % arr.length];
   if (lastOpenGapDays >= 3 && h >= 5) return `Welcome back${nm}`;
   if (h < 5) return pick([`Burning the midnight oil${nm}?`, `Up late${nm}?`, `Still at it${nm}?`]);
@@ -330,7 +330,7 @@ function paintLanes(d, counts) {
   }
   el.className = 'lanes';
   const prevKeys = new Set([...el.querySelectorAll('.ln-item')].map((x) => x.dataset.key));
-  el.innerHTML = groupChips(LANES.map((L, li) => {
+  const html = groupChips(LANES.map((L, li) => {
     const n = counts[L.k];
     if (!n) return `<button class="lane-chip lc-${L.k}" data-view="${L.view}"><span class="lc-ic">${I.check}</span>${esc(L.name)} clear</button>`;
     let all = d.items.filter((i) => i.lane === L.k), sw = '', view = L.view;
@@ -347,6 +347,7 @@ function paintLanes(d, counts) {
       <div class="ln-items">${emptyTab}${list.map((it) => laneItemHTML(it, prevKeys)).join('')}</div>
       <button class="ln-more" data-view="${view}" data-n="${shown}">View all ${shown} →</button></section>`;
   }));
+  morphLanes(el, html);
   requestAnimationFrame(fitLanes);
   if (first && !reduce) el.classList.add('enter');
   el.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => goTodo(b.dataset.view)));
@@ -357,6 +358,24 @@ function paintLanes(d, counts) {
   bindLaneItems(el, d);
 }
 
+// Refresh in place: cards that didn't change stay the same elements (so a card under the mouse keeps its hover
+// and its open preview); only changed or new ones are swapped in. A different set of lanes redraws as before.
+function morphLanes(el, html) {
+  const tpl = document.createElement('template'); tpl.innerHTML = html;
+  const sig = (root) => [...root.children].map((c) => c.className.replace(/\s+(enter|swap-in)\b/g, '')).join('|');
+  if (!el.children.length || sig(el) !== sig(tpl.content)) { el.innerHTML = html; return; }
+  const clean = (n) => { const c = n.cloneNode(true); c.classList.remove('new', 'beat2'); c.removeAttribute('data-hb'); c.removeAttribute('style'); return c.outerHTML; };
+  [...tpl.content.children].forEach((nu, i) => {
+    const old = el.children[i];
+    if (!nu.classList.contains('lane') || old.children.length !== nu.children.length) { if (old.outerHTML !== nu.outerHTML) old.replaceWith(nu); return; }
+    // Everything but the cards: head, switch and "View all" are small, so they're replaced only if different.
+    [...nu.children].forEach((part, j) => { if (part.classList.contains('ln-items')) return; const o = old.children[j]; if (o && o.outerHTML !== part.outerHTML) o.replaceWith(part); });
+    const oi = old.querySelector('.ln-items'), ni = nu.querySelector('.ln-items'); if (!oi || !ni) return;
+    const byKey = new Map([...oi.children].filter((c) => c.dataset.key).map((c) => [c.dataset.key, c]));
+    const next = [...ni.children].map((c) => { const o = c.dataset.key && byKey.get(c.dataset.key); return o && clean(o) === clean(c) ? o : c; });
+    if (next.length !== oi.children.length || next.some((c, k) => c !== oi.children[k])) oi.replaceChildren(...next);
+  });
+}
 // One card look for every lane (and the RxNT Tasks panel): name, one tag, how long it waited, a one-line preview.
 function laneItemHTML(it, prevKeys) {
   return `<div class="ln-item ${it.woke && Date.now() - (window.beatWokeAt || 0) < 20000 ? 'beat2' : ''} u-${it.urg} ${it.info ? 'info' : ''} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
@@ -367,7 +386,8 @@ function bindLaneItems(scope, d) {
   // Hover (after a short pause): if the name or preview is cut off, an exact copy of the card opens over it and
   // grows to show everything; on leaving it shrinks back to the card's size and only then disappears, so there's
   // never a fade with two layers of text showing through each other.
-  scope.querySelectorAll('.ln-item').forEach((row) => {
+  scope.querySelectorAll('.ln-item:not([data-hb])').forEach((row) => {
+    row.dataset.hb = '1';
     let t = null, pk = null;
     const close = () => { clearTimeout(t); const el = pk; pk = null; if (!el) return;
       el.classList.remove('open'); el.style.height = el.dataset.h + 'px'; el.style.top = el.dataset.top + 'px';

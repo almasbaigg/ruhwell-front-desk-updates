@@ -17,7 +17,7 @@ assert.ok(!comms.snoozes().k1 && comms.snoozes().k2);
 assert.strictEqual(comms.snoozeTick(), 0, 'not woken twice');
 
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
-const main = read('main.js'), core = read('renderer/js/core.js'), pats = read('renderer/js/patients.js'), css = read('renderer/styles.css'), html = read('renderer/index.html');
+const main = read('main.js'), core = read('renderer/js/core.js'), pats = read('renderer/js/patients.js'), css = read('renderer/styles/ORDER').trim().split('\n').map((f) => read('renderer/styles/' + f)).join('\n'), html = read('renderer/index.html');
 // The "Back from Later" pop-up never names anyone.
 const pop = main.match(/notify\(n === 1 \? 'Back from Later'[^\n]*/)[0];
 assert.ok(!/fullName|first|last|name/i.test(pop.replace(/Back from Later/g, '')), 'snooze pop-up has no names');

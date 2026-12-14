@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 const checklist = require('./checklist');
+const tracking = require('./tracking');
 
 const DIR = 'Backups', KEEP = 14;
 const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -13,7 +14,7 @@ function snapshot() {
   return {
     v: 3, createdAt: new Date().toISOString(), settings: s, patients: store.patients.all(), history: store.log.all(),
     inbound: store.inbound.get(), ringrxHistory: store.ringrxHistory.get(), calls: store.calls.get(),
-    ringrxContacts: store.ringrxContacts.get(), callbacks: store.callbacks.get(), personal: checklist.exportAll((s.profiles || []).map((x) => x.id)),
+    ringrxContacts: store.ringrxContacts.get(), callbacks: store.callbacks.get(), tracking: tracking.get(), personal: checklist.exportAll((s.profiles || []).map((x) => x.id)),
   };
 }
 
@@ -22,6 +23,11 @@ function restore(b) {
   const cur = store.settings.get();
   store.settings.set({ ...cur, ...b.settings, rxntConnected: cur.rxntConnected, currentProfile: cur.currentProfile });
   store.patients.upsert(Object.values(b.patients || {}));
+  if (b.tracking) {   // merge: keep what's here, add what's missing
+    const cur = tracking.get(), ids = (l) => new Set(l.map((x) => x.id));
+    const ha = ids(cur.attendance), hb = ids(cur.billing);
+    store.raw.writeSecure('tracking.bin', { ...cur, attendance: [...cur.attendance, ...(b.tracking.attendance || []).filter((x) => !ha.has(x.id))], billing: [...cur.billing, ...(b.tracking.billing || []).filter((x) => !hb.has(x.id))], reviews: { ...(b.tracking.reviews || {}), ...cur.reviews } });
+  }
   const have = new Set(store.log.all().map((h) => h.at + h.phone));
   const byMonth = {};
   for (const h of b.history || []) { if (have.has(h.at + h.phone)) continue; const k = String(h.at).slice(0, 7); (byMonth[k] = byMonth[k] || []).push(h); }

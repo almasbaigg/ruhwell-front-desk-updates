@@ -332,7 +332,9 @@ async function readFaxInbox(signal) {
     saveIndex(ix);
 
     // Download up to 15 per run, fewest tries first, so a few stubborn ones can't block the rest.
-    const todo = list().filter((f) => f.download && f.download !== 'done' && f.status === 'new' && f.href).sort((a, b) => (a.tries || 0) - (b.tries || 0) || String(b.at).localeCompare(String(a.at))).slice(0, 25);
+    // After 10 failed tries a file is retried only every 6 hours (it stays in the list with Retry download).
+    const due = (f) => (f.tries || 0) < 10 || !f.lastTry || Date.now() - Date.parse(f.lastTry) > 6 * 3600e3;
+    const todo = list().filter((f) => f.download && f.download !== 'done' && f.status === 'new' && f.href && due(f)).sort((a, b) => (a.tries || 0) - (b.tries || 0) || String(b.at).localeCompare(String(a.at))).slice(0, 25);
     let added = 0, failed = 0;
     for (const f of todo) {
       const file = await downloadPdf(win, f.href, signal);

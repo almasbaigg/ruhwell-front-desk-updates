@@ -1,5 +1,5 @@
 const postcss = require('postcss'), fs = require('fs'), path = require('path');
-const APP = process.argv[2], css = fs.readFileSync(APP + '/renderer/styles.css', 'utf8');
+const APP = process.argv[2], css = fs.readFileSync(APP + '/renderer/styles/components.css', 'utf8');
 const code = [APP + '/renderer/index.html', APP + '/main.js', APP + '/preload.js', APP + '/winbits.js', APP + '/renderer/capture.html', ...fs.readdirSync(APP + '/renderer/js').map((f) => APP + '/renderer/js/' + f)].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 const alive = (tok) => {
   if (code.includes(tok)) return true;

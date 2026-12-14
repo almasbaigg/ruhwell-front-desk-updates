@@ -44,7 +44,7 @@ async function paintWeekStrip(date) {
   try { const r = await window.api.rxntRange(mon, 7); for (const [d, v] of Object.entries(r || {})) { knownDays[d] = (v.items || []).filter((x) => category(x) !== 'cancelled').length; knownCancels[d] = (v.items || []).some((x) => category(x) === 'cancelled'); } draw(); } catch {}
 }
 async function loadDay(date, force) {
-  currentDate = date; paintDayHeader(); paintWeekStrip(date);
+  currentDate = date; paintDayHeader(); paintWeekStrip(date); paintDayChanges();
   const seq = (loadDay.seq = (loadDay.seq || 0) + 1);
   [history, patients, confirmed] = await Promise.all([window.api.history(), window.api.patients(), window.api.confirmed(), refreshCallsCache().catch(() => {})]);
   indexPatients(patients);
@@ -171,7 +171,7 @@ function renderVisits() {
       if (!hasPhone) return toast(`Add a phone number for ${fullName(v)}.`);
       if (!v.templateId && !v.text) return typeMenu(q('.act-type'), v);
       if (!finalMessage(v)) { v.editing = true; renderVisits(); return toast('Write a message first.'); }
-      confirmAndSend([itemFor(v)], refreshAlready);
+      confirmAndSend([itemFor(v)], (r, m) => { refreshAlready(r, m); setTimeout(paintDayChanges, 400); });
     };
     L.appendChild(wrap);
   }
@@ -306,3 +306,24 @@ const TPL_SHORT = { review: 'Review request', reminder: 'Reminder', welcome: 'We
 const TPL_IC = { review: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>', reminder: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.6M9 3h6"/>', welcome: '<path d="M3.5 12.5 12 5l8.5 7.5M6 10.5V19h12v-8.5"/><path d="M10 19v-4.5h4V19"/>', reschedule: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M10 15h4m-2-2 2 2-2 2"/>', 'waiting-room': '<path d="M4 7h11v10H4zM15 10l5-3v10l-5-3"/>' };
 function tplShort(id) { if (!id) return 'Review message'; const t = tplById(id) || {}; return TPL_SHORT[id] || (String(t.name || 'Message').split(/[,:]/)[0].slice(0, 22)); }
 function tplIcon(id) { return TPL_IC[id] ? `<svg viewBox="0 0 24 24">${TPL_IC[id]}</svg>` : I.send; }
+
+// Schedule changes (cancellations, no-shows, new bookings, moves) waiting to be cleared, right on the Schedule page.
+// Texting the patient clears theirs automatically; Done clears one, Mark All Done clears the list.
+const CHG_KINDS = ['new', 'cancelled', 'noshow', 'rescheduled', 'newpatient'];
+async function paintDayChanges() {
+  const b = $('day-changes'); if (!b) return;
+  const all = (await window.api.watchAlerts()) || [];
+  const open = all.filter((a) => !a.handled && !a.quiet && CHG_KINDS.includes(a.kind) && Date.now() - new Date(a.at) < 7 * 864e5).sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  b.classList.toggle('hidden', !open.length); b.querySelector('.chg-n').textContent = open.length || '';
+  b.onclick = (e) => {
+    e.stopPropagation(); const P = $('popover'), r = b.getBoundingClientRect();
+    const tone = (k) => (k === 'new' || k === 'newpatient' ? 'new' : k === 'rescheduled' ? 'info' : 'gone');
+    P.innerHTML = `<div class="menu chg-menu"><div class="menu-title">Schedule changes</div>${open.map((a) => `<div class="ch-row t-${tone(a.kind)}"><time>${esc(fmtDateShort(a.at))}</time><i class="ch-dot"></i><span>${esc(String(a.text || '').replace(/^While disconnected:\s*/, ''))}</span><button class="btn small chg-done" data-id="${esc(a.id)}">Done</button></div>`).join('')}
+      <div class="chg-foot"><span class="muted small">Texting a patient clears theirs.</span><button class="btn small" id="chg-all">${I.check}Mark All Done</button></div></div>`;
+    P.style.width = '420px'; P.style.left = `${Math.max(8, Math.min(r.right - 420, innerWidth - 428))}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
+    const after = () => { paintDayChanges(); if (typeof refreshTodayBadge === 'function') refreshTodayBadge(); };
+    P.querySelectorAll('.chg-done').forEach((x) => (x.onclick = async (ev) => { ev.stopPropagation(); await window.api.watchHandle(x.dataset.id); x.closest('.ch-row').remove(); if (!P.querySelector('.chg-done')) { hidePopover(); P.style.width = ''; } after(); }));
+    $('chg-all').onclick = async () => { const ids = open.map((a) => a.id); await Promise.all(ids.map((id) => window.api.watchHandle(id))); hidePopover(); P.style.width = '';
+      toast(`Cleared ${ids.length} change${ids.length > 1 ? 's' : ''}`, async () => { await Promise.all(ids.map((id) => window.api.watchHandle(id, false))); after(); }); after(); };
+  };
+}

@@ -1,0 +1,38 @@
+/* SCREEN: history — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
+
+
+#view-history .hi-search { margin: 0 0 10px; flex: none; }
+#view-history .cat-chips { flex: none; margin-bottom: 10px; }
+.hi-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 2px 20px; }
+.hi-day { position: sticky; top: 0; z-index: 2; }
+.hi-row { display: grid; align-items: center; gap: 12px; margin: 0 0 6px; }
+.hi-row:hover { transform: translateY(-1px); }
+.hi-ic { width: 32px; height: 32px; display: grid; place-items: center; }
+.hi-ic svg { width: 16px; height: 16px; }
+.hi-t { display: grid; min-width: 0; }
+.hi-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hi-det { grid-column: 2 / 4; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 2px; padding: 10px 12px; }
+.hi-det dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.hi-filters { flex: none; display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+#view-history .hi-filters .cat-chips { flex: 1; flex-wrap: wrap; margin: 0; overflow: visible; }
+.hi-list { padding-top: 0; }
+.hi-row { gap: 12px; }
+.hi-time { white-space: nowrap; }
+.hi-n { padding: 1px 7px; margin-left: 4px; }
+.hi-det, .hi-sub { grid-column: 3 / 5; }
+.hi-sub { display: grid; gap: 6px; margin-top: 4px; max-height: 320px; overflow: auto; }
+.hi-sub > div { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; align-items: start; }
+.hi-sub > div > span { padding-top: 10px; }
+.hi-sub .hi-det { margin: 0; }
+.hi-sub .hi-det { grid-column: auto; padding: 6px 10px; }
+.hi-sub > div > span { padding-top: 6px; }
+.hi-day { display: flex; align-items: baseline; gap: 10px; padding: 14px 6px 6px !important; }
+.hi-row { grid-template-columns: 74px 30px minmax(0, 1fr) auto !important; padding: 9px 14px !important; min-height: 0 !important; margin-bottom: 4px; }
+.hi-row .hi-ic { width: 30px; height: 30px; }
+.hi-t { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 10px; }
+.hi-t span { max-width: 52ch; }
+.hi-end { display: inline-flex; align-items: center; gap: 10px; }
+.hi-who { display: inline-flex; align-items: center; gap: 6px; }
+.hi-who i { width: 20px; height: 20px; display: grid; place-items: center; }
+.hi-res { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 7px; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.hi-res svg { width: 13px; height: 13px; flex: none; }

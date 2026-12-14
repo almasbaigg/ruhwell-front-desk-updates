@@ -26,8 +26,11 @@ const API = {
   onSendProgress: (cb) => ipcRenderer.on('send:progress', (_e, d) => cb(d)),
   watchCheck: () => ipcRenderer.invoke('watch:check'),
   watchAlerts: () => ipcRenderer.invoke('watch:alerts'),
+  trackGet: () => ipcRenderer.invoke('track:get'),
+  trackUpdate: (kind, id, patch) => ipcRenderer.invoke('track:update', kind, id, patch),
+  onTracking: (cb) => ipcRenderer.on('tracking', () => cb()),
   watchRead: () => ipcRenderer.invoke('watch:read'),
-  watchHandle: (id) => ipcRenderer.invoke('watch:handle', id),
+  watchHandle: (id, on) => ipcRenderer.invoke('watch:handle', id, on),
   onWatch: (cb) => ipcRenderer.on('watch', (_e, d) => cb(d)),
   onNav: (cb) => ipcRenderer.on('nav', (_e, v) => cb(v)),
   onNavDate: (cb) => ipcRenderer.on('nav-date', (_e, v) => cb(v)),
@@ -178,7 +181,7 @@ const API = {
 // Feedback for every action: each call that changes something (not reads, not subscriptions) tells the page when it
 // starts and how it ended, so the button pressed, the activity pill and the confirmation card can all show it.
 // Only the call's name and an outcome cross over: never its arguments or any message text.
-const READS = /^(on[A-Z]|get)|List$|Status$|^(info|accounts|patients|history|historyAll|thread|textThreads|callList|portalList|portalThread|snoozes|laterCounts|spamList|vmAudio|vmPlayFailed|usage|usageInventory|faxPdf|faxRead|faxLoginState|faxTitleFor|faxFindChart|doneGet|timerGet|checklist|checklistParse|patientTimeline|optOutStatus|rxntHasLogin|rxntTotpHas|notes|notesSearch|emailLoadKey|emailThread|emailRead|emailTemplates|emailPacketInfo|outboxNextAllowed|outboxQuiet|openDataFolder|openRingrx|openGmail|openRxnt|faxOpen|emailPacketOpen|emailPickFiles|captureApp|captureClose|diagUi|markSeen|ringrxFrom|rxntDay|rxntRange|watchCheck|watchAlerts|watchRead|syncStatus|notesSave|woke|doneBump|confirmed)$/;
+const READS = /^(on[A-Z]|get)|List$|Status$|^(info|accounts|patients|history|historyAll|thread|textThreads|callList|portalList|portalThread|snoozes|laterCounts|spamList|vmAudio|vmPlayFailed|usage|usageInventory|faxPdf|faxRead|faxLoginState|faxTitleFor|faxFindChart|doneGet|timerGet|checklist|checklistParse|patientTimeline|optOutStatus|rxntHasLogin|rxntTotpHas|notes|notesSearch|emailLoadKey|emailThread|emailRead|emailTemplates|emailPacketInfo|outboxNextAllowed|outboxQuiet|openDataFolder|openRingrx|openGmail|openRxnt|faxOpen|emailPacketOpen|emailPickFiles|captureApp|captureClose|diagUi|markSeen|ringrxFrom|rxntDay|rxntRange|watchCheck|watchAlerts|watchRead|syncStatus|notesSave|woke|doneBump|confirmed|trackGet)$/;
 let seq = 0;
 const emit = (d) => { try { window.dispatchEvent(new CustomEvent('rw-act', { detail: JSON.stringify(d) })); } catch {} };
 function outcome(r) {

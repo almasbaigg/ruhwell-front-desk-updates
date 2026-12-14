@@ -1,0 +1,54 @@
+/* SCREEN: patients — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
+
+
+.field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.plist { max-height: calc(100vh - 230px); overflow: auto; margin: 0 -4px; }
+.prow { display: flex; gap: 10px; align-items: center; padding: 8px; }
+.prow .avatar { width: 30px; height: 30px; }
+#c-timeline .history { margin-top: 14px; }
+.c-time { display: flex; flex-direction: column; gap: 1px; }
+#view-patients .split { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; align-items: stretch; }
+#view-patients .split > * { min-height: 0; overflow-y: auto; }
+#view-patients .split { container-type: inline-size; }
+@container (max-width: 760px) {
+  #view-patients .split { grid-template-columns: 1fr !important; }
+  #view-patients .split:not(.open-item) > :last-child { display: none !important; }
+  #view-patients .split.open-item > :first-child { display: none !important; }
+}
+#view-patients .split { position: relative; }
+.pt-row b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.c-time span { white-space: nowrap; }
+#view-patients .list-pane { position: relative; }
+#p-list { padding-right: 22px; }
+.pt-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.pt-head .avatar { width: 52px; height: 52px; }
+.pt-id { flex: 1; min-width: 0; }
+.pt-id p { margin: 3px 0 0; }
+.pt-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pt-tags .pill { height: 24px; display: inline-flex; align-items: center; padding: 0 10px; white-space: nowrap; align-self: center; max-width: 100%; }
+.pt-card { display: grid; gap: 0; padding: 4px 14px; margin-bottom: 14px; }
+.pt-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.pt-l { flex: none; width: 92px; display: grid; }
+.pt-row input { flex: 1; min-width: 0; height: 36px; }
+.pt-sec { margin: 2px 0 8px; }
+.pt-msg { margin-bottom: 14px; }
+.pt-send { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.pt-sl { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.pt-sl svg { width: 16px; height: 16px; }
+.pt-what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-list { display: grid; gap: 4px; }
+.pt-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px; text-align: left; }
+.pt-row time { width: 64px; flex: none; }
+.pt-row b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pt-tag { flex: none; padding: 2px 8px; white-space: nowrap; }
+.pt-fold { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 10px; }
+.pt-fold .chev { width: 8px; height: 8px; transform: rotate(45deg) translateY(-2px); }
+.pt-fold .chev.up { transform: rotate(-135deg); }
+.pt-folded { display: grid; gap: 4px; }
+.pt-now { display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 14px; }
+.pt-now time { width: 64px; flex: none; }
+.pt-now i { flex: 1; height: 1.5px; position: relative; }
+.pt-now i::before { content: ''; position: absolute; left: -4px; top: -3px; width: 7px; height: 7px; }
+.pt-row:hover { transform: translateY(-1px) !important; }
+#p-list, .plist { overflow-x: hidden !important; }
+details.history { overflow: hidden; }

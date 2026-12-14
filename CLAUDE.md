@@ -47,6 +47,8 @@ Don't change app code from the Mac build chat. Code changes happen in Almas's ch
 - RingRx read sync: reading in the app PATCHes `/voicemails/<id>` `{voicemail:{status:'read'}}` (what RingRx's site does); RingRx "read" shows as read/listened in the app. RingRx voicemail `duration` is milliseconds.
 - `comms.js`, `ringrx.js`, `gmail.js`: texts, calls (spam list, listened/answered marks, voicemail audio via `/voicemails/<id>/voice_payload`), email. `checklist.js`: checklist (plain-language times, repeats, Top 3) and day-page notes.
 - Shared UI rules: Texts/Emails/Calls/Faxes use the same filters (Needs you · Unread · All · Sent/Done · Spam) and show Read/Done times; one Message window (Text | Email tabs). Settings has four tabs (Connections · Messages · Alerts · App). Today shows saved data first with per-panel freshness.
+- `tracking.js`: Tracking lists (no-shows/courtesy, reviews, billing notes), encrypted, never logged. `renderer/js/tracking.js` is its screen.
+- `renderer/styles/`: theme.css (the look), motion.css (all motion), components.css, screens/*.css (layout only). Feature work never edits theme/motion; `test/v392.test.js` enforces it. See `renderer/styles/README.md`.
 - `renderer/`: one page app. `js/today.js` (home), `js/pad.js` (checklist + notes), `js/rx.js` (RxNT), `js/faxes.js` (Faxes), `js/texts.js`, `js/calls.js`, `js/settings.js`.
 - Tests: `npm test` (must pass before any release).
 

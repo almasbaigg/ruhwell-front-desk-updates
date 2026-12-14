@@ -1,0 +1,64 @@
+/* SCREEN: settings — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from theme.css / motion.css. */
+
+
+.tpl-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tpl-bar > span { margin-right: 2px; }
+.tpl-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; }
+.tpl-chip svg { width: 12px; height: 12px; }
+.tpl-row { width: 100%; display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) 14px; align-items: center; gap: 10px; padding: 11px 14px; text-align: left; }
+.tpl-aud { white-space: nowrap; }
+.tpl-prev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tpl-row .chev { width: 8px; height: 8px; transform: rotate(45deg); justify-self: end; }
+.tpl.open .tpl-row .chev { transform: rotate(-135deg); }
+.tpl-edit { display: grid; gap: 8px; padding: 0 14px 14px; }
+.tpl-top { display: flex; gap: 10px; align-items: center; }
+.tpl-top input[type=text] { flex: 1; }
+#view-settings .card { max-width: 860px; }
+#view-settings .row-line strong { display: inline-flex; align-items: center; }
+#view-settings .sub-h { margin: 18px 0 8px; }
+.tpl-bar { margin: 12px 22px 0; }
+.tpl-open svg { width: 17px; height: 17px; }
+#view-settings .card { max-width: 1040px; }
+.tpl-row { display: flex; align-items: center; gap: 10px; }
+.tpl-row > b, .tpl-row .pill, .tpl-row .tpl-aud { flex: none; white-space: nowrap; }
+.tpl-row .tpl-prev { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpl-row .chev { flex: none; margin-left: auto; }
+.tpl-bar { margin: 0 !important; padding: 0; gap: 6px; align-items: center; }
+.tpl-bar > span { margin-right: 4px; }
+.tpl-chip { height: 28px; }
+.et-files { display: grid; gap: 4px; margin-top: 6px; }
+.tpl-row { gap: 8px; }
+.tpl-row .info { margin-left: 2px; }
+.tpl-row .chev { margin-left: auto; }
+.tpl-type { margin-left: 8px; padding: 2px 8px; }
+.tpl-view, .tpl-edit { padding: 4px 14px 14px; }
+.tpl-acts { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.tpl-acts .t-del { margin-left: auto; }
+.tpl-edit .tpl-top { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 10px; margin-bottom: 8px; }
+.tpl-edit .tf { display: grid; gap: 4px; }
+.tpl-edit .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.tpl-edit textarea { width: 100%; box-sizing: border-box; min-height: 150px; }
+#view-settings .card { max-width: 860px; margin-left: auto; margin-right: auto; padding: 18px 22px; }
+#view-settings .card h3 { margin: 0 0 6px; }
+#view-settings .row-line { padding: 10px 0; gap: 20px; }
+#view-settings .row-line > div:first-child { min-width: 0; }
+#view-settings .row-line .muted.small { margin-top: 2px; }
+#view-settings .btn.small, #view-settings .row-gap > .btn:not(.primary) { height: 32px; padding: 0 14px; }
+#view-settings .row-gap { flex-wrap: wrap; justify-content: flex-end; }
+#view-settings .conn-note { margin: 0 0 8px; padding: 8px 12px; }
+.tpl-default { padding: 3px 7px; margin-left: 6px; }
+.tpl-chip.more svg { width: 13px; height: 13px; }
+.tpl-menu { padding: 6px; user-select: none; }
+.tpl-menu .menu-title { padding: 8px 10px 6px; margin: 0; }
+.tpl-menu button { align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px !important; text-align: left; }
+.tpl-menu .tm-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tpl-menu .tm-aud { flex: none; white-space: nowrap; }
+#popover:has(.tpl-menu) { box-sizing: border-box; max-height: calc(100vh - 16px); overflow: auto; }
+.tpl-menu, .tpl-menu button { box-sizing: border-box; }
+.tpl-menu button { display: grid !important; max-width: 100%; }
+#popover:has(.tpl-menu) { width: 360px !important; overflow-x: hidden !important; }
+.tpl-menu { width: 100%; }
+.tpl-menu button { grid-template-columns: minmax(0, 1fr) max-content !important; }
+.tpl-menu .tm-aud { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.tpl-menu .tm-aud:empty { display: none; }
+.tpl-menu .tm-aud { display: inline-block !important; width: auto !important; height: auto !important; min-width: 0 !important; padding: 3px 9px !important; }
