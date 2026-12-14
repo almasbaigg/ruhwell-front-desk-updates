@@ -144,7 +144,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.strictEqual(typeof rx.manualActive, 'function');
   assert.strictEqual(rx.manualActive('p9'), false);
   // Pop-ups about schedule changes never name a patient.
-  const today = fs.readFileSync(APP + '/renderer/js/today.js', 'utf8');
+  const today = require('./today-src')();
   assert.ok(/toast\(safe\(loud\[0\]\)/.test(today) && !/toast\(loud\[0\]\.text/.test(today), 'schedule pop-ups use the no-names wording');
   // A returning user is never sent back to the setup screen.
   const shell = fs.readFileSync(APP + '/renderer/js/shell.js', 'utf8');

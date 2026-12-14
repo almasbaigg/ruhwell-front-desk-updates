@@ -24,5 +24,5 @@ for (const f of ['tx-filter', 'pm-filter', 'em-filter', 'ca-filter', 'fx-filter'
 // Heartbeat + background attention.
 assert.ok(/function heartbeat/.test(fb) && /function attention/.test(main) && /dock\.bounce\('informational'\)/.test(main) && /flashFrame\(true\)/.test(main));
 // Today: inbox lanes on top (no RxNT), RxNT Tasks in the bottom row.
-assert.ok(/const LANES = LANES_ALL\.filter\(\(L\) => L\.k !== 'rxnt'\)/.test(read('renderer/js/today.js')) && /class="panel pad rxpanel"/.test(html));
+assert.ok(/const LANES = LANES_ALL\.filter\(\(L\) => L\.k !== 'rxnt'\)/.test(require('./today-src')()) && /class="panel pad rxpanel"/.test(html));
 console.log('v380 ok');

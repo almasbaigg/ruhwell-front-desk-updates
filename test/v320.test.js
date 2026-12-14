@@ -3,7 +3,7 @@ const path = require('path'), fs = require('fs'), assert = require('assert');
 const APP = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
 const main = require('./main-src')(), st = read('store.js'), core = read('renderer/js/core.js'), shell = read('renderer/js/shell.js');
-const faxes = read('renderer/js/faxes.js'), settings = read('renderer/js/settings.js'), html = read('renderer/index.html'), today = read('renderer/js/today.js');
+const faxes = read('renderer/js/faxes.js'), settings = read('renderer/js/settings.js'), html = read('renderer/index.html'), today = require('./today-src')();
 // Fax filing runs in the background and takes a title and description; the pre-check looks for both titles.
 assert.ok(/fx-title/.test(faxes) && /fx-desc/.test(faxes) && /Filing in the background/.test(faxes));
 assert.ok(/description/.test(main) && /fax:titleFor/.test(main));

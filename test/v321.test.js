@@ -29,7 +29,7 @@ assert.strictEqual(backedUp, 1);
 Module._load = load0;
 
 // --- Source checks ---
-const main = require('./main-src')(), html = read('renderer/index.html'), hist = read('renderer/js/history.js'), settings = read('renderer/js/settings.js'), gm = read('gmailapi.js'), today = read('renderer/js/today.js');
+const main = require('./main-src')(), html = read('renderer/index.html'), hist = read('renderer/js/history.js'), settings = read('renderer/js/settings.js'), gm = read('gmailapi.js'), today = require('./today-src')();
 assert.ok(/<span class="nl">Activity Log<\/span>/.test(html) && !/id="s-activity"/.test(html), 'Activity Log in the sidebar, not in Settings');
 assert.ok(/hiSys/.test(hist) && /hiGroupRows/.test(hist), 'app activity hidden by default, repeats grouped');
 assert.ok(/Date\.parse\(b\.at\)/.test(main), 'newest first by real time');
