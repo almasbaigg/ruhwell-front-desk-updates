@@ -5,9 +5,9 @@ Still to build:
 - NEXT BUILD (Almas, Dec 14): the unfinished items from 3.9.3. Each with a behaviour test; risky ones in their own small build.
   1. RxNT prescription tabs: make sure the rows read belong to the tab that was asked for (a slow tab could show the previous tab's rows); if not sure, keep the counts and mark details incomplete (review 3 #22). Needs a live RxNT check.
   2. Patient Portal: built in 3.9.8 (reads every unread or recent conversation; an incomplete read keeps what was there). Still needs a live RxNT check with more than 300 conversations.
-  3. Backups: 3.9.8 saves scheduled and "not sure" sends, email templates and saved files. Still to add: fax filing records; test a restore into a clean profile on a real computer.
+  3. Backups: 3.9.8/3.9.9 save scheduled, in-progress and "not sure" sends, templates and saved files. Still to add: fax filing records (confirmed, pending, uncertain); test a restore into a clean profile on a real computer (with the encryption recovery).
   4. Outbox: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
-  5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager").
+  5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager"). Review 6: move this up (Today and Wrap Up depend on it).
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
   7. From reviews 4–5: done in 3.9.8.
   8. Before Electron 46: done in 3.9.8 (new keychain calls). Still check pop-ups on Maria's Mac.
@@ -17,6 +17,38 @@ Still to build:
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.9.9 (not released yet)
+Almas's test notes (Dec 14) and review 6 (ChatGPT, Dec 14; each checked against the code; tests e-crypto, e-sending, e-review4, v399).
+From testing:
+- Activity pill: a white block covered part of it (the sidebar status style leaked in). Fixed. A quick sync now shows only in the pill ("Syncing · 3 of 7"); the sync card appears when you ask for a full sync or if something fails.
+- Texts / Patient Portal switch sized to its labels like the other tab groups.
+- Messages and Calls show the RingRx number texts go out from, not the login.
+Sending safety:
+- STOP: if replies haven't been fully checked on this computer (or not for over 30 days), nothing is sent until the full 90-day reply check finishes.
+- A text is sent only after a note of it is saved; if that note can't be saved, nothing goes and the batch stops.
+- A "not sure" text sent right away is kept in Scheduled as "Check this one" (it was forgotten once the batch ended). The message says "Couldn't confirm it went out. Check Sent", never "didn't send".
+- If the app closes mid-batch, the texts it never reached are listed as not sent (they were dropped). After "Try again" on locked data, this recovery runs too.
+- Backups include sends in progress and unfinished immediate texts; a restore brings them back as "check this one".
+- Gmail: a retry after an expired sign-in re-checks sending hours and the sign-in; a check that finishes after a sign-out can't show "connected".
+- Signing out of Doximity or RxNT closes a sign-in window that's still open; it can't report success afterwards.
+Saved data:
+- A missing key file next to saved files never gets a new key (they'd never open again): everything stays locked and nothing new is saved until the key is back.
+- A saved file is opened before it is first written over; if it won't open, it's locked, not replaced.
+- Moving old files: the new copy is checked before it replaces the file, and the original comes back if anything is off. Very old files with no header move too.
+- The upgrade backup is deleted only 30 days after a start where everything moved with the key open (a Keychain refusal could have deleted it).
+- Anything read before the key opened is read again once it does.
+Today:
+- Visit briefings only when the number or name belongs to that visit's own patient (RxNT id or chart).
+- An older refresh can't replace the patient list a newer one is using.
+- A conversation counts as read once it's on screen; if it can't load, the pane says so and works again.
+- Wrap Up: never "All done" while an account is still checking; a send to check is counted once. The evening pop-up uses the same email count as Today (starred included).
+- A send to check can't be put off with Later.
+Look (review 6): section icons in one quiet teal (colour now means urgency), conversation text 15 px on a warm background with teal sent bubbles, grouped Wrap Up list, one empty-state style, one motion rhythm (messages fade in without the header or reply box moving, rows fade without sliding, dialogs 200/190 ms).
+Cleanup: 787 CSS settings that were always overridden by a later identical rule removed (screens compared pixel for pixel). RxNT reader split into rxnt/ (prescriptions, EHR extras, chart upload, portal); starting texts and settings in defaults.js. No change in behaviour.
+Not taken from review 6 (with reason):
+- Keyboard focus trap in send and filing dialogs: Almas decided against it (Dec 2); every send and filing still needs its own confirm click.
+- Narrow fax-card layout: the cards already fit at 1024 px in our checks; will revisit with a screenshot from Maria's MacBook.
 
 ## 3.9.8 (released Dec 14)
 One larger build so everything can be tested in one sitting (Almas, Dec 14). Tests: e-sending, e-faxes, e-review4, v398.
