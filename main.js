@@ -54,7 +54,6 @@ const activity = require('./activity');
 // Safety net: a background failure (OCR, a site reader) should never put an error box in front of Maria.
 process.on('uncaughtException', (e) => { try { diag('app', 'error', { msg: String(e && e.message || e).slice(0, 200), at: where(e) }); console.error(e); activity.add('app', 'error', { msg: String(e && e.message || e).slice(0, 200) }, false); } catch {} });
 // Where it happened: the first app file and line in the stack (file names only, never data).
-let sleptAt = 0;
 const where = (e) => { const m = String((e && e.stack) || '').split('\n').map((l) => l.match(/([\w.-]+\.js):(\d+)/)).find(Boolean); return m ? `${m[1]}:${m[2]}` : ''; };
 process.on('unhandledRejection', (e) => { try { console.error(e); diag('app', 'error', { msg: String((e && e.message) || e).slice(0, 160), at: where(e), kind: 'promise' }); } catch {} });
 const faxes = require('./faxes');
@@ -438,7 +437,7 @@ app.whenReady().then(loadDayCacheFile);
 async function loadDay(date, priority = 'low') {
   if (userOut('rxnt') || rxnt.blockedAuth(pid())) return { needsLogin: true };
   const key = date + priority;
-  if (isMac && dozing && !recentMacInput()) return { error: 'waiting for wake' };
+  if (isMac && isDozing() && !recentMacInput()) return { error: 'waiting for wake' };
   if (inFlight[key]) return inFlight[key];
   return (inFlight[key] = loadDayNow(date, priority).finally(() => delete inFlight[key]));
 }
@@ -563,9 +562,6 @@ ipcMain.handle('sync:status', () => syncStatus());
 ipcMain.handle('sync:patients', () => { syncPatientsNow(); return true; });
 ipcMain.handle('patients:add', (_e, p) => { const db = store.patients.upsert([p]); send('sync', syncStatus()); return Object.values(db).find((x) => x.phone === p.phone && (x.first || '') === (p.first || '') && (x.last || '') === (p.last || ''))?.key || null; });
 ipcMain.handle('history:list', () => historyForChecks());
-const { historyForChecks, ringrxRead, portalNow, syncComms, refreshPortal, loadPortalFile } = require('./main/comms')({ activity, app, attention, checklist, comms, d10, diag, ipcMain, notify, pid, ringrx, runPart, rxnt, send, showWindow, store, syncStatus, watcher, get runGen() { return runGen; } });   // Calls, texts and RxNT portal messages: reading RingRx and the portal, marking read, snoozes and spam.
-require('./main/diagnostics')({ accountHealth, activity, app, diag, diagLines, dialog, fs, ipcMain, path, rxtasks, scrub, sendsScheduledTexts, store, syncStatus, updater, ymd, get win() { return win; } });   // Diagnostics: screen notes, usage counts, findings, problem reports and the daily upload to the private diagnostics repo.
-const { syncFaxes, faxCodeWaiting } = require('./main/faxes')({ activity, app, busyNow, diag, dialog, faxes, fs, inapp, ipcMain, notify, ocr, path, pid, rxQueue, rxnt, rxntSignedOut, send, setUserOut, showWindow, store, syncStatus, watcher, get win() { return win; } });   // Faxes (Doximity): sync, sorting, referrals, saving, and filing a fax into a patient's RxNT chart.
 // Voicemail audio. Finds the recording's message id if the call doesn't have it yet; failures are logged
 // (status and type only) so a "didn't play" can be traced.
 ipcMain.handle('comms:vmAudio', async (_e, vmId, media) => {
@@ -840,7 +836,9 @@ function runPart(k, how = 'timer') {
 }
 // Wall-clock check (timers pause while a Mac sleeps): any run older than its limit ends now, so a wake never
 // leaves everything hanging for 15 minutes. Also notices when timers were frozen (sleep or App Nap).
+let sleptAt = 0;
 let lastTick = Date.now(), dozing = false;   // dozing: went to sleep and nobody has used the computer since
+const isDozing = () => dozing;   // read outside the sync planner
 function recentMacInput() {
   try { return powerMonitor.getSystemIdleState(120) === 'active'; }
   catch { return false; }
@@ -989,6 +987,9 @@ app.whenReady().then(() => {
   }
 });
 function syncSoon() { syncDue(15); }   // on open / focus
+const { historyForChecks, ringrxRead, portalNow, syncComms, refreshPortal, loadPortalFile } = require('./main/comms')({ activity, app, attention, checklist, comms, d10, diag, ipcMain, notify, pid, ringrx, runPart, rxnt, send, showWindow, store, syncStatus, watcher, get runGen() { return runGen; } });   // Calls, texts and RxNT portal messages: reading RingRx and the portal, marking read, snoozes and spam.
+require('./main/diagnostics')({ accountHealth, activity, app, diag, diagLines, dialog, fs, ipcMain, path, rxtasks, scrub, sendsScheduledTexts, store, syncStatus, updater, ymd, get win() { return win; } });   // Diagnostics: screen notes, usage counts, findings, problem reports and the daily upload to the private diagnostics repo.
+const { syncFaxes, faxCodeWaiting } = require('./main/faxes')({ activity, app, busyNow, diag, dialog, faxes, fs, inapp, ipcMain, notify, ocr, path, pid, rxQueue, rxnt, rxntSignedOut, send, setUserOut, showWindow, store, syncStatus, watcher, get win() { return win; } });   // Faxes (Doximity): sync, sorting, referrals, saving, and filing a fax into a patient's RxNT chart.
 
 // ---------- RingRx extras: sending number, replies (STOP opt-out, C confirm) ----------
 const fromCache = {};
@@ -1186,7 +1187,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => { quitting = true; });
 
 // Stay signed in to RxNT across restarts and updates, and keep the session alive between syncs.
-function rxntKeepAlive() { const id = pid(); if (id && !dozing && !userOut('rxnt') && !rxnt.blockedAuth(id) && store.settings.get().rxntConnected?.[id]) { rxnt.keepSignedIn(id); rxnt.ping(id); } }
+function rxntKeepAlive() { const id = pid(); if (id && !isDozing() && !userOut('rxnt') && !rxnt.blockedAuth(id) && store.settings.get().rxntConnected?.[id]) { rxnt.keepSignedIn(id); rxnt.ping(id); } }
 setInterval(rxntKeepAlive, 5 * 60000);
 // RingRx: refresh the sign-in before it expires, every 10 minutes, even when idle. A real sign-out is logged
 // (reason only) and shows as "Sign-in needed" right away.
@@ -1205,7 +1206,7 @@ async function rxRecoverRun() {
   const id = pid(), c = id && rxnt.savedLogin(id);
   const hold = !c || c.bad || userOut('rxnt') || ['code', 'step', 'password'].includes(rxntNeeds) || rxnt.manualActive(id);
   if (hold || store.settings.get().rxntConnected?.[id]) { rxRecover.tries = 0; return rxRecoverPlan(600e3); }
-  if (!net.isOnline() || dozing) return rxRecoverPlan(60e3);
+  if (!net.isOnline() || isDozing()) return rxRecoverPlan(60e3);
   if (rxRecover.busy) return; rxRecover.busy = true;
   try {
     const a = await rxnt.autoSignIn(id);   // shares any attempt already running, so the password is sent once
