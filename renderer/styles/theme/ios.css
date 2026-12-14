@@ -26,7 +26,7 @@ body.mac .sidebar { background: rgba(240, 240, 244, .62) !important; -webkit-bac
 .sidebar .nav.active, .sidebar .nav.on { background: rgba(60, 60, 67, .11) !important; color: var(--ink) !important; box-shadow: none !important; }
 .sidebar .nav.active .nl { font-weight: 600; }
 .sidebar .nav-label { color: var(--muted) !important; font-weight: 600 !important; letter-spacing: .02em !important; }
-.sidebar .clock, .side-sync, .status-line { background: rgba(255, 255, 255, .7) !important; border-color: rgba(60, 60, 67, .07) !important; box-shadow: none !important; }
+.sidebar .clock, .side-sync, .status-line:not(#jobs-dot .status-line) { background: rgba(255, 255, 255, .7) !important; border-color: rgba(60, 60, 67, .07) !important; box-shadow: none !important; }
 /* Badges: iOS red dot-badges */
 .badge, .sidebar .nav .badge, .sidebar .nav [id^="nb-"] { background: #ff3b30 !important; color: #fff !important; box-shadow: none !important; font-weight: 600 !important; }
 /* Buttons: capsules. Primary is filled with the tint; the rest are soft grey fills. */
@@ -50,7 +50,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, sele
 ::placeholder { color: #8e8e93 !important; font-style: normal !important; }
 /* Segmented controls (Texts | Portal, view switches): iOS style */
 .ln-switch, .seg-toggle, .msg-switch, .comm-filter { background: rgba(118, 118, 128, .12) !important; border: 0 !important; box-shadow: none !important; border-radius: 10px !important; }
-.ln-switch button.on, .seg-thumb, .msg-switch .on, .comm-filter .on { background: #fff !important; color: var(--ink) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 0 0 .5px rgba(0, 0, 0, .04) !important; border-radius: 8px !important; }
+.ln-switch button.on, .seg-thumb, .comm-filter .on { background: #fff !important; color: var(--ink) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 0 0 .5px rgba(0, 0, 0, .04) !important; border-radius: 8px !important; }
 /* Pills, chips and tags: quiet text on a faint fill */
 .pill, .cat-chip, .tpl-chip, .file-chip, .st-tag { box-shadow: none !important; border-color: transparent !important; }
 /* Menus and pop-overs: white, soft, rounded */
@@ -166,3 +166,5 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, sele
 .co-row.bad span { color: var(--terra-ink, var(--ink)); font-weight: 600; }
 .co-note { font-size: 13px; color: var(--muted); }
 #tx-pane.opening > * { opacity: .45; }
+.msg-switch::before { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 0 0 .5px rgba(0, 0, 0, .04); border-radius: 8px; }
+#jobs-dot .status-line { background: transparent; border-color: transparent; }   /* inside the activity pill: no second box (3.9.9: a white block covered part of the pill) */

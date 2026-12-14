@@ -177,7 +177,7 @@ function showShell() {
   greet();
   screen('shell'); paintConnections(); go('today');
   window.api.spamReview().then((l) => { if (l && l.length) toast(`${l.length === 1 ? 'A number' : l.length + ' numbers'} on your spam list now belong to a patient, so ${l.length === 1 ? 'it was' : 'they were'} taken off: ${l.map(fmtPhone).join(', ')}`); }).catch(() => {});
-  window.api.ringrxFrom().then((n) => { sendFrom = n || ''; }).catch(() => {});
+  window.api.ringrxFrom().then((n) => { sendFrom = n || ''; paintAccountNames(); }).catch(() => {});
 }
 document.querySelectorAll('.nav[data-view]').forEach((b) => (b.onclick = () => go(b.dataset.view === 'schedule' ? schedMode : b.dataset.view)));
 document.querySelectorAll('.sched-toggle button').forEach((b) => (b.onclick = () => { schedMode = b.dataset.mode; if (schedMode === 'calendar') weekStart = mondayOf(currentDate); go(schedMode); }));
@@ -266,7 +266,7 @@ $('sync-veil').onclick = syncSmall;
 // The status line opens the connection details (Settings → Connections).
 // The status sits inside the activity pill; clicking the pill opens its list (no jump to Settings).
 async function syncEverything(only, opts = {}) {
-  if (syncCardBusy) { if (opts.big) { $('sync-card').classList.add('big'); $('sync-veil').classList.add('show'); } return syncCardBusy; }
+  if (syncCardBusy) { if (opts.big) { $('sync-card').classList.add('show', 'big'); $('sync-veil').classList.add('show'); } return syncCardBusy; }
   const parts = SYNC_PARTS.filter(([k]) => !only || only.includes(k));
   const card = $('sync-card');
   // A new run cancels the previous run's hide timers and its click action.
@@ -274,13 +274,15 @@ async function syncEverything(only, opts = {}) {
   card.innerHTML = `<div class="sc-mark"><svg viewBox="-4 -4 142.5 138.5" aria-hidden="true"><defs><clipPath id="sc-clip">${MARK}</clipPath><linearGradient id="sc-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8d86"/><stop offset="1" stop-color="#7c9a57"/></linearGradient></defs>
       <g class="sc-base">${MARK}</g><g clip-path="url(#sc-clip)"><g class="sc-fill" style="transform:translateY(131px)"><path class="sc-wave" d="M-140 0 q17.5 -7 35 0 t35 0 t35 0 t35 0 t35 0 t35 0 t35 0 t35 0 V140 H-140Z"/></g></g></svg></div>
     <div class="sc-body"><b class="sc-title">Syncing…</b><ul>${parts.map(([k, l]) => `<li data-k="${k}"><i></i><span>${l}</span><em></em></li>`).join('')}</ul><button class="btn small sc-keep" type="button">Keep Working</button></div>`;
-  card.className = 'sync-card show' + (opts.big ? ' big' : '');
+  // One place for status (3.9.9): a quick sync shows only in the activity pill; the card appears when it was asked for big
+  // (start-up, Sync Everything), or if a quick sync finds a problem.
+  card.className = 'sync-card' + (opts.big ? ' show big' : '');
   $('sync-veil').classList.toggle('show', !!opts.big);
   card.querySelector('.sc-keep').onclick = (e) => { e.stopPropagation(); syncSmall(); };
   const fill = card.querySelector('.sc-fill');
   let done = 0; const total = parts.length, bad = [];
-  const sjob = jobStart('sync', only && only.length === 1 ? `Checking ${(SYNC_PARTS.find(([k]) => k === only[0]) || [, 'one source'])[1]}` : 'Syncing everything', null); jobStep(sjob, `0 of ${total} checked`);
-  const level = () => { fill.style.transform = `translateY(${131 - (131 + 8) * (done / total)}px)`; jobStep(sjob, `${done} of ${total} checked`); };
+  const sjob = jobStart('sync', only && only.length === 1 ? `Checking ${(SYNC_PARTS.find(([k]) => k === only[0]) || [, 'one source'])[1]}` : 'Syncing everything', null); jobStep(sjob, `Syncing · 0 of ${total}`);
+  const level = () => { fill.style.transform = `translateY(${131 - (131 + 8) * (done / total)}px)`; jobStep(sjob, done < total ? `Syncing · ${done} of ${total}` : "Syncing · finishing"); };
   // Running starts now; only the slide-in is staggered, so a row that finished early never starts spinning again.
   card.querySelectorAll('li').forEach((li) => li.classList.add('run'));
   requestAnimationFrame(() => card.querySelectorAll('li').forEach((li, i) => setTimeout(() => li.classList.add('in'), i * 70)));
@@ -298,7 +300,7 @@ async function syncEverything(only, opts = {}) {
     const soft = card.querySelectorAll('li.off em').length && [...card.querySelectorAll('li.off em')].some((e) => e.textContent && e.textContent !== 'not set up');
     t.textContent = bad.length ? `${bad.length} need${bad.length === 1 ? 's' : ''} attention` : soft ? 'Still checking' : 'All up to date';
     jobEnd(sjob, bad.length ? 'failed' : 'ok', bad.length ? `${bad.join(', ')} couldn't load` : soft ? 'Some still checking' : 'All up to date');
-    card.classList.add(bad.length ? 'warn' : 'done');
+    card.classList.add(bad.length ? 'warn' : 'done'); if (bad.length) card.classList.add('show');
     paintConnections(); if (view === 'today') loadToday();
     syncTimers.push(setTimeout(syncSmall, bad.length ? 2500 : 1400), setTimeout(() => card.classList.remove('show'), bad.length ? 9000 : 3200));
     card.onclick = () => { syncSmall(); card.classList.remove('show'); if (bad.length) { go('settings'); setTimeout(() => typeof showSettingsTab === 'function' && showSettingsTab('connections'), 50); } };
@@ -516,9 +518,11 @@ function paintAccountNames(st) {
   st = st || window.__lastSync || {}; const rr = (typeof accounts !== 'undefined' && accounts.ringrx && accounts.ringrx.username) || '';
   const set = (id, v) => { const e = $(id); if (e) { if (v) e.dataset.acct = v; else delete e.dataset.acct; } };
   set('fx-sub', st.faxUser ? `Doximity · ${st.faxUser}` : '');
-  set('cl-range-label', rr ? `RingRx · ${rr}` : ''); set('tx-range-label', rr ? `RingRx · ${rr}` : '');
+  // RingRx texts and calls go out from the practice number, not the login (Almas, Dec 14): show the number, the login only until it's known.
+  const rx = sendFrom ? `RingRx · ${fmtPhone(sendFrom)}` : rr ? `RingRx · ${rr}` : '';
+  set('cl-range-label', rx); set('tx-range-label', rx);
 }
-window.api.onSync((st) => paintAccountNames(st));
+window.api.onSync((st) => { paintAccountNames(st); if (st && st.ringrx && !sendFrom && !paintAccountNames.asking) { paintAccountNames.asking = true; window.api.ringrxFrom().then((n) => { sendFrom = n || ''; if (n) paintAccountNames(); }).catch(() => {}).finally(() => setTimeout(() => { paintAccountNames.asking = false; }, 60000)); } });
 window.api.syncStatus().then(paintAccountNames).catch(() => {});
 
 // A pop-up the computer refused (Mac without a developer signature): shown here instead, so nothing is missed.

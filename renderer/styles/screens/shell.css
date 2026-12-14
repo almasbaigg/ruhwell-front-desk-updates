@@ -184,7 +184,7 @@ body:not(.mac) .view > header { padding-right: 0 !important; }
 #jobs-dot .jd-fill { transform: translateY(0); }
 #jobs-dot .jd-idle { display: flex; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #jobs-dot.job .jd-idle { display: none; }
-#jobs-dot .jd-t { display: none; flex: 1; min-width: 0; max-width: 240px; padding: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#jobs-dot .jd-t { display: none; flex: 1; min-width: 0; max-width: 240px; padding: 2px 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #jobs-dot.job .jd-t { display: block; }
 #jobs-dot b { display: none; }
 #jobs-dot .status-line { all: unset; display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; padding: 2px 0; }

@@ -164,6 +164,8 @@ async function unlock() {
   try {
     const ok = await loadKey();
     const res = ok ? await migrate() : { moved: 0, failed: 0 };
+    // Anything read before the key was open (and so marked locked) is read again now.
+    if (ok) retryLocked();
     const m = readPlain(MARK, {});
     writePlain(MARK, { v: 3, firstAt: m.firstAt || new Date().toISOString(), at: new Date().toISOString(), moved: (m.moved || 0) + res.moved, failed: res.failed, keyLocked });
     // The upgrade backup goes after 30 days, once nothing failed.
