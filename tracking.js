@@ -8,7 +8,7 @@ const FILE = 'tracking.bin';
 const KINDS = ['noshow', 'latecancel', 'cancelled', 'rescheduled'];
 const rid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
-const d10 = (x) => String(x || '').replace(/\D/g, '').slice(-10);
+const { d10, isCancel, isNoShow, isLateCancel } = require('./shared');
 
 function get() {
   const t = store.raw.readSecure(FILE, null) || {};
@@ -18,14 +18,12 @@ const put = (t) => store.raw.writeSecure(FILE, t);   // everything is kept (no c
 
 // One appointment counts once per kind (RxNT can report the same change more than once).
 function kindOf(ev) {
-  const a = ev.appt || {}, t = String(a.statusText || '').toLowerCase();
+  const a = ev.appt || {};
   if (ev.kind === 'noshow') return 'noshow';
   if (ev.kind === 'rescheduled') return 'rescheduled';
-  if (ev.kind === 'cancelled' && !ev.removed) return /late/.test(t) || /^LC/i.test(String(a.statusCode || '')) ? 'latecancel' : 'cancelled';
+  if (ev.kind === 'cancelled' && !ev.removed) return isLateCancel(a) ? 'latecancel' : 'cancelled';
   return null;
 }
-const isCancel = (a) => /cancel|delet/i.test(a.statusText || '') || (!a.statusText && /^(CAN|CNL|CXL|CC|DEL|LC)/i.test(a.statusCode || ''));
-const isNoShow = (a) => /no.?show|missed/i.test(a.statusText || '') || (!a.statusText && /^(NS|MIS)/i.test(a.statusCode || ''));
 // RxNT corrected it (the visit is back on the schedule): the entry stops counting toward the courtesy. One that was
 // already marked charged or waived keeps its mark and shows "corrected" so a person can review it.
 function correct(t, apptId) {

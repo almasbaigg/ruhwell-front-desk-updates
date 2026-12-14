@@ -7,7 +7,7 @@ const checklist = require('./checklist');
 const tracking = require('./tracking');
 
 const DIR = 'Backups', KEEP = 14;
-const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const { ymd } = require('./shared');
 
 function snapshot() {
   const s = { ...store.settings.get() }; delete s.rxntConnected; delete s.currentProfile;

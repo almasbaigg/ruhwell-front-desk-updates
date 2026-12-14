@@ -89,7 +89,7 @@ function readSchedule(target, view) {
 const scriptFor = (target, view) => `(${readSchedule.toString()})(${JSON.stringify(target || '')}, ${JSON.stringify(view || 'appointment')})`;
 const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { sleep } = require('./shared');
 
 function makeWindow(pid, show, parent) {
   return require('./winbits').addControls(new BrowserWindow({
@@ -1148,4 +1148,4 @@ async function msgSend(pid, id, text) {
   if (status >= 400 && status < 500) return { error: "RxNT didn't take the reply. It wasn't sent.", status, shape };
   return { uncertain: true, error: "RxNT didn't confirm the reply yet. Check the conversation before sending again.", status, shape };
 }
-module.exports = { manualActive, loginUser, msgThread, msgSend, totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, localDate, signIn, status, logout, readPendingOnce };
+module.exports = { manualActive, loginUser, msgThread, msgSend, totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, signIn, status, logout, readPendingOnce };

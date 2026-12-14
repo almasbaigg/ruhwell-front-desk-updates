@@ -65,4 +65,4 @@ function csv(rows) {
   return [keys.join(','), ...rows.map((r) => keys.map((k) => q(r[k])).join(','))].join('\n');
 }
 
-module.exports = { add, list, prune, csv, KEEP_DAYS };
+module.exports = { add, list, prune, csv };

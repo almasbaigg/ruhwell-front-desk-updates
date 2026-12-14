@@ -42,6 +42,7 @@ if (process.platform === 'win32' && app.isPackaged) {
 }
 
 const store = require('./store');
+const { ymd, attended, cxOrMissed } = require('./shared');
 const rxnt = require('./rxnt-reader');
 const ringrx = require('./ringrx');
 const watcher = require('./watcher');
@@ -59,19 +60,19 @@ process.on('unhandledRejection', (e) => { try { console.error(e); diag('app', 'e
 const faxes = require('./faxes');
 const inapp = require('./inapp');
 const ocr = require('./ocr');
-const gmail = require('./gmail');
 const gapi = require('./gmailapi');
 // Emails from patients always count as To Do, whatever Gmail's category (kept for a minute; the list is local).
 { let kc = null, kAt = 0; gapi.setKnown(() => { if (kc && Date.now() - kAt < 60000) return kc; kAt = Date.now(); kc = new Set();
   try { for (const p of Object.values(store.patients.all() || {})) for (const e of [p.email, p.emailTyped]) if (e) kc.add(String(e).trim().toLowerCase()); } catch {} return kc; }); }
 const outbox = require('./outbox');
 const { diag, prune: pruneDiag, bundle: diagBundle, scrub, rawLines: diagLines } = require('./diag');
-// Email: Google's own sign-in once the key file is loaded (read, reply, send from hello@); before that, the old inbox count.
+// Email: Google's own sign-in (read, reply, send from hello@). Without the key file it reports "no key" (Settings → Email
+// loads it). The old browser-window inbox count (gmail.js) was retired in 3.9.4: both computers have the key.
 const mail = {
-  check: () => (gapi.hasKey() ? gapi.check() : gmail.check()),
-  status: () => (gapi.hasKey() ? gapi.status() : gmail.status()),
-  signIn: async () => (gapi.hasKey() ? !!(await gapi.signIn()).ok : gmail.signIn(win)),
-  signOut: async () => { if (gapi.hasKey()) return gapi.signOut(); return gmail.signOut(); },   // was calling itself forever
+  check: () => gapi.check(),
+  status: () => gapi.status(),
+  signIn: async () => (gapi.hasKey() ? !!(await gapi.signIn()).ok : false),
+  signOut: async () => gapi.signOut(),
 };
 const checklist = require('./checklist');
 const rxtasks = require('./rxtasks');
@@ -430,10 +431,7 @@ const inFlight = {};
 // schedule right away, marked with when it was read, while it refreshes.
 const dayCache = {};
 let dayCacheTimer = null;
-const attended = (a) => /^(completed|check-?in completed)$/i.test(String(a.statusText || '').trim()) || (!a.statusText && /^(CKC|COM|CMP)/i.test(String(a.statusCode || '')));
-const cxOrMissed = (a) => /cancel|delet|no.?show|missed/i.test(String(a.statusText || '')) || (!a.statusText && /^(CAN|CNL|CXL|CC|DEL|LC|NS|MIS)/i.test(String(a.statusCode || '')));
 function saveDayCache() { clearTimeout(dayCacheTimer); dayCacheTimer = setTimeout(() => { try { const from = ymd(new Date(Date.now() - 864e5)), out = {}; for (const [d, v] of Object.entries(dayCache)) if (d >= from && d <= addDays(ymd(new Date()), 8) && v.items) out[d] = { items: v.items, blocks: v.blocks, at: v.at }; store.raw.writeSecure('daycache.bin', out); } catch {} }, 2000); }
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); const x = new Date(y, m - 1, d + n); return ymd(x); };
 function loadDayCacheFile() { try { const saved = store.raw.readSecure('daycache.bin', {}); const keepFrom = ymd(new Date(Date.now() - 864e5)); for (const [d, v] of Object.entries(saved || {})) if (d >= keepFrom && v && v.items && !dayCache[d]) dayCache[d] = { ...v, saved: true }; } catch {} }
 app.whenReady().then(loadDayCacheFile);
@@ -1901,7 +1899,7 @@ async function sendTexts(items, progress = () => {}, opts = {}) {
   const id = pid();
   // Blocked numbers, read fresh before every single text (a STOP can arrive mid-batch): anyone marked
   // do-not-text (main or extra numbers) and every number that replied STOP. All compared as 10 digits.
-  const d10 = (x) => String(x || '').replace(/\D/g, '').slice(-10);
+  const { d10 } = require('./shared');
   // If the patient list or the STOP list can't be unlocked, nothing is sent (an unreadable list must never read as "nobody opted out").
   const unreadable = () => { const l = store.raw.lockedFiles(); return l.includes('patients.bin') || l.includes('inbound.bin'); };
   const blocked = () => { const b = new Set(Object.values(store.patients.all()).filter((p) => p.dnt).flatMap((p) => [p.phone, p.cell, p.home, p.preferred, p.listedPhone, ...(p.otherPhones || [])]).map(d10).filter((x) => x.length === 10)); Object.keys(store.inbound.get().optOut || {}).forEach((ph) => b.add(d10(ph))); return b; };

@@ -296,4 +296,4 @@ async function markRead(pid, ids) {
   }
   return done;
 }
-module.exports = { token, markRead, keepFresh, voicemailAudio, login, sendSms, status, logout, normalize, sendingNumber, alertNumber, me, contacts, messages, calls, RingRxError };
+module.exports = { token, markRead, keepFresh, voicemailAudio, login, sendSms, status, logout, normalize, sendingNumber, alertNumber, me, contacts, messages, calls };

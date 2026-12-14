@@ -13,7 +13,7 @@ const SIGNIN = 'https://www.doximity.com/signin';
 const AUTH_OK = /^https:\/\/([\w-]+\.)*doximity\.com(\/|$)/i;   // only Doximity's own pages ever see the saved sign-in
 const INDEX = 'faxes.bin', DIR = 'Faxes', CRED = 'doximity-login.bin';
 const KEEP_FILED_DAYS = 30, FIRST_RUN_DAYS = 3;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { sleep } = require('./shared');
 const argCode = (args) => args.map((a) => (a === undefined ? 'undefined' : JSON.stringify(a))).join(',');
 const call = (win, fn, ...args) => win.webContents.executeJavaScript(`(${fn.toString()})(${argCode(args)})`, true).catch(() => ({ state: 'loading' }));
 
@@ -376,4 +376,4 @@ function repairOnce() {
 function setMeta(id, meta) { const allowed = ['category', 'suggest', 'ocrAt', 'ocrError', 'textHint', 'found', 'senderName', 'ocrV', 'referral', 'sentAt']; const m = Object.fromEntries(Object.entries(meta || {}).filter(([k]) => allowed.includes(k))); return update(id, m); }
 // A download cut off by a crash or power loss can leave a temporary copy: removed at every start.
 function cleanTmp() { try { const d = store.raw.file(''); for (const f of fs.readdirSync(d)) if (/^tmp-fax-/.test(f)) fs.rmSync(path.join(d, f), { force: true }); } catch {} }
-module.exports = { abort, cleanTmp, setMeta, sniff, retryDownload, faxUrl, repairOnce, PART, sync, status, list, pdf, update, signIn, signOut, autoSignIn, forgetLogin, loginState, savedLogin, prune, whenOf, readInbox, KEEP_FILED_DAYS };
+module.exports = { abort, cleanTmp, setMeta, sniff, retryDownload, faxUrl, repairOnce, PART, sync, status, list, pdf, update, signIn, signOut, autoSignIn, forgetLogin, loginState, savedLogin, prune, whenOf };

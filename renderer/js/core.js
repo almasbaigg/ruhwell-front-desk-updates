@@ -225,17 +225,8 @@ const recordFor = (v) => { const r = idx.byPid[v.patientId] || idx.byChart[v.cha
   const p = idx.byPhone[digits(v.phone)]; if (!p) return null;
   if ((v.patientId && p.patientId && String(p.patientId) !== String(v.patientId)) || (v.chart && p.chart && String(p.chart) !== String(v.chart))) return null;
   return p; };
-// RxNT statuses: Completed, Check-In Completed, Called, Intake Completed, Rescheduled, Pending, Waitlist,
-// Booked, Canceled, Deleted, No Show, Confirmed, Missed, Late Cancellation.
-function statusOf(v) {
-  const t = String(v.statusText || '').trim().toLowerCase(), c = String(v.statusCode || '').toUpperCase();
-  if (/no.?show|missed/.test(t) || (!t && /^(NS|MIS)/.test(c))) return 'noshow';
-  if (/cancel|delet/.test(t) || (!t && /^(CAN|CNL|CXL|DEL|LC)/.test(c))) return 'cancelled';
-  if (/resched/.test(t)) return 'moved';
-  if (/^(completed|check-?in completed)$/.test(t) || (!t && /^(CKC|COM|CMP)/.test(c))) return 'seen';
-  if (/confirm/.test(t) || (!t && c === 'PNF')) return 'confirmed';   // PNF = patient confirmed (often through the RxNT portal)
-  return 'booked';   // Pending, Booked, Waitlist, Called, Intake Completed
-}
+// What an RxNT status means: one shared definition (js/visit-status.js), the same as the back end uses.
+const statusOf = (v) => VisitStatus.statusOf(v);
 // Cancelled + booked again (same patient: same chart, or same name and DOB; within 14 days) = moved.
 // Marks the old visit with movedTo and the new one with movedFrom. A no-show is never a move.
 const normNm = (v) => `${String(v.last || '').toLowerCase().replace(/[^a-z]/g, '')}|${String(v.first || '').toLowerCase().replace(/[^a-z]/g, '')}`;

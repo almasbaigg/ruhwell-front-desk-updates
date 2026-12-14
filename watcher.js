@@ -10,7 +10,7 @@ const ringrx = require('./ringrx');
 let recheck = null, timer = null, running = false, onEvent = () => {}, getProfile = () => null, loadDay = null, afterCheck = () => {};
 let lastRun = null, lastError = null;
 
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const { ymd, isCancel, isNoShow, attended: isSeen } = require('./shared');
 const when = (iso) => {
   const d = new Date(iso);
   return isNaN(d) ? '' : d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -18,9 +18,6 @@ const when = (iso) => {
 const name = (a) => `${a.first} ${a.last}`.trim();
 // RxNT statuses: Completed, Check-In Completed, Called, Intake Completed, Rescheduled, Pending, Waitlist,
 // Booked, Canceled, Deleted, No Show, Confirmed, Missed, Late Cancellation.
-const isCancel = (a) => /cancel|delet/i.test(a.statusText) || (!a.statusText && /^(CAN|CNL|CXL|CC|DEL|LC)/i.test(a.statusCode));
-const isNoShow = (a) => /no.?show|missed/i.test(a.statusText) || (!a.statusText && /^(NS|MIS)/i.test(a.statusCode));
-const isSeen = (a) => /^(completed|check-?in completed)$/i.test(String(a.statusText).trim()) || (!a.statusText && /^(CKC|COM|CMP)/i.test(a.statusCode));
 
 // Pairs each new booking with at most one earlier visit of the same patient that went away (removed or
 // cancelled), the nearest in time, so a patient with several bookings can't get a wrong "rescheduled from".

@@ -86,4 +86,4 @@ function run(backupNow, appVersion) {
   if (ver !== s.schemaVersion) store.settings.set({ ...s, schemaVersion: ver });
 }
 
-module.exports = { run, STEPS };
+module.exports = { run };

@@ -48,4 +48,4 @@ function open(siteKey, partition, url, parent) {
   return true;
 }
 
-module.exports = { open, SITES };
+module.exports = { open };
