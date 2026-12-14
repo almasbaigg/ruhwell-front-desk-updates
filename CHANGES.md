@@ -18,7 +18,7 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.9.9 (not released yet)
+## 3.9.9 (released Dec 14)
 Almas's test notes (Dec 14) and review 6 (ChatGPT, Dec 14; each checked against the code; tests e-crypto, e-sending, e-review4, v399).
 From testing:
 - Activity pill: a white block covered part of it (the sidebar status style leaked in). Fixed. A quick sync now shows only in the pill ("Syncing · 3 of 7"); the sync card appears when you ask for a full sync or if something fails.
