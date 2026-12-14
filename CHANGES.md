@@ -9,13 +9,39 @@ Still to build:
   4. Outbox: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
   5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager").
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
-  7. Before Electron 46: safeStorage's sync encrypt/decrypt (store.js and the sign-in stores) must move to the async versions (deprecated in 45, removed in 46; old data still reads). Check Maria's Mac gets pop-ups on 3.9.5 (if refused, diagnostics say "pop-up refused"; a developer signature would fix it). Later: turn more source-text tests into tests that run the code.
+  7. From review 4, still to do: Gmail sign-in cancelled cleanly on disconnect; Doximity sign-in vs background sync; immediate texts saved before sending (survive a crash mid-send); fax "already in chart" check must be conclusive; Schedule: refresh template text after a time change and use the typed number for history; Gmail To Do partial reads shown as partial; Today keeps keyboard focus on refresh; Contacts over 600; in-app browser windows closed fully; backups with scheduled items, templates and saved files (#3).
+  8. Before Electron 46: safeStorage's sync encrypt/decrypt (store.js and the sign-in stores) must move to the async versions (deprecated in 45, removed in 46; old data still reads). Check Maria's Mac gets pop-ups on 3.9.5 (if refused, diagnostics say "pop-up refused"; a developer signature would fix it). Later: turn more source-text tests into tests that run the code.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.9.6 (not built yet)
+Ruhwell iOS look and the theme in four files:
+- The iOS layout, icons and calm motion in Ruhwell's colours: warm page, teal accent, terracotta/amber/sage urgency, Ruhwell serif for the greeting and welcome, section icons in the palette.
+- Theme split by job: styles/theme/tokens.css (the one place colours and fonts are defined), base.css, ios.css, brand.css. Same look, checked screen by screen.
+Safety fixes from review 4 (ChatGPT, Dec 14; each checked against the code, tested in e-review4 / e-sending / v396):
+- STOP: the check right before a text goes must succeed (if RingRx's inbox can't be read, nothing is sent and it says so), and it reaches back to the last good read (3 days if unknown), so a STOP that came in while the Mac slept still blocks the text.
+- Signing out of RingRx while a text is being checked stops it.
+- The send window: Send, Schedule and Cancel switch each other off at once (mouse or keyboard), so a text can't be both sent and scheduled, and "Nothing was sent" is only said when true.
+- The same text to the same number twice in one batch goes once; each scheduled recipient has its own id for its sent/not-sure mark.
+- A scheduled text whose patient record is gone is held for a person, unless exactly one patient owns that number.
+- Restoring a backup keeps a do-not-text from either copy, and never brings another computer's settings (who sends scheduled texts, who uses it, window, sign-in state).
+- "Send now anyway" counts for that moment only: an automatic retry later follows sending hours. The welcome email that goes with a text follows sending hours unless "Send now anyway" was picked.
+- RingRx: an older sign-in or refresh can never change the saved sign-in after a newer sign-in or sign-out. RxNT: a quiet sign-in waiting for the network is cancelled by a sign-out or by the person signing in, and the person's sign-in closes any hidden quiet sign-in window.
+- A send whose result couldn't be saved becomes "not sure" (never re-sent) on the next check, instead of sitting stuck until a restart.
+- A chosen welcome packet that can't be opened blocks the email instead of quietly sending the bundled one.
+- Damaged settings are kept aside and scheduled sending waits (sending hours could otherwise fall back to the defaults).
+- Pop-ups on a computer with no system notifications show inside the app. "New" tag on new patients now really set. Scheduled counts show what's still to go. A batch over 200 is refused, not cut. Two-line previews that are cut off open on hover.
+Design and motion fixes from review 4:
+- Search fields are one capsule (the field inside drew a second grey fill). Secondary text, times and placeholders darker (readable). Empty panes without boxes. List section headers calm grey. Today's banner without the square behind it; Next up tag dark text on a soft tint. Schedule's today ring teal (no orange). Clearer primary button hover/press.
+- No bounce left: presses settle without growing, icons don't pop on hover, the shared --spring curve no longer overshoots, filter changes only fade slightly (nothing when the tab is already shown or with Reduce Motion), segmented controls move in 0.2 s, fold-outs open at once with Reduce Motion.
+Not taken from review 4 (with reason):
+- Gmail alias with no verification status: that is how Google Workspace reports a domain alias, and hello@ is one; refusing it would stop patient email. Kept the exact-address, same-domain check.
+- Names in the Activity log: Almas decided (Dec 13) the log keeps names; it stays local and encrypted.
+- Problem report text: it already removes known names and numbers; still asks people not to type patient details. Left as is.
 
 ## 3.9.5 (released Dec 14)
 - Update feed: with Electron 45 the Windows installer is 125 MB, over GitHub's 100 MB file limit, so it now stays on the GitHub Release and latest.yml points there (the first 3.9.5 run built fine but couldn't publish the feed, and the workflow hid that; it now fails loudly).

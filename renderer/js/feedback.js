@@ -164,6 +164,7 @@ new MutationObserver(() => { if ($('jobs-pane')) placeUnderPill(); }).observe(do
 // Fold-outs (Contact History, Sent & voided…) open and close smoothly instead of snapping.
 document.addEventListener('click', (e) => {
   const sum = e.target.closest('details.history > summary'); if (!sum) return; const d = sum.parentElement; e.preventDefault();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { d.open = !d.open; return; }   // Reduce Motion: open or close at once (3.9.6)
   if (d.dataset.anim) return; d.dataset.anim = 1; const closed = sum.offsetHeight + 'px';
   if (d.open) { d.style.height = d.offsetHeight + 'px'; requestAnimationFrame(() => { d.style.height = closed; }); setTimeout(() => { d.open = false; d.style.height = ''; delete d.dataset.anim; }, 310); }
   else { d.style.height = closed; d.open = true; const full = d.scrollHeight + 'px'; requestAnimationFrame(() => { d.style.height = full; }); setTimeout(() => { d.style.height = ''; delete d.dataset.anim; }, 310); }
@@ -173,6 +174,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.seg-toggle button, .comm-filter button, .cat-chip, .msg-switch button, #view-visits header button');
   if (!b || b.dataset.f === 'later' || ['day-changes', 'refresh', 'day-pick'].includes(b.id)) return;   // menus and refresh: the menu moves, not the page
+  if (b.classList.contains('on') || b.classList.contains('active') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // the tab already shown, or Reduce Motion: nothing moves (3.9.6)
   setTimeout(() => { const v = document.querySelector('.view:not(.hidden)'); if (!v) return;
     v.querySelectorAll(':scope > :not(header)').forEach((x) => { x.classList.remove('swap-in'); void x.offsetWidth; x.classList.add('swap-in'); setTimeout(() => x.classList.remove('swap-in'), 320); }); }, 0);
 }, true);

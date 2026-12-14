@@ -53,3 +53,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, te
 #view-today .panel.notes .panel-head .ph svg { background: #d9b45a !important; }
 .lane-chip .lc-ic, .lane-chip.lc-emails .lc-ic { background: #7c9a57 !important; }
 .needs-banner, .stale-banner, #today-needs, #today-stale { background: #fdf3ec !important; border-color: rgba(228, 146, 110, .25) !important; }
+/* Review 4 (3.9.6): the banner's container has no fill of its own (it drew a square behind the rounded card);
+   the Next up tag is dark text on a soft tint (white on amber was hard to read). */
+#today-needs, #today-stale { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.nb-row { background: #fdf4ee !important; border: 1px solid rgba(180, 80, 44, .16) !important; box-shadow: none !important; }
+.ns-tag, .next-strip.u-amber .ns-tag { background: #fbe9dc !important; color: #9a3d1f !important; letter-spacing: .04em !important; }
+.next-strip.u-amber .ns-tag { background: #fbeedb !important; color: #8a4a10 !important; }
+/* The field inside a search capsule never draws its own fill (it beats the general field rule above). */
+.search-box input:not(.x-a):not(.x-b):not(.x-c), .search-box input:not(.x-a):not(.x-b):not(.x-c):focus { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
