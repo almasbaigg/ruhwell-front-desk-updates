@@ -81,7 +81,12 @@ function visitBrief(v) {
   // Only what surely belongs to this patient (3.9.8): a prescription by name only if no other patient has that name,
   // texts and calls by number only if no other patient shares it.
   const d0 = digits(v.phone), name = fullName(v).toLowerCase(), out = [];
-  const d = d0 && (idx.phoneN[d0] || 0) <= 1 ? d0 : '', nameSure = (idx.nameN[name] || 0) <= 1;
+  // 3.9.9 (review 6): the one patient with that number (or name) must be this visit's own patient (same RxNT id or
+  // chart); an unshared number that belongs to someone else, or a name with no matching record, adds nothing.
+  const own = (p) => !!p && ((v.patientId && String(p.patientId || '') === String(v.patientId)) || (v.chart && String(p.chart || '') === String(v.chart)));
+  const d = d0 && idx.phoneN[d0] === 1 && own(idx.byPhone[d0]) ? d0 : '';
+  const named = patients.filter((p) => `${p.first || ''} ${p.last || ''}`.trim().toLowerCase() === name);
+  const nameSure = named.length === 1 && own(named[0]);
   for (const it of todayItems) {
     if (nameSure && it.sec === 'rx' && it.rxItem && String(it.rxItem.patient || '').toLowerCase() === name) out.push(it.rxItem.kind === 'refill' ? 'refill pending' : it.rxItem.kind === 'failed' ? 'Prescription didn\'t send' : 'Rx pending');
     else if (d && it.phone === d && it.kind === 'text') out.push(`texted ${ago(it.at)}`);

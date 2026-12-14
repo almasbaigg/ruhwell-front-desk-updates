@@ -11,12 +11,12 @@ function rig(o = {}) {
     if (o.duringSend) o.duringSend({ inbound, patients });
     if (o.hang) { before(); return new Promise(() => {}); }   // the app "dies" while RingRx has it
     if (o.retryOnce && !ringrx.retried) { ringrx.retried = true; throw Object.assign(new Error('retry'), { code: 'RETRY' }); }
-    if (before) before(); sent.push(phone); return { ok: true };
+    if (before) before(); if (o.unsure) throw Object.assign(new Error("Couldn't confirm"), { code: 'UNCERTAIN' }); sent.push(phone); return { ok: true };
   } };
   const outbox = { allowed: () => !o.afterHours, nextAllowed: () => new Date(Date.now() + 3600e3), pending: () => 0,
-    add: (it) => { const x = { ...it, id: 'ob1', sendAt: it.sendAt }; added.push(x); return x; }, addUncertain: (it) => { added.push({ ...it, status: 'uncertain' }); return it; }, start: (cfg) => { rig.cfg = cfg; }, tick: async () => {} };
+    add: (it) => { const x = { ...it, id: 'ob1', sendAt: it.sendAt }; added.push(x); return x; }, addUncertain: (it) => { added.push({ ...it, status: 'uncertain' }); return it; }, list: () => added, start: (cfg) => { rig.cfg = cfg; }, tick: async () => {} };
   const store = { patients: { all: () => patients }, inbound: { get: () => inbound },
-    raw: { lockedFiles: () => locked, readSecure: (f, d) => (o.disk && f in o.disk ? JSON.parse(o.disk[f]) : d), writeSecure: (f, v) => { if (o.disk) o.disk[f] = JSON.stringify(v); } }, log: { add: (x) => { if (o.logFails) throw Object.assign(new Error('disk'), { code: 'ENOSPC' }); logs.push(x); } } };
+    raw: { lockedFiles: () => locked, readSecure: (f, d) => (o.disk && f in o.disk ? JSON.parse(o.disk[f]) : d), writeSecure: (f, v) => { if (o.journalFails && f === 'sendjournal.bin') throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); if (o.disk) o.disk[f] = JSON.stringify(v); } }, log: { add: (x) => { if (o.logFails) throw Object.assign(new Error('disk'), { code: 'ENOSPC' }); logs.push(x); } } };
   const $ = { activity: { add() {} }, app: { whenReady: () => ({ then: (f) => ready.push(f) }) }, changes, comms: { bust() {} }, diag() {}, gapi: o.gapi || {},
     ipcMain: { handle: (c, f) => { handlers[c] = f; } }, outbox, packet: o.packet || (() => ({})), pid: () => 'acct', powerMonitor: { on() {} }, ringrx,
     savedLoad: o.savedLoad || (() => ({})), send() {}, sendOps: new Map(), sendsScheduledTexts: () => o.sender !== false, store, syncStatus: () => ({}), textSender,
@@ -98,5 +98,13 @@ const it1 = (phone, extra) => ({ phone, message: 'Hi', name: 'P', ...extra });
     const r2 = rig({ disk });   // next start
     assert.strictEqual(r2.added.length, 1); assert.strictEqual(r2.added[0].status, 'uncertain'); assert.strictEqual(r2.sent.length, 0);
     assert.deepStrictEqual(JSON.parse(disk['sendjournal.bin']).ops, {}); }
+  // 3.9.9 (review 6): the note can't be saved before sending: nothing goes, and the batch stops.
+  { const r = rig({ disk: {}, journalFails: true }); const res = await r.batch([it1('5125550160'), it1('5125550161')]); assert.strictEqual(r.sent.length, 0); assert.strictEqual(res[0].code, 'JOURNAL'); assert.strictEqual(res.length, 1); }
+  // A "not sure" immediate text is kept in the outbox to check, and only then leaves the journal.
+  { const disk = {}; const r = rig({ disk, unsure: true }); const res = await r.batch([it1('5125550170', { name: 'Q' })], 'opU');
+    assert.strictEqual(res[0].code, 'UNCERTAIN'); assert.ok(r.added.some((x) => /^jr-/.test(x.id) && x.status === 'uncertain')); assert.deepStrictEqual(JSON.parse(disk['sendjournal.bin']).ops, {}); }
+  // The app closed between recipients: the one going is "not sure", the ones never reached are listed as not sent.
+  { const disk = { 'sendjournal.bin': JSON.stringify({ ops: { opW: { items: [{ phone: '1', name: 'A', state: 'sent' }, { phone: '2', name: 'B', state: 'sending' }, { phone: '3', name: 'C', state: 'waiting' }] } } }) };
+    const r = rig({ disk }); assert.ok(r.added.some((x) => x.id === 'jr-opW')); assert.ok(r.added.some((x) => x.id === 'jw-opW' && x.payload.items[0].phone === '3')); assert.strictEqual(r.sent.length, 0); }
   console.log('e-sending ok'); process.exit(0);   // the double-click guard keeps a 10-minute timer
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -125,7 +125,10 @@ async function sendSms(pid, to, message, beforePost) {
   // (plus overlap; 30 days if never), and if the inbox can't be read nothing is sent.
   const d = String(num).replace(/\D/g, '').slice(-10);
   const checked = Date.parse((store.inbound.get() || {}).stopCheckedAt || '') || 0;
-  const back = Math.min(30 * 864e5, Math.max(10 * 60000, checked ? started - checked + 10 * 60000 : 30 * 864e5));
+  // 3.9.9 (review 6): if replies have never been fully checked on this computer, or not for over 30 days, the full
+  // 90-day reply read must finish first (it records every STOP); until then nothing is sent.
+  if (!checked || started - checked > 30 * 864e5) throw new RingRxError("RingRx replies are still being checked for STOP. Nothing was sent. Try again in a minute.", 'NO_STOP_CHECK');
+  const back = Math.max(10 * 60000, started - checked + 10 * 60000);
   const inbox = await inboxSince(pid, new Date(started - back).toISOString());
   if (!inbox && stale(pid, g0)) throw new RingRxError('Signed out of RingRx. Nothing was sent.', 'SIGNED_OUT');
   if (!inbox) throw new RingRxError("Couldn't check RingRx for a recent STOP reply, so nothing was sent. Try again in a moment.", 'NO_STOP_CHECK');

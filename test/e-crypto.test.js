@@ -52,5 +52,31 @@ fs.mkdirSync(path.join(dir, 'Cache'), { recursive: true }); fs.writeFileSync(pat
   // A damaged (tampered) file is locked, not read as empty.
   const f = path.join(dir, 'notes-maria.bin'), b = fs.readFileSync(f); b[b.length - 1] ^= 1; fs.writeFileSync(f, b);
   assert.strictEqual(store.raw.readSecure('notes-maria.bin', null), null); assert.ok(store.raw.lockedFiles().includes('notes-maria.bin'));
+  // 3.9.9 (review 6) ---------------------------------------------------------------
+  // C5: the key file is missing but files locked with a key exist: no new key; everything locked; nothing new saved.
+  fs.renameSync(path.join(dir, 'datakey.bin'), path.join(dir, 'datakey.away'));
+  store = fresh(); const r4 = await store.raw.unlock();
+  assert.ok(!r4.ok && r4.keyLocked && store.raw.keyState().keyMissing, JSON.stringify(r4));
+  assert.ok(!fs.existsSync(path.join(dir, 'datakey.bin')), 'no new key made');
+  assert.throws(() => store.raw.writeSecure('new2.bin', {}), /not saved/);
+  fs.renameSync(path.join(dir, 'datakey.away'), path.join(dir, 'datakey.bin'));
+  // C8: a start where the key won't open never deletes the upgrade backup, even 30+ days later.
+  { const mk = path.join(dir, 'encryption.json'), m = JSON.parse(fs.readFileSync(mk)); m.firstAt = m.cleanAt = new Date(Date.now() - 40 * 864e5).toISOString(); fs.writeFileSync(mk, JSON.stringify(m)); }
+  keyDenied = true; store = fresh(); await store.raw.unlock(); keyDenied = false;
+  assert.ok(fs.existsSync(path.join(dir, 'Encryption upgrade backup', 'notes-maria.bin')), 'backup kept while locked');
+  // C6: a file that was never opened this session and won't open is not written over.
+  store = fresh(); await store.raw.unlock();
+  fs.writeFileSync(path.join(dir, 'packet.bin'), Buffer.concat([Buffer.from('RFE3'), Buffer.alloc(40, 7)]));
+  assert.throws(() => store.raw.writeSecure('packet.bin', { x: 1 }), /locked/);
+  assert.ok(fs.readFileSync(path.join(dir, 'packet.bin')).subarray(4).equals(Buffer.alloc(40, 7)), 'original bytes kept');
+  // M2: a very old file with no header (old encryption) moves over too.
+  fs.writeFileSync(path.join(dir, 'ancient.bin'), enc(JSON.stringify({ old: true })));
+  // C7: if the moved copy doesn't check out, the original stays in place.
+  put('c7.bin', { keep: 'me' });
+  store = fresh(); const r5 = await store.raw.unlock();
+  assert.deepStrictEqual(store.raw.readSecure('ancient.bin', null), { old: true });
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'ancient.bin')).subarray(0, 4).toString(), 'RFE3');
+  assert.deepStrictEqual(store.raw.readSecure('c7.bin', null), { keep: 'me' });
+  assert.ok(!fs.readdirSync(dir).some((f) => f.endsWith('.mig')), 'no candidate files left');
   console.log('e-crypto OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

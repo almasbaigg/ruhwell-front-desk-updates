@@ -67,17 +67,31 @@ module.exports = function setup($) {
   const JOURNAL = 'sendjournal.bin';
   const journal = { get: () => { try { return store.raw.readSecure(JOURNAL, { ops: {} }) || { ops: {} }; } catch { return { ops: {} }; } },
     set: (j) => { try { store.raw.writeSecure(JOURNAL, j); return true; } catch { return false; } } };
+  // Moves a batch's unfinished recipients into the outbox for a person to check (never sent by themselves):
+  // "sending" may have gone out; "waiting" never went (3.9.9: these were dropped). True only once that is saved.
+  const outboxHas = (id) => { try { return outbox.list().some((x) => x.id === id); } catch { return false; } };
+  function keepUnfinished(opId, op, why) {
+    const list = (st) => (op.items || []).filter((x) => x.state === st);
+    const unsure = list('sending'), waiting = list('waiting');
+    const strip = ({ state, ...x }) => x;
+    if (unsure.length && !outboxHas(`jr-${opId}`)) outbox.addUncertain({ id: `jr-${opId}`, kind: 'text', label: why, to: unsure.length === 1 ? unsure[0].name : `${unsure.length} patients`,
+      payload: { items: unsure.map((x) => ({ ...strip(x), uncertainAt: new Date().toISOString() })) }, error: "Couldn't confirm this text went out. Check Sent before sending again." });
+    if (waiting.length && !outboxHas(`jw-${opId}`)) outbox.addUncertain({ id: `jw-${opId}`, kind: 'text', label: 'Not sent: the app closed first', to: waiting.length === 1 ? waiting[0].name : `${waiting.length} patients`,
+      payload: { items: waiting.map((x) => ({ ...strip(x), uncertainAt: new Date().toISOString() })) }, error: 'The app closed before these were sent. Nothing went to them; send again if still needed.' });
+    return (!unsure.length || outboxHas(`jr-${opId}`)) && (!waiting.length || outboxHas(`jw-${opId}`));
+  }
   function recoverJournal() {
+    if (store.raw.lockedFiles().includes(JOURNAL)) return;   // can't be read yet: tried again once it opens
     const j = journal.get(), ops = Object.entries(j.ops || {}); if (!ops.length) return;
+    let changed = false;
     for (const [opId, op] of ops) {
-      const unsure = (op.items || []).filter((x) => x.state === 'sending');
-      if (unsure.length) outbox.addUncertain({ id: `jr-${opId}`, kind: 'text', label: 'Sending when the app closed', to: unsure.length === 1 ? unsure[0].name : `${unsure.length} patients`,
-        payload: { items: unsure.map(({ state, ...x }) => ({ ...x, uncertainAt: new Date().toISOString() })) }, error: 'The app closed while this text was sending. Check Sent before sending again.' });
-      activity.add('RingRx', 'send-interrupted', { texts: unsure.length }, false);
+      try { if (keepUnfinished(opId, op, 'Sending when the app closed')) { delete j.ops[opId]; changed = true; activity.add('RingRx', 'send-interrupted', { texts: (op.items || []).filter((x) => x.state !== 'sent' && x.state !== 'failed').length }, false); } } catch {}
     }
-    journal.set({ ops: {} });
+    if (changed) journal.set(j);   // an op stays in the journal until its texts are safely in the outbox
   }
   app.whenReady().then(() => { try { recoverJournal(); } catch {} });
+  // Saved data that opens later (after "Try again") gets the same recovery (3.9.9).
+  if (store.raw.onOpened) store.raw.onOpened((names) => { if (names.includes(JOURNAL)) try { recoverJournal(); } catch {} });
   ipcMain.handle('send:batch', async (e, items, opId, opts) => {
     if (opId) { if (sendOps.has(opId)) return sendOps.get(opId); const p = sendBatch(e, items, opts); sendOps.set(opId, p); setTimeout(() => sendOps.delete(opId), 10 * 60000); return p; }
     return sendBatch(e, items, opts);
@@ -135,7 +149,8 @@ module.exports = function setup($) {
         const hours = () => { if (opts.respectQuiet && !outbox.allowed()) throw Object.assign(new Error('Held for sending hours'), { code: 'HELD' }); };
         may(); hours();
         // Checked again right before RingRx gets it: sign-in and the history read can take a while.
-        const right = () => { may(); hours(); if (opts.journal) jmark(opts.journal, items, i, 'sending'); };
+        // Written down before it goes; if that can't be saved, nothing is sent (3.9.9).
+        const right = () => { may(); hours(); if (opts.journal && !jmark(opts.journal, items, i, 'sending')) throw Object.assign(new Error("Couldn't save a note of this send first, so nothing was sent."), { code: 'JOURNAL' }); };
         try { await ringrx.sendSms(id, it.phone, it.message, right); }
         catch (err) {
           if (err.code !== 'RETRY') throw err;
@@ -156,15 +171,20 @@ module.exports = function setup($) {
       try { comms.bust(); } catch {}
       results.push(res);
       progress({ done: i + 1, total: items.length, last: res });
-      if (res.code === 'SIGNED_OUT' || res.code === 'LOCKED' || res.code === 'NO_STOP_CHECK' || (opts.stopIf && opts.stopIf())) break;
+      if (res.code === 'SIGNED_OUT' || res.code === 'LOCKED' || res.code === 'NO_STOP_CHECK' || res.code === 'JOURNAL' || (opts.stopIf && opts.stopIf())) break;
       if (i < items.length - 1) await new Promise((r) => setTimeout(r, 1500));
     }
-    if (opts.journal) { const j = journal.get(); delete (j.ops || {})[opts.journal]; journal.set(j); }   // finished: nothing left to recover
+    // Finished: a text that may have gone out ("not sure") moves to the outbox to be checked, and only then does the
+    // journal entry go (3.9.9: it was deleted, so a "not sure" text was forgotten).
+    if (opts.journal) { const j = journal.get(), op = (j.ops || {})[opts.journal];
+      if (op) { op.items.forEach((x) => { if (x.state === 'waiting') x.state = 'skipped'; });
+        let kept = false; try { kept = keepUnfinished(opts.journal, op, 'Not sure it went out'); } catch {}
+        if (kept) { delete j.ops[opts.journal]; journal.set(j); } } }
     return results;
   }
   function jmark(id, items, i, state) {
     const j = journal.get(); j.ops = j.ops || {};
     const op = j.ops[id] || (j.ops[id] = { at: new Date().toISOString(), items: items.map((x) => ({ phone: x.phone, name: x.name, key: x.key || null, message: x.message, templateName: x.templateName, state: 'waiting' })) });
-    if (op.items[i]) op.items[i].state = state; journal.set(j);
+    if (op.items[i]) op.items[i].state = state; return journal.set(j);
   }
 };

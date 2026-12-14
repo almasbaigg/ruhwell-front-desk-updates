@@ -3,7 +3,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const today = R('renderer/js/today.js'), data = R('renderer/js/today-data.js'), lanes = R('renderer/js/today-lanes.js'), core = R('renderer/js/core.js');
 // Visit briefings use only sure matches: a shared number or a shared name adds nothing.
-assert.ok(/phoneN: \{\}, nameN: \{\}/.test(core) && /idx\.phoneN\[d0\] \|\| 0\) <= 1/.test(today) && /nameSure && it\.sec === 'rx'/.test(today));
+assert.ok(/phoneN: \{\}, nameN: \{\}/.test(core) && /idx\.phoneN\[d0\] === 1 && own\(idx\.byPhone\[d0\]\)/.test(today) && /nameSure && it\.sec === 'rx'/.test(today));
 // A To-send row goes only after "done" is saved; only the newest refresh paints; focus is kept.
 assert.ok(/const ok = await markTodayDone\(it, e\.currentTarget, r\); if \(!ok\) return;/.test(today));
 assert.ok(/if \(seq !== loadToday\.seq\) return;/.test(data) && /function morphLanesNow/.test(lanes));

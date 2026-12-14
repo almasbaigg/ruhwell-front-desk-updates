@@ -56,7 +56,7 @@ const ENC = Buffer.from('RFE1'), ENC3 = Buffer.from('RFE3'), DEV = Buffer.from('
 const KEYFILE = 'datakey.bin', MARK = 'encryption.json', UPBAK = 'Encryption upgrade backup';
 const locked = new Set();
 const devMode = () => !app.isPackaged;   // tests and development only: no OS keychain there
-let dataKey = null, keyLocked = false;
+let dataKey = null, keyLocked = false, keyMissing = false;
 const syncOld = () => typeof safeStorage.decryptString === 'function';   // gone in Electron 46
 function seal(text) {
   const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', dataKey, iv);
@@ -85,7 +85,7 @@ function readSecure(name, fallback) {
       catch { text = buf.toString('utf8'); }
     }
     const v = JSON.parse(text);
-    locked.delete(name);
+    locked.delete(name); verified.add(name);
     return v;
   } catch (e) {
     locked.add(name);
@@ -98,8 +98,12 @@ function peekSecure(name) {
   if (!was) locked.delete(name);
   return { exists: fs.existsSync(file(name)), ok };
 }
+const verified = new Set();   // files that opened (or were written) this session
 function writeSecure(name, data) {
   writes++;
+  // 3.9.9 (review 6): a file that exists but hasn't been opened yet this session is opened first; one that won't
+  // open is locked and never written over (before, only a file that had been read was protected).
+  if (!verified.has(name) && !locked.has(name) && fs.existsSync(file(name))) readSecure(name, undefined);
   if (locked.has(name)) throw Object.assign(new Error(`Saved data (${name}) is locked, not overwriting it.`), { code: 'LOCKED' });
   const text = JSON.stringify(data);
   let out;
@@ -109,7 +113,7 @@ function writeSecure(name, data) {
   else if (!keyLocked && !fs.existsSync(file(KEYFILE)) && syncOld() && safeStorage.isEncryptionAvailable()) out = Buffer.concat([ENC, safeStorage.encryptString(text)]);
   else if (devMode() && !keyLocked) out = Buffer.concat([DEV, Buffer.from(text, 'utf8')]);
   else throw Object.assign(new Error('Encryption is not available, so patient data was not saved.'), { code: 'NOENC' });
-  atomicWrite(file(name), out, 0o600);
+  atomicWrite(file(name), out, 0o600); verified.add(name);
 }
 // Unlock at start-up, before anything reads saved data (main.js makes app.whenReady wait for this).
 // A key file that exists but can't be opened is never replaced: everything stays locked until it opens.
@@ -126,6 +130,9 @@ async function loadKey() {
       return true;
     } catch { keyLocked = true; return false; }
   }
+  // 3.9.9 (review 6): no key file but files locked with a key: the key file is missing (partial copy or restore).
+  // A new key would never open them, so everything stays locked and nothing new is saved until the key is back.
+  if (scan(ENC3).length) { keyLocked = true; keyMissing = true; return false; }
   const k = crypto.randomBytes(32), enc = await safeStorage.encryptStringAsync(k.toString('base64'));
   const back = await safeStorage.decryptStringAsync(enc);   // check it opens before using it
   if (Buffer.from(back.result, 'base64').compare(k) !== 0) throw new Error('key check failed');
@@ -133,28 +140,43 @@ async function loadKey() {
 }
 // Older files ("RFE1") move to the new format once. Each is checked after writing; any that fails stays as it was.
 const SKIP = new Set(['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'Local Storage', 'Session Storage', 'IndexedDB', 'Service Worker', 'blob_storage', 'Partitions', 'Network', 'Shared Dictionary', 'Crashpad', 'WebStorage', 'shared_proto_db', 'VideoDecodeStats', 'databases', UPBAK]);
-function oldFiles(rel = '', out = []) {
+// Files by their first 4 bytes. want: a header, or 'legacy' for our own .bin files with no known header (very old saves).
+const KNOWN = [ENC, ENC3, DEV];
+function scan(want, rel = '', out = []) {
   let ents = []; try { ents = fs.readdirSync(file(rel), { withFileTypes: true }); } catch { return out; }
   for (const e of ents) {
     const r = rel ? path.join(rel, e.name) : e.name;
-    if (e.isDirectory()) { if (!SKIP.has(e.name) && r.split(path.sep).length < 4) oldFiles(r, out); continue; }
-    if (!e.isFile() || e.name === KEYFILE) continue;
-    try { const fd = fs.openSync(file(r), 'r'), h = Buffer.alloc(4); fs.readSync(fd, h, 0, 4, 0); fs.closeSync(fd); if (h.equals(ENC)) out.push(r); } catch {}
+    if (e.isDirectory()) { if (!SKIP.has(e.name) && r.split(path.sep).length < 4) scan(want, r, out); continue; }
+    if (!e.isFile() || e.name === KEYFILE || /\.tmp-|\.mig$/.test(e.name)) continue;
+    try { const fd = fs.openSync(file(r), 'r'), h = Buffer.alloc(4), n = fs.readSync(fd, h, 0, 4, 0); fs.closeSync(fd);
+      if (want === 'legacy' ? (n === 4 && e.name.endsWith('.bin') && !KNOWN.some((k) => h.equals(k))) : h.equals(want)) out.push(r); } catch {}
   }
   return out;
 }
+// 3.9.9 (review 6): the new copy is written next to the file and checked before it takes the file's place; if the
+// file in place then doesn't check out, the original comes back from the upgrade backup. Very old files with no
+// header (and plain ones) are moved too, so nothing depends on the old calls once Electron 46 removes them.
+async function oldText(buf, legacy) {
+  if (!legacy) return (await safeStorage.decryptStringAsync(buf.subarray(4))).result;
+  try { const t = (await safeStorage.decryptStringAsync(buf)).result; JSON.parse(t); return t; } catch {}
+  return buf.toString('utf8');   // plain (unencrypted) old file
+}
 async function migrate() {
   const res = { moved: 0, failed: 0 };
-  for (const rel of oldFiles()) {
+  const todo = [...scan(ENC).map((r) => [r, false]), ...scan('legacy').map((r) => [r, true])];
+  for (const [rel, legacy] of todo) {
+    const f = file(rel), cand = `${f}.mig`, bak = path.join(dir(), UPBAK, rel);
     try {
-      const buf = fs.readFileSync(file(rel)), r = await safeStorage.decryptStringAsync(buf.subarray(4)), text = r.result;
+      const buf = fs.readFileSync(f), text = await oldText(buf, legacy);
       JSON.parse(text);   // must be real saved data
-      const bak = path.join(dir(), UPBAK, rel);
-      if (!fs.existsSync(bak)) { fs.mkdirSync(path.dirname(bak), { recursive: true }); fs.copyFileSync(file(rel), bak); }
-      const out = seal(text); atomicWrite(file(rel), out, 0o600);
-      if (open3(fs.readFileSync(file(rel))) !== text) throw new Error('check failed');
+      if (!fs.existsSync(bak)) { fs.mkdirSync(path.dirname(bak), { recursive: true }); fs.copyFileSync(f, bak); }
+      if (!fs.readFileSync(bak).equals(buf)) throw new Error('backup differs');
+      atomicWrite(cand, seal(text), 0o600);
+      if (open3(fs.readFileSync(cand)) !== text) throw new Error('check failed');
+      fs.renameSync(cand, f);
+      if (open3(fs.readFileSync(f)) !== text) { fs.copyFileSync(bak, f); throw new Error('check failed after move'); }
       locked.delete(rel); res.moved++;
-    } catch { res.failed++; }
+    } catch { res.failed++; try { fs.unlinkSync(cand); } catch {} }
   }
   return res;
 }
@@ -167,9 +189,12 @@ async function unlock() {
     // Anything read before the key was open (and so marked locked) is read again now.
     if (ok) retryLocked();
     const m = readPlain(MARK, {});
-    writePlain(MARK, { v: 3, firstAt: m.firstAt || new Date().toISOString(), at: new Date().toISOString(), moved: (m.moved || 0) + res.moved, failed: res.failed, keyLocked });
-    // The upgrade backup goes after 30 days, once nothing failed.
-    if (!res.failed && m.firstAt && Date.now() - Date.parse(m.firstAt) > 30 * 864e5) { try { fs.rmSync(path.join(dir(), UPBAK), { recursive: true, force: true }); } catch {} }
+    // The 30 days count from the first start where everything moved over with the key open (3.9.9: a start where the
+    // Keychain said no counted as "nothing failed" and could delete the backup).
+    const clean = ok && !res.failed && !scan(ENC).length && !scan('legacy').length;
+    const cleanAt = clean ? (m.cleanAt || new Date().toISOString()) : null;
+    writePlain(MARK, { v: 3, firstAt: m.firstAt || new Date().toISOString(), cleanAt, at: new Date().toISOString(), moved: (m.moved || 0) + res.moved, failed: res.failed, keyLocked, keyMissing });
+    if (clean && m.cleanAt && Date.now() - Date.parse(m.cleanAt) > 30 * 864e5) { try { fs.rmSync(path.join(dir(), UPBAK), { recursive: true, force: true }); } catch {} }
     unlockResult = { ok, keyLocked, ...res };
   } catch (e) { unlockResult = { ok: false, keyLocked: !dataKey && fs.existsSync(file(KEYFILE)), error: String(e && e.message || e) }; }
   return unlockResult;
@@ -178,7 +203,9 @@ async function unlock() {
 const lockedFiles = () => [...locked];
 // Try every locked file again, one by one. A file is unlocked only when it actually opened (readSecure does that),
 // never by clearing the list; returns the names that opened, so the app can reload them before saving anything.
-const retryLocked = () => { const opened = []; for (const n of [...locked]) { readSecure(n, null); if (!locked.has(n)) opened.push(n); } return opened; };
+const openedFns = [];
+const onOpened = (fn) => openedFns.push(fn);   // told which files opened after being locked (3.9.9: to finish work that waited on them)
+const retryLocked = () => { const opened = []; for (const n of [...locked]) { readSecure(n, null); if (!locked.has(n)) opened.push(n); } if (opened.length) for (const f of openedFns) { try { f(opened); } catch {} } return opened; };
 // "Try again" after the Keychain said no: open the key again (async), then the files.
 async function retryKey() { const before = [...locked]; if (!dataKey) { unlockResult = null; await unlock(); } retryLocked(); return before.filter((n) => !locked.has(n)); }
 
@@ -464,6 +491,6 @@ module.exports = {
     set: (v) => writeSecure('inbound.bin', v),
   },
   // Raw access for backup/restore.
-  raw: { version: () => writes, readSecure, peekSecure, writeSecure, readPlain, writePlain, file, lockedFiles, retryLocked, retryKey, unlock, keyState: () => ({ key: !!dataKey, keyLocked }) },
+  raw: { version: () => writes, readSecure, peekSecure, writeSecure, readPlain, writePlain, file, lockedFiles, retryLocked, retryKey, unlock, onOpened, keyState: () => ({ key: !!dataKey, keyLocked, keyMissing }) },
   DEFAULT_TEMPLATES,
 };

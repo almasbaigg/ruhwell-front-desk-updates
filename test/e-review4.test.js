@@ -20,6 +20,8 @@ const json = (d, status = 200) => ({ ok: status < 400, status, text: async () =>
     return json([]); };
   await assert.rejects(rr.sendSms('p1', '5125550123', 'hi'), (e) => e.code === 'NO_STOP_CHECK');
   assert.strictEqual(posted, 0, 'no inbox read, no send');
+  // 3.9.9: replies checked 3 days ago (the Mac was asleep since): the check reaches back that far.
+  store.inbound.set({ ...store.inbound.get(), stopCheckedAt: new Date(Date.now() - 3 * 864e5).toISOString() });
   // C2: a STOP from two days ago (Mac asleep, never processed) is found: the check reaches back past 10 minutes.
   const twoDays = new Date(Date.now() - 2 * 864e5).toISOString();
   let since = null;
