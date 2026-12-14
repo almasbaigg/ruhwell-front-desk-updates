@@ -18,6 +18,31 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
+## 3.10.0 (released Dec 14)
+Review 7 (ChatGPT, Dec 14; each finding checked against the code; tests e-review7, v3100) and Almas's go-ahead ("go for 3.10 and release").
+Steadier:
+- Messages: a refresh of the open conversation keeps the reply box itself, so letters typed while it loads, the cursor and the selection stay (letters typed during a refresh could vanish).
+- Drafts are kept per conversation: switch to another and back, and what you typed is still there until it's sent.
+- Only the newest Messages read fills the list (a slow older one could put rows back).
+- Wrap Up never says "all caught up" if Scheduled or part of Today couldn't be read, or tomorrow's schedule hasn't loaded; it says which. Opened from the evening pop-up, it waits for Today instead of a fixed delay.
+- Today: each source stands alone. One that fails keeps its last good answer and is named in Wrap Up; the rest still updates.
+- Quick Capture adds one task per Return (holding Return could add two).
+- Moving old saved files: the original comes back on any failed check after the move (one kind of failure skipped it).
+- Outbox counts come from one read (was six reads of the same file per change).
+Look:
+- Welcome greeting is white on teal again (a general heading colour made it dark).
+- Messages tabs: one highlight (two slid at once).
+- Switches: whole-pixel 2 px inset, 160 ms glide, keyboard focus ring. Tabs glide under labels that stay still.
+- Wording: "Select a conversation/email/fax", "Delivery unconfirmed", "Send Feedback". Wrap Up: "You're all caught up" / "Still checking" / "Before you go". Fax reader empty state uses a fax icon.
+New:
+- Done & Next in a conversation: marks it done (with Undo) and opens the next one waiting for a reply, in the order shown. Never sends.
+- "Follow up tomorrow if no reply" in the reply box (the same checklist reminder as the send window; it checks itself off when they reply).
+- Today's visit line says how long until the next visit and how many quick ones fit.
+Not taken from review 7 (with reason):
+- Colder wording ("7 items remaining", "deferred twice", no "Working late, Maria?"): keeps Ruhwell's warmer voice.
+- Patient side panel in conversations: a bigger build; needs the strict patient matching from 3.9.9 first. On the open list.
+- More file splits (shell, core, emails, settings, sync, texts): next cleanup build, one at a time with a test per seam.
+
 ## 3.9.9 (released Dec 14)
 Almas's test notes (Dec 14) and review 6 (ChatGPT, Dec 14; each checked against the code; tests e-crypto, e-sending, e-review4, v399).
 From testing:
