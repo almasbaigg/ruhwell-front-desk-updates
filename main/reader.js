@@ -24,6 +24,8 @@ module.exports = function setup($) {
   }
   async function pump() {
     if (rx.busy) return;
+    // Hold RxNT reads while someone is signing in to RxNT (3.9.5); they carry on right after.
+    if (rxnt.manualActive(pid()) && (rx.high.length || rx.low.length)) { clearTimeout(rx.holdT); rx.holdT = setTimeout(pump, 2000); return; }
     const next = rx.high.shift() || rx.low.shift();
     if (!next) return;
     rx.busy = true; rx.current = next.priority;

@@ -306,6 +306,8 @@ ipcMain.handle('checklist:remove', (_e, id) => checklist.remove(pid(), id));
 const { refreshRx, openRxntIn, RX_URLS } = require('./main/prescriptions')({ checklist, diag, inapp, ipcMain, notify, pid, ringrx, rxnt, rxtasks, send, session, shell, showWindow, store, watcher, get runPart() { return runPart; }, get win() { return win; }, get syncStatus() { return syncStatus; } });   // Prescriptions: RxNT To-Do/prescription reads, waiting alerts, the portal-message learning step, and checklist reminders.
 
 ipcMain.handle('rxnt:signin', async () => {
+  // The hidden reader window may be sitting on RxNT's sign-in page; close it so only one sign-in is going on.
+  if (!rx.busy && rx.win && !rx.win.isDestroyed()) { rx.win.destroy(); rx.win = null; }
   const ok = await rxnt.signIn(pid(), win);
   activity.add('RxNT', 'sign-in', {}, !!ok);
   diag('rxnt', ok ? 'signed in' : 'sign-in not finished');

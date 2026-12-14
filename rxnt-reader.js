@@ -565,6 +565,9 @@ function signIn(pid, parent) {
 }
 
 async function status(pid) {
+  // While the person is signing in, nothing else touches RxNT (3.9.5): a background check loading RxNT pages, or
+  // rewriting its cookies, in the middle of a sign-in can send the sign-in page round in a loop.
+  if (manual[pid]) return { connected: false, unknown: true };
   const win = makeWindow(pid, false);
   try {
     await win.loadURL(SCHEDULER).catch(() => {});
@@ -1060,6 +1063,7 @@ function abortPending() { if (rxAbort) rxAbort({ error: 'cancelled' }); if (rxWi
    restart or update signed you out. We keep them as saved cookies instead, and ping RxNT's own
    keep-alive page so the session doesn't time out between syncs. Signing out in Settings clears them. */
 async function keepSignedIn(pid) {
+  if (manual[pid]) return;
   const ses = session.fromPartition(partitionFor(pid));
   try {
     const cookies = await ses.cookies.get({});
@@ -1075,6 +1079,7 @@ async function keepSignedIn(pid) {
   } catch {}
 }
 async function ping(pid) {
+  if (manual[pid]) return;
   try { await session.fromPartition(partitionFor(pid)).fetch('https://app2.rxnt.com/ehrv8/SessionAlive.aspx', { cache: 'no-store', signal: AbortSignal.timeout(20000) }); } catch {}
 }
 
