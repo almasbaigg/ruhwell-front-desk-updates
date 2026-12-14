@@ -303,73 +303,7 @@ ipcMain.handle('notes:pin', (_e, day, on) => checklist.notes.pin(pid(), day, on)
 ipcMain.handle('notes:search', (_e, q) => checklist.notes.search(pid(), q));
 ipcMain.handle('checklist:toggle', (_e, id) => checklist.toggle(pid(), id));
 ipcMain.handle('checklist:remove', (_e, id) => checklist.remove(pid(), id));
-ipcMain.handle('rx:list', () => rxtasks.list());
-ipcMain.handle('rx:refresh', async () => { await runPart('rx', 'manual'); return rxtasks.list(); });
-// "Open in RxNT": inside the app, already signed in (the app's own RxNT session).
-const RX_URLS = { todo: 'https://app2.rxnt.com/ehrv9/dashboard', billing: 'https://app2.rxnt.com/BillingV2/#/', messages: 'https://app2.rxnt.com/dashboard/', unsigned: 'https://app2.rxnt.com/ehrv9/legacy/prescriberDashboard#/dashboard/encounters/unsigned' };
-const openRxntIn = (url) => { watchMsgCalls(); return inapp.open('rxnt', rxnt.partitionFor(pid()), url, win) || shell.openExternal(url); };
-// Learning step for "start a new portal message": while RxNT is open in the app, note which address RxNT's own page
-// calls when a message is sent, and the names of the fields it sends. Never values, never text: address + field names.
-const msgWatched = new Set();
-function watchMsgCalls() {
-  const part = rxnt.partitionFor(pid()); if (msgWatched.has(part)) return; msgWatched.add(part);
-  const keys = (o, pre = '', out = []) => { if (o && typeof o === 'object' && !Array.isArray(o)) for (const [k, v] of Object.entries(o)) { if (!/^[\w$-]{1,40}$/.test(k)) continue; out.push(pre + k); if (out.length < 40 && v && typeof v === 'object' && !Array.isArray(v) && pre.split('.').length < 3) keys(v, pre + k + '.', out); } return out; };
-  session.fromPartition(part).webRequest.onBeforeRequest({ urls: ['https://messaging.rxnt.com/*'] }, (d, cb) => {
-    try {
-      if (/^(POST|PUT|PATCH)$/.test(d.method)) {
-        const u = new URL(d.url), where = u.pathname.replace(/\/[0-9a-f-]{6,}(?=\/|$)/gi, '/:id').replace(/\/\d+(?=\/|$)/g, '/:n').slice(0, 120);
-        let fields = '';
-        try { const raw = (d.uploadData || []).map((x) => (x.bytes ? x.bytes.toString('utf8') : '')).join(''); fields = keys(JSON.parse(raw)).join(',').slice(0, 300); } catch { fields = (d.uploadData || []).length ? 'not-json' : 'none'; }
-        diag('rxnt', 'msg call', { method: d.method, where, fields });
-      }
-    } catch {}
-    cb({});
-  });
-}
-ipcMain.handle('rx:open', (_e, where) => openRxntIn(RX_URLS[where] || RX_URLS.todo));
-async function refreshRx() {
-  if (!store.settings.get().rxntConnected?.[pid()]) return { skipped: 'RxNT not connected' };
-  // Its own hidden window, so prescriptions never hold up or reset the schedule reader.
-  const r = await rxtasks.refresh(() => rxnt.readPendingOnce(pid()));
-  rxWaitingAlerts();
-  send('sync', syncStatus());
-  return r;
-}
-// Prescriptions are time-sensitive: once one has waited an hour during office hours, alert (once per item).
-// Texts say only how many are waiting, never a name or a drug.
-function rxWaitingAlerts() {
-  if (!watcher.officeHours()) return;
-  // Which ones were already alerted is saved as a one-way hash (this file isn't encrypted, so no names or drugs in it);
-  // older readable keys are converted the first time through.
-  const hk = (x) => require('crypto').createHash('sha256').update(x).digest('hex').slice(0, 20);
-  const st = store.syncState.get(), seen = {};
-  for (const [k, t] of Object.entries(st.rxAlerted || {})) seen[k.includes('|') ? hk(k) : k] = t;
-  const key = (i) => hk(`${i.kind}|${i.patient}|${i.med || ''}|${i.at || ''}`);
-  // A failed send counts even when RxNT only gave a number (no row with a time).
-  const due = rxtasks.list().items.filter((i) => ['pending', 'refill', 'failed'].includes(i.kind) && (i.kind === 'failed' || (i.at && Date.now() - new Date(i.at) >= 36e5)));
-  const fresh = due.filter((i) => !seen[key(i)]);
-  if (!fresh.length) { if (Object.keys(st.rxAlerted || {}).some((k) => k.includes('|'))) store.syncState.set({ rxAlerted: seen }); return; }
-  fresh.forEach((i) => { seen[key(i)] = Date.now(); });
-  for (const k of Object.keys(seen)) if (Date.now() - seen[k] > 14 * 864e5) delete seen[k];
-  store.syncState.set({ rxAlerted: seen });
-  const c2 = fresh.filter((i) => rxtasks.needsPhysician(i));
-  const text = c2.length ? `${fresh.length} prescription${fresh.length > 1 ? 's' : ''} waiting (${c2.length} Schedule II, needs Dr. Baig)` : `${fresh.length} prescription${fresh.length > 1 ? 's' : ''} waiting over an hour`;
-  watcher.deliver([{ kind: 'rx', text }]);
-}
-// Checklist reminders: desktop notification, and a text if chosen. Texts never include the task wording (it may name a patient).
-setInterval(() => {
-  if (!pid()) return;
-  const hits = checklist.dueNow(pid()); if (!hits.length) return;
-  const pref = { desk: true, text: false, ...((store.settings.get().alertPrefs || {}).task || {}) };
-  for (const i of hits) {
-    if (pref.desk) notify('Reminder', 'A checklist reminder is due.', () => { showWindow(); send('nav', 'today'); });
-    if (pref.text) {
-      const at = new Date(i.due).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      ringrx.alertNumber(pid()).then((to) => to && ringrx.sendSms(pid(), to, `Ruhwell Front Desk: a checklist reminder is due (${at}).`)).catch(() => {});
-    }
-  }
-  send('checklist-updated', true);
-}, 30000);
+const { refreshRx, openRxntIn, RX_URLS } = require('./main/prescriptions')({ checklist, diag, inapp, ipcMain, notify, pid, ringrx, rxnt, rxtasks, send, session, shell, showWindow, store, watcher, get runPart() { return runPart; }, get win() { return win; }, get syncStatus() { return syncStatus; } });   // Prescriptions: RxNT To-Do/prescription reads, waiting alerts, the portal-message learning step, and checklist reminders.
 
 ipcMain.handle('rxnt:signin', async () => {
   const ok = await rxnt.signIn(pid(), win);
@@ -438,60 +372,7 @@ ipcMain.handle('comms:vmPlayFailed', (_e, why) => { activity.add('RingRx', 'voic
 ipcMain.handle('comms:spamReview', () => { const c = store.callbacks.get(), r = c.spamReview || []; if (r.length) { c.spamReview = []; store.callbacks.set(c); } return r; });
 ipcMain.handle('comms:heard', (_e, id, on, vmId) => { on === false ? comms.unmarkHeard(String(id)) : comms.markHeard(String(id)); send('sync', syncStatus()); if (on !== false && vmId) ringrxRead([String(vmId)]); return true; });
 ipcMain.handle('comms:unseen', (_e, phone) => { comms.unmarkSeen(d10(phone)); send('sync', syncStatus()); return true; });
-ipcMain.handle('activity:list', (_e, f) => activity.list(f || {}));
-// History screen: every recorded action in one list (activity log + sent texts/emails + schedule changes seen),
-// with a category each. Stays on this computer.
-ipcMain.handle('history:all', (_e, { days } = {}) => {
-  const since = days ? Date.now() - days * 864e5 : 0, out = [];
-  const CAT = (x) => /^fax/.test(x.type) ? 'Faxes' : x.type === 'email-sent' ? 'Emails' : /sign|key-loaded|signed-out/.test(x.type) ? 'Sign-ins' : x.type === 'settings-changed' ? 'Settings' : x.type === 'patient-edited' ? 'Patients' : /task/.test(x.type) ? 'Tasks' : /call-done|voicemail/.test(x.type) ? 'Calls' : x.type === 'text-done' || x.type === 'mark-read' ? 'Texts' : x.type === 'sync' ? 'Sync' : x.type === 'update' || x.type === 'error' ? 'App' : x.source || 'App';
-  const LABEL = { 'fax-filed': 'Fax saved to chart', 'fax-received': 'Fax received', 'fax-marked': 'Fax sorted', 'fax-download': 'Fax downloaded', 'fax-saved': 'Fax saved as PDF', 'email-sent': 'Email sent', 'sign-in': 'Signed in', 'auto-sign-in': 'Signed in automatically', 'signed-out': 'Signed out', 'settings-changed': 'Settings changed', 'patient-edited': 'Patient edited', 'task-added': 'Task added', 'call-done': 'Call marked done', 'text-done': 'Text marked done', 'voicemail-play': 'Voicemail played', 'mark-read': 'Marked read', sync: 'Synced', update: 'App updated', error: 'Error', 'key-loaded': 'Gmail key loaded' };
-  // "App" entries are things the app did on its own (syncs, automatic sign-ins, read receipts, downloads); hidden unless asked for.
-  const SYS = new Set(['sync', 'auto-sign-in', 'key-loaded', 'mark-read', 'fax-received', 'fax-download', 'error', 'update', 'diagnostics-sent', 'history-export', 'signed-out', 'scheduled']);
-  const PLAIN = { waiting: (v) => `${v} not marked read in RingRx yet (will retry)`, part: (v) => ({ rx: 'Prescriptions', gmail: 'Email', faxes: 'Faxes', comms: 'Texts and calls', schedule: 'Schedule', portal: 'RxNT messages', patients: 'Patient list' })[v] || v, manual: () => 'Started by hand' };
-  const LABEL2 = { 'mark-read': "Couldn't mark texts read", 'marked-spam': 'Marked as spam', 'not-spam': 'Not spam', 'diagnostics-sent': 'Diagnostics sent', 'history-export': 'Activity Log exported', scheduled: 'Text scheduled' };
-  try { for (const x of activity.list({})) { if (new Date(x.at) < since) continue; const { at, source, type, ok, who, ...rest } = x;
-    const detail = {}; for (const [k, v] of Object.entries(rest)) { if (v === '' || v == null) continue; detail[k] = PLAIN[k] ? PLAIN[k](v) : v; }
-    out.push({ at, cat: CAT(x), type, sys: SYS.has(type), title: `${LABEL2[type] || LABEL[type] || type} · ${source}`, ok, who: who || '', detail }); } } catch {}
-  try { for (const h of store.log.all()) { if (new Date(h.at) < since) continue; const email = /email/i.test(h.template || '') || h.email; out.push({ at: h.at, cat: email ? 'Emails' : /review/i.test(h.template || '') ? 'Reviews' : 'Texts', title: `${email ? 'Email' : 'Text'} ${h.ok ? 'sent' : 'not sent'} · ${h.template || 'Message'}`, ok: h.ok !== false, who: h.by || '', detail: { to: h.name || '', number: h.phone || '', message: h.message || '', error: h.error || '' } }); } } catch {}
-  try { for (const a of (store.watchState.get().alerts || [])) { if (new Date(a.at || 0) < since || !a.appt) continue; out.push({ at: a.at, cat: 'Schedule', title: ({ new: 'New visit booked', cancelled: 'Visit cancelled', noshow: 'No-show', rescheduled: 'Visit moved', checkin: 'Patient checked in', backon: 'Visit back on', rebooked: 'Visit rebooked', correction: 'Schedule corrected', status: 'Visit status changed' })[a.kind] || `Schedule: ${a.kind}`, ok: true, who: '', detail: { patient: `${a.appt.first || ''} ${a.appt.last || ''}`.trim(), visit: a.appt.start || '' } }); } } catch {}
-  return out.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0)).slice(0, 5000);
-});
-ipcMain.handle('history:export', async (_e, rows) => {
-  const r = await dialog.showSaveDialog(win, { title: 'Export Activity Log', defaultPath: `Ruhwell Activity Log ${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: 'Spreadsheet (CSV)', extensions: ['csv'] }] });
-  if (r.canceled || !r.filePath) return { canceled: true };
-  const q = (v) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const keys = [...new Set((rows || []).flatMap((x) => Object.keys(x.detail || {})))];
-  const lines = [['Date', 'Time', 'Category', 'Action', 'Result', 'By', ...keys].map(q).join(',')];
-  for (const x of rows || []) { const d = new Date(x.at); lines.push([d.toLocaleDateString(), d.toLocaleTimeString(), x.cat, x.title, x.ok ? 'OK' : 'Failed', x.who, ...keys.map((k) => (x.detail || {})[k])].map(q).join(',')); }
-  fs.writeFileSync(r.filePath, lines.join('\r\n'));
-  activity.add('App', 'history-export', { rows: (rows || []).length });
-  return { ok: true, path: r.filePath };
-});
-ipcMain.handle('activity:export', async (_e, f) => {
-  const rows = activity.list(f || {});
-  const r = await dialog.showSaveDialog(win, { title: 'Export activity log', defaultPath: `Ruhwell activity ${new Date().toISOString().slice(0, 10)}.csv`, filters: [{ name: 'CSV', extensions: ['csv'] }] });
-  if (r.canceled || !r.filePath) return { canceled: true };
-  require('fs').writeFileSync(r.filePath, activity.csv(rows)); return { ok: true, n: rows.length };
-});
-ipcMain.handle('ringrx:openPortal', (_e, page) => shell.openExternal('https://portal.ringrx.com/' + ({ contacts: 'contacts', block: 'my-phone' }[page] || '')));
-ipcMain.handle('alerts:test', async (_e, typed) => {
-  // A typed number is used for this one test only; saving it stays with Save.
-  const d = String(typed || '').replace(/\D/g, ''), to = d.length === 10 ? d : await ringrx.alertNumber(pid());
-  if (!to) return { error: 'Add a number first.' };
-  try { await ringrx.sendSms(pid(), to, 'Ruhwell Front Desk: alert texts are working.'); return { ok: true }; } catch (e) { return { error: e.message }; }
-});
-ipcMain.handle('watch:check', () => runPart('schedule', 'manual'));   // shared with the timer and Sync now
-ipcMain.handle('watch:alerts', () => watcher.alerts());
-ipcMain.handle('track:get', () => { try { tracking.backfill(watcher.alerts()); tracking.reconcile((store.watchState.get() || {}).snapshot); } catch {} return tracking.get(); });
-ipcMain.handle('track:update', (_e, kind, id, patch) => tracking.update(kind, id, patch));
-ipcMain.handle('watch:read', () => { watcher.markRead(); return true; });
-ipcMain.handle('watch:handle', (_e, id, on) => { watcher.handle(id, on !== false); return true; });
-// Undo for "Done" on Today: t:/c:/p: are texts, calls, portal messages; a: is a schedule alert.
-ipcMain.handle('undo:done', (_e, key) => {
-  const [kind, ...rest] = String(key || '').split(':'), id = rest.join(':');
-  if (kind === 'a') watcher.handle(id, false); else if (['t', 'c', 'p'].includes(kind)) comms.unmarkDone(kind, id);
-  send('sync', syncStatus()); return true;
-});
+require('./main/history')({ activity, comms, dialog, fs, ipcMain, pid, ringrx, send, shell, store, tracking, watcher, get win() { return win; }, get runPart() { return runPart; }, get syncStatus() { return syncStatus; } });   // History screen and activity log: the combined list, exports, test alerts, tracking lists and Undo for Done.
 
 const { runPart, syncStatus, accountHealth, busyNow, syncSoon, RUN, sourceOn, syncDue, restartRxntReads, syncPatientsNow, fails, lastErr, lastSync, isDozing, recentMacInput, runGen } = require('./main/sync')({ activity, app, backups, comms, dayCache, diag, faxes, ipcMain, isMac, mail, net, outbox, pid, powerMonitor, powerSaveBlocker, refreshRx, ringrx, rx, rxQueue, rxnt, rxntSignedOut, rxtasks, send, store, userOut, watcher, ymd, get portalNow() { return portalNow; }, get syncComms() { return syncComms; }, get refreshPortal() { return refreshPortal; }, get syncFaxes() { return syncFaxes; }, get rxntNeeds() { return rxntNeeds; }, get faxCodeWaiting() { return faxCodeWaiting; } });   // Sync planner: what to read when (schedule, prescriptions, portal, texts, faxes, patients), retries, sleep/wake, and the status shown in the app.
 const { historyForChecks, ringrxRead, portalNow, syncComms, refreshPortal, loadPortalFile } = require('./main/comms')({ activity, app, attention, checklist, comms, d10, diag, ipcMain, notify, pid, ringrx, runPart, rxnt, send, showWindow, store, syncStatus, watcher, get runGen() { return runGen; } });   // Calls, texts and RxNT portal messages: reading RingRx and the portal, marking read, snoozes and spam.
@@ -519,67 +400,7 @@ function notify(title, body, onClick) {
 require('./main/reminders')({ addDays, dayCache, loadDay, notify, openRxntIn, pid, rxtasks, send, showWindow, store, syncStatus, watcher, ymd });   // Pop-up reminders: morning summary, evening nudge, visit-soon, wrap-up and charting nudges, and the end-of-day check.
 
 // "Done today": a running count of things finished, for a visible sense of progress.
-// Timer: one at a time. When it ends: a gentle chime, a pop-up, and an in-app "Time's up" with +5 min / Done.
-ipcMain.handle('timer:start', (_e, min, label) => timer.start(min, label));
-ipcMain.handle('timer:pause', () => timer.pause());
-ipcMain.handle('timer:resume', () => timer.resume());
-ipcMain.handle('timer:add', (_e, m) => timer.add(m || 5));
-ipcMain.handle('timer:stop', () => timer.stop());
-ipcMain.handle('timer:get', () => timer.state());
-app.whenReady().then(() => timer.init({
-  onChange: (st) => send('timer', st),
-  menuBar: (txt) => { if (!tray || tray.isDestroyed()) return; if (isMac) tray.setTitle(txt ? ` ${txt}` : ''); tray.setToolTip(txt ? `Ruhwell Front Desk · timer ${txt}` : 'Ruhwell Front Desk'); },
-  onEnd: (label) => {
-    if (Notification.isSupported()) {
-      const n = new Notification({ title: "Time's up", body: 'Open to add 5 minutes or finish.', icon: icon(), silent: false, sound: isMac ? 'Glass' : undefined });
-      n.on('click', () => { showWindow(); send('timer-end', label); });
-      n.show();
-    }
-    send('timer-end', label); attention();
-  },
-}));
-// Quick capture from anywhere: Cmd/Ctrl+Shift+Space opens a small box over any app; Return adds the task.
-let capWin = null;
-function openCapture() {
-  if (!pid()) return;
-  if (capWin && !capWin.isDestroyed()) { capWin.show(); capWin.focus(); return; }
-  const { screen } = require('electron');
-  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  capWin = new BrowserWindow({ width: 560, height: 118, x: Math.round(area.x + (area.width - 560) / 2), y: Math.round(area.y + area.height * 0.22),
-    frame: false, transparent: true, resizable: false, movable: true, alwaysOnTop: true, skipTaskbar: true, show: false, fullscreenable: false,
-    webPreferences: { preload: path.join(__dirname, 'preload-capture.js'), contextIsolation: true, sandbox: true } });
-  capWin.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: true });
-  capWin.loadFile(path.join(__dirname, 'renderer', 'capture.html'));
-  capWin.once('ready-to-show', () => { capWin.show(); capWin.focus(); });
-  capWin.on('closed', () => { capWin = null; });
-}
-ipcMain.handle('capture:close', (_e, added) => { if (capWin && !capWin.isDestroyed()) capWin.close(); if (added) send("checklist-updated", true); return true; });
-const CAPTURE_KEY = 'CommandOrControl+Shift+Space';
-app.whenReady().then(() => { try { globalShortcut.register(CAPTURE_KEY, openCapture); } catch {} });
-app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} });
-// Patient timeline: visits, schedule changes, texts, calls and prescriptions in one list, newest first.
-// Built only from what's already on this computer.
-ipcMain.handle('patient:timeline', (_e, key) => {
-  const p = store.patients.all()[key]; if (!p) return [];
-  const phones = new Set([p.phone, ...(p.otherPhones || [])].filter(Boolean)), name = `${p.first || ''} ${p.last || ''}`.trim().toLowerCase();
-  const out = [], since = Date.now() - 180 * 864e5, hm = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  for (const e of comms.events()) {
-    if (!phones.has(e.phone) || new Date(e.at) < since) continue;
-    if (e.type === 'text') out.push({ at: e.at, kind: 'text', title: e.inbound ? 'Text from them' : `Text sent${e.via ? ' · ' + e.via : ''}`, detail: String(e.body || '').slice(0, 160) });
-    else out.push({ at: e.at, kind: 'call', title: e.voicemail ? 'Voicemail' : e.inbound ? (e.missed ? 'Missed call' : 'Call in') : 'Call out', detail: e.transcription ? String(e.transcription).slice(0, 160) : e.secs ? `${Math.round(e.secs / 60) || '<1'} min` : '' });
-  }
-  const seen = new Set();
-  for (const day of Object.values(dayCache)) for (const a of (day && day.items) || []) {
-    if (String(a.patientId) !== String(p.patientId || '') && `${a.first} ${a.last}`.toLowerCase() !== name) continue;
-    if (seen.has(a.appointmentId)) continue; seen.add(a.appointmentId);
-    out.push({ at: a.start, kind: 'visit', title: `Visit ${new Date(a.start) > new Date() ? 'booked' : ''}`.trim() + ` · ${hm(a.start)}`, detail: [a.visitType, a.statusText].filter(Boolean).join(' · ') });
-  }
-  for (const al of store.watchState.get().alerts || []) if (al.appt && (String(al.appt.patientId) === String(p.patientId || '') || phones.has(al.appt.phone)) && !al.quiet && new Date(al.at) >= since) out.push({ at: al.at, kind: 'change', title: al.text, detail: '' });
-  for (const r of [...rxtasks.list().items, ...(rxtasks.list().sent || [])]) if (String(r.patient || '').toLowerCase() === name) out.push({ at: r.at || new Date().toISOString(), kind: 'rx', title: { pending: 'Prescription pending', refill: 'Refill request', failed: 'Prescription failed to send', sent: 'Prescription sent', voided: 'Prescription voided' }[r.kind] || 'Prescription', detail: [r.med, r.pharmacy].filter(Boolean).join(' · ') });
-  return out.sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 80);
-});
-ipcMain.handle('done:get', () => { const d = store.syncState.get().doneToday || {}; return d.day === ymd(new Date()) ? d.n : 0; });
-ipcMain.handle('done:bump', (_e, by = 1) => { const d = store.syncState.get().doneToday || {}, day = ymd(new Date()); const n = Math.max(0, (d.day === day ? d.n : 0) + by); store.syncState.set({ doneToday: { day, n } }); return n; });
+const { openCapture } = require('./main/tools')({ BrowserWindow, Notification, app, attention, comms, dayCache, globalShortcut, icon, ipcMain, isMac, path, pid, rxtasks, send, showWindow, store, timer, ymd, get tray() { return tray; } });   // Timer, quick capture (Cmd/Ctrl+Shift+Space), patient timeline and the done-today count.
 // Keep the Windows safety copy fresh (small files only; browser caches are skipped).
 
 require('./main/backup')({ activity, backups, crypto, dialog, fs, ipcMain, store, ymd, get win() { return win; } });   // Backup: the password-protected backup file (export and import) and the automatic daily copies.

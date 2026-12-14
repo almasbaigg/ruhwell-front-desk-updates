@@ -6,7 +6,7 @@ const main = require('./main-src')(), cap = R('preload-capture.js'), capJs = R('
 const capApis = [...cap.matchAll(/^\s{2}(\w+): /gm)].map((m) => m[1]).sort();
 assert.deepStrictEqual(capApis, ['captureClose', 'checklistAdd', 'checklistParse']);
 for (const used of new Set([...capJs.matchAll(/window\.api\.(\w+)/g)].map((m) => m[1]))) assert.ok(capApis.includes(used), `capture uses ${used}`);
-assert.ok(/preload: path\.join\(__dirname, 'preload-capture\.js'\)/.test(main));
+assert.ok(/preload: path\.join\(__dirname, '\.\.', 'preload-capture\.js'\)/.test(main));
 // Requests are answered only for the app's own pages.
 assert.ok(/ipcMain\.handle = \(ch, fn\) => h\(ch, \(e, \.\.\.a\) => \{ if \(!allowed\(e, ch\)\) throw/.test(main) && main.indexOf('ipcMain.handle = ') < main.indexOf("ipcMain.handle('"), 'guard is installed before any handler');
 // Saved files open only if they're documents or pictures.
