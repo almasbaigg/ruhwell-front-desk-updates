@@ -64,5 +64,5 @@ Don't change app code from the Mac build chat. Code changes happen in Almas's ch
 - Tests: `npm test` (must pass before any release). `test/e-*.test.js` run the real code with fakes (sending, fax filing, reminders); add one for any risky change.
 
 ## Style
-Ruhwell palette: teal #005758, sage #a3b18a, terracotta #e4926e, ivory #f6f1eb, porcelain #fcf7f5. Fonts: DM Serif Display, Plus Jakarta Sans.
+iOS look (Almas, Dec 14, 3.9.5): Apple system font (SF Pro on Mac, Segoe UI on Windows), page #f2f2f7 with white cards, hairlines, capsule buttons, iOS status colours (red #ff3b30, orange #ff9500, green #34c759), no bounces. Ruhwell teal (#006d70) is the one accent. The final "iOS look" block and :root at the end of theme.css have the last word. Outgoing patient emails keep the Ruhwell brand fonts.
 Built for an ADHD-friendly day: urgency colors (red → amber → green), the most urgent thing first, few things at once, visible time, no clutter.

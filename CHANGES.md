@@ -17,6 +17,11 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
+## 3.9.5 (not built yet)
+- RxNT sign-in loop fixed (Maria, Dec 14): while someone signs in, nothing else touches RxNT (start-up checks, cookie refresh, keep-alive pings and queued reads wait; the hidden reader closes). The sign-in window takes RxNT to the schedule at most twice by itself, then only when left alone, so a page RxNT shows in between (terms, password notice, practice) can be clicked through. Its steps are logged (pages only, no data).
+- Narrow windows: the four bottom cards become 2×2 below 1440 px; tags are whole or just their icon (never cut mid-word); the small sidebar shows the timer as an icon.
+- iOS look for the whole app (Almas, Dec 14): Apple's system font, light grey page with white cards, hairline separators, capsule buttons, grey-filled fields and search capsules, iOS segmented controls, frosted sidebar with plain tinted icons, iOS colours for status (red, orange, green), flat coloured section icons, Messages-style rows (two-line preview, time on the right, small urgency dot), no bouncy animations. Ruhwell teal stays the accent colour. New Text / New Message / New Email use the compose icon.
+
 ## 3.9.4 (released Dec 14) — code audit and clean-up (Almas, Dec 14). No change to what the app does.
 Phase A, safety:
 - The quick-capture box gets only the three things it uses (add a task, read a task, close), not the whole app.
