@@ -1096,109 +1096,14 @@ ipcMain.handle('ringrx:from', async () => {
   return num;
 });
 ipcMain.handle('replies:confirmed', () => store.inbound.get().confirmed || {});
-// ---------- Morning summary and evening reminder nudge ----------
-const dayStamp = {};
-function hhmm(d = new Date()) { return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+// A system pop-up (titles and text never carry patient or drug names).
 function notify(title, body, onClick) {
   if (!Notification.isSupported()) return;
   const n = new Notification({ title, body, icon: icon(), silent: !store.settings.get().sound });
   if (onClick) n.on('click', onClick);
   n.show();
 }
-async function dailyTasks() {
-  const s = store.settings.get(), now = new Date(), today = ymd(now), t = hhmm(now);
-  if (!pid() || !s.rxntConnected?.[pid()]) return;
-  if (s.summary.on && t >= s.summary.time && dayStamp.summary !== today && t < '23:00') {
-    dayStamp.summary = today;
-    const r = await loadDay(today);
-    if (r.items) {
-      const items = r.items.filter((v) => !/cancel|deleted|no ?show|missed|rescheduled/i.test(v.statusText || '')), since = Date.now() - 24 * 36e5;
-      const alerts = watcher.alerts().filter((a) => new Date(a.at) > since && !a.quiet && !a.handled);
-      const nw = alerts.filter((a) => a.kind === 'new').length, cx = alerts.filter((a) => a.kind === 'cancelled' || a.kind === 'noshow').length;
-      const first = items.map((v) => v.start).sort()[0];
-      const day = items.length ? `${items.length} visit${items.length === 1 ? '' : 's'} today, first at ${new Date(first).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : 'No visits today.';
-      const changes = [nw && `${nw} new booking${nw === 1 ? '' : 's'}`, cx && `${cx} cancellation${cx === 1 ? '' : 's'}`].filter(Boolean).join(', ');
-      const body = changes ? `${day} Since yesterday: ${changes}.` : day;
-      notify('Good morning', body, () => { showWindow(); send('nav-date', today); });
-    }
-  }
-  if (s.nudge.on && t >= s.nudge.time && dayStamp.nudge !== today && t < '23:00') {
-    dayStamp.nudge = today;
-    const tm = addDays(today, 1), r = await loadDay(tm);
-    if (r.items && r.items.length && !r.closed) notify('Tomorrow\'s reminders', `${r.items.length} visit${r.items.length === 1 ? '' : 's'} tomorrow. Tap to send reminders.`, () => { showWindow(); send('nav-date', tm); });
-  }
-}
-setInterval(() => dailyTasks().catch(() => {}), 60000);
-// "Starts in 15 minutes" heads-up for booked visits today (desktop and/or text, per Alert settings).
-const soonSent = new Set();
-function soonCheck() {
-  const s = store.settings.get(), pref = (s.alertPrefs || {}).soon || {};
-  if (!pref.desk && !pref.text) return;
-  const day = dayCache[ymd(new Date())]; if (!day || !day.items) return;
-  const lead = Number(pref.minutes) || 15, now = Date.now(), evs = [];
-  for (const a of day.items) {
-    const t = new Date(a.start).getTime(), mins = (t - now) / 60000;
-    if (soonSent.has(a.appointmentId) || mins > lead || mins < lead - 2) continue;
-    if (/cancel|delet|no.?show|missed|resched|complet/i.test(a.statusText || '')) continue;
-    soonSent.add(a.appointmentId);
-    const tm = new Date(a.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    evs.push({ kind: 'soon', appt: a, text: `Starts in ${lead} min: ${`${a.first || ''} ${a.last || ''}`.trim()} · ${tm}${a.visitType ? ' · ' + a.visitType : ''}` });
-  }
-  if (evs.length) watcher.addEvents(evs);
-}
-setInterval(soonCheck, 60000);
-
-// Wrap-up and charting nudges (pop-ups only, never texts):
-//  - 5 minutes before the next visit, while a visit is still going: "Wrap up".
-//  - Right after a visit ends: "Chart this visit?", which opens RxNT.
-const nudged = new Set();
-const liveVisit = (a) => !/cancel|delet|no.?show|missed|resched/i.test(a.statusText || '');
-function nudgeCheck() {
-  const pref = (store.settings.get().alertPrefs || {}).nudge || { desk: true };
-  if (!pref.desk) return;
-  const day = dayCache[ymd(new Date())]; if (!day || !day.items) return;
-  const now = Date.now(), visits = day.items.filter(liveVisit).sort((a, b) => new Date(a.start) - new Date(b.start));
-  const tm = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const nm = (a) => `${a.first || ''} ${a.last || ''}`.trim();
-  for (const a of visits) {
-    const start = new Date(a.start).getTime(), end = a.end ? new Date(a.end).getTime() : start + 30 * 60000;
-    const inVisit = visits.some((b) => b !== a && new Date(b.start).getTime() <= now && (b.end ? new Date(b.end).getTime() : new Date(b.start).getTime() + 30 * 60000) > now);
-    const mins = (start - now) / 60000;
-    if (inVisit && mins <= 5 && mins > 3 && !nudged.has('w' + a.appointmentId)) {
-      nudged.add('w' + a.appointmentId);
-      notify('Wrap up', `Next visit at ${tm(a.start)}.`, () => { showWindow(); send('nav-date', ymd(new Date())); });
-    }
-    const after = (now - end) / 60000;
-    if (after >= 0 && after < 3 && !nudged.has('c' + a.appointmentId)) {
-      nudged.add('c' + a.appointmentId);
-      notify('Chart this visit?', `The ${tm(a.start)} visit ended.`, () => openRxntIn('https://app2.rxnt.com/ehrv9/dashboard'));
-    }
-  }
-}
-setInterval(nudgeCheck, 60000);
-
-// End of day: at closing time on weekdays, one check of what's still open (or a clear "all done").
-let eodStamp = '';
-function endOfDay() {
-  const s = store.settings.get(), now = new Date(), end = (s.sync || {}).busyEnd || '17:00';
-  if (now.getDay() < 1 || now.getDay() > 5 || hhmm(now) !== end || eodStamp === ymd(now) || !pid()) return;
-  eodStamp = ymd(now);
-  const st = syncStatus(), c = (rxtasks.list().counts) || {}, N = st.needs || {};
-  const left = [
-    c.unsigned && `${c.unsigned} note${c.unsigned > 1 ? 's' : ''} to sign`,
-    (rxtasks.status().count) && `${rxtasks.status().count} prescription${rxtasks.status().count > 1 ? 's' : ''} waiting`,
-    N.texts && `${N.texts} text${N.texts > 1 ? 's' : ''} unanswered`,
-    N.calls && `${N.calls} call${N.calls > 1 ? 's' : ''} to return`,
-    c.labs && `${c.labs} lab${c.labs > 1 ? 's' : ''} to review`,
-    c.unposted && `${c.unposted} payment${c.unposted > 1 ? 's' : ''} to post`,
-  ].filter(Boolean);
-  // Tomorrow at a glance, so the next day doesn't start with a surprise.
-  const tm = new Date(now); tm.setDate(tm.getDate() + 1);
-  const tv = ((dayCache[ymd(tm)] || {}).items || []).filter(liveVisit).sort((a, b) => new Date(a.start) - new Date(b.start));
-  const tomorrow = tv.length ? `Tomorrow: first visit ${new Date(tv[0].start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${tv.length} visit${tv.length > 1 ? 's' : ''}${tv.filter((v) => /new/i.test(v.visitType || '')).length ? ` · ${tv.filter((v) => /new/i.test(v.visitType || '')).length} new` : ''}` : '';
-  notify(left.length ? 'Before you go' : 'All done for today', [left.length ? left.join(' · ') : 'Nothing left waiting. Nice work.', tomorrow].filter(Boolean).join('\n'), () => { showWindow(); send('nav', 'today'); });
-}
-setInterval(endOfDay, 30000);
+require('./main/reminders')({ addDays, dayCache, loadDay, notify, openRxntIn, pid, rxtasks, send, showWindow, store, syncStatus, watcher, ymd });   // Pop-up reminders: morning summary, evening nudge, visit-soon, wrap-up and charting nudges, and the end-of-day check.
 
 // "Done today": a running count of things finished, for a visible sense of progress.
 // Timer: one at a time. When it ends: a gentle chime, a pop-up, and an in-app "Time's up" with +5 min / Done.
@@ -1264,51 +1169,7 @@ ipcMain.handle('done:get', () => { const d = store.syncState.get().doneToday || 
 ipcMain.handle('done:bump', (_e, by = 1) => { const d = store.syncState.get().doneToday || {}, day = ymd(new Date()); const n = Math.max(0, (d.day === day ? d.n : 0) + by); store.syncState.set({ doneToday: { day, n } }); return n; });
 // Keep the Windows safety copy fresh (small files only; browser caches are skipped).
 
-// ---------- Backup: one password-protected file (works on any computer) ----------
-function encrypt(obj, password) {
-  const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
-  const key = crypto.scryptSync(password, salt, 32);
-  const c = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const data = Buffer.concat([c.update(JSON.stringify(obj), 'utf8'), c.final()]);
-  return Buffer.concat([Buffer.from('RFD2'), salt, iv, c.getAuthTag(), data]);
-}
-function decrypt(buf, password) {
-  if (buf.slice(0, 4).toString() !== 'RFD2') throw new Error('Not a Ruhwell Front Desk backup.');
-  const salt = buf.slice(4, 20), iv = buf.slice(20, 32), tag = buf.slice(32, 48), data = buf.slice(48);
-  const d = crypto.createDecipheriv('aes-256-gcm', crypto.scryptSync(password, salt, 32), iv);
-  d.setAuthTag(tag);
-  try { return JSON.parse(Buffer.concat([d.update(data), d.final()]).toString('utf8')); }
-  catch { throw new Error('Wrong password, or the file is damaged.'); }
-}
-ipcMain.handle('backup:export', async (_e, password) => {
-  // Never a partial backup: with any saved data locked, the export would quietly miss it.
-  if (store.raw.lockedFiles().length) return { error: "Some saved data can't be opened right now, so a backup would be incomplete. Unlock it first (restart the app), then export." };
-  const payload = backups.snapshot();
-  if (store.raw.lockedFiles().length) return { error: "Some saved data couldn't be read, so nothing was exported." };
-  const r = await dialog.showSaveDialog(win, { title: 'Save backup', defaultPath: `Ruhwell Front Desk backup ${ymd(new Date())}.rfdbackup`, filters: [{ name: 'Ruhwell backup', extensions: ['rfdbackup'] }] });
-  if (r.canceled || !r.filePath) return { canceled: true };
-  // Written next to the chosen file first, checked, then put in place (a good older file is never replaced by a bad one).
-  const tmp = `${r.filePath}.new`; fs.writeFileSync(tmp, encrypt(payload, password));
-  try { decrypt(fs.readFileSync(tmp), password); } catch { try { fs.unlinkSync(tmp); } catch {} return { error: "The backup couldn't be checked, so nothing was saved." }; }
-  fs.renameSync(tmp, r.filePath);
-  return { ok: true, path: r.filePath, patients: Object.keys(payload.patients).length, history: payload.history.length };
-});
-ipcMain.handle('backup:import', async (_e, password) => {
-  const r = await dialog.showOpenDialog(win, { title: 'Restore backup', properties: ['openFile'], filters: [{ name: 'Ruhwell backup', extensions: ['rfdbackup'] }] });
-  if (r.canceled || !r.filePaths[0]) return { canceled: true };
-  try { return { ok: true, ...backups.restore(decrypt(fs.readFileSync(r.filePaths[0]), password)) }; } catch (e) { return { error: /auth|decrypt|bad/i.test(e.message) ? 'Wrong password, or the file is damaged.' : e.message }; }
-});
-ipcMain.handle('backup:contacts', async () => {
-  const { csv, count } = backups.contactsCsv();
-  const r = await dialog.showSaveDialog(win, { title: 'Save contacts', defaultPath: `Ruhwell contacts ${ymd(new Date())}.csv`, filters: [{ name: 'Spreadsheet (CSV)', extensions: ['csv'] }] });
-  if (r.canceled || !r.filePath) return { canceled: true };
-  fs.writeFileSync(r.filePath, csv, 'utf8');
-  return { ok: true, count };
-});
-ipcMain.handle('backup:list', () => backups.list());
-ipcMain.handle('backup:restoreAuto', (_e, file) => { try { return { ok: true, ...backups.restoreAuto(file) }; } catch (e) { return { error: e.message }; } });
-ipcMain.handle('backup:now', () => { try { return backups.autoDaily(true) ? { ok: true } : { error: backups.status().error || "The backup couldn't be made." }; } catch (e) { return { error: e.message }; } });
-setInterval(() => { try { backups.autoDaily(); activity.prune(); } catch {} }, 60 * 60 * 1000);
+require('./main/backup')({ activity, backups, crypto, dialog, fs, ipcMain, store, ymd, get win() { return win; } });   // Backup: the password-protected backup file (export and import) and the automatic daily copies.
 
 const { packet, savedLoad, sendOps } = require('./main/email')({ activity, app, dialog, fs, gapi, ipcMain, mail, path, send, shell, store, syncStatus, get win() { return win; } });   // Email: Google sign-in, inbox, the welcome packet, the saved files library, templates and opening files safely.
 // Only one computer sends scheduled and held texts (Almas, Dec 13): Maria's Mac by default, so the two computers can
