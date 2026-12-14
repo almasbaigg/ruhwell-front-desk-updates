@@ -6,11 +6,13 @@ Still to build:
   1. RxNT prescription tabs: make sure the rows read belong to the tab that was asked for (a slow tab could show the previous tab's rows); if not sure, keep the counts and mark details incomplete (review 3 #22). Needs a live RxNT check.
   2. Patient Portal: built in 3.9.8 (reads every unread or recent conversation; an incomplete read keeps what was there). Still needs a live RxNT check with more than 300 conversations.
   3. Backups: 3.9.8/3.9.9 save scheduled, in-progress and "not sure" sends, templates and saved files. Still to add: fax filing records (confirmed, pending, uncertain); test a restore into a clean profile on a real computer (with the encryption recovery).
-  4. Outbox: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
+  4. Outbox: counts from one read done in 3.10; still to do: keep attachment bytes out of count-only reads. Was: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
   5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager"). Review 6: move this up (Today and Wrap Up depend on it).
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
   7. From reviews 4–5: done in 3.9.8.
   8. Before Electron 46: done in 3.9.8 (new keychain calls). Still check pop-ups on Maria's Mac.
+  9. Clock city (Almas, Dec 14, travelling in New York): the big clock follows the computer's time zone (New York time) but the label stays "College Station". Fix: save the home city with its time zone (College Station = America/Chicago); when the computer's zone differs, label the big clock with the current city (e.g. New York) and add College Station as a small extra clock.
+  10. From review 7, left for the polish build: rename Choose Template, Contacts filters wrapping at 1024 px, Settings > Alerts alignment, patient side panel, file splits (shell, core, emails, settings, sync, texts), visual checks at 1024/1280/1440.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
