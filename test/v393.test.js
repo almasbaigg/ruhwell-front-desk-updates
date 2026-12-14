@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let cur = outbox.get(it.id);
   assert.strictEqual(cur.status, 'scheduled', 'signed out: tried again later');
   assert.ok(cur.payload.items[0].uncertainAt, 'the not-sure one is marked');
-  store.raw.writeSecure('outbox.bin', { items: store.raw.readSecure('outbox.bin', { items: [] }).items.map((x) => ({ ...x, sendAt: new Date(Date.now() - 1000).toISOString() })) });
+  store.raw.writeSecure('outbox.bin', { items: store.raw.readSecure('outbox.bin', { items: [] }).items.map((x) => ({ ...x, sendAt: new Date(Date.now() - 1000).toISOString(), respectQuiet: false })) });   // due now, whatever the time of day the test runs
   await outbox.tick();
   cur = outbox.get(it.id);
   assert.deepStrictEqual(calls, ['5125550001', '5125550002', '5125550002'], 'the not-sure one was never tried again');
