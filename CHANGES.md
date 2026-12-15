@@ -7,24 +7,54 @@ Still to build:
   2. Patient Portal: built in 3.9.8 (reads every unread or recent conversation; an incomplete read keeps what was there). Still needs a live RxNT check with more than 300 conversations.
   3. Backups: 3.9.8/3.9.9 save scheduled, in-progress and "not sure" sends, templates and saved files. Still to add: fax filing records (confirmed, pending, uncertain); test a restore into a clean profile on a real computer (with the encryption recovery).
   4. Outbox: counts from one read done in 3.10; still to do: keep attachment bytes out of count-only reads. Was: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
-  5. Connection status per part: one place that decides each service's state (working / reconnecting / offline / needs code / signed out / paused), and for RxNT a last-good time per part (Schedule, Prescriptions, Portal) in Settings and the sync card (review 2, "connection manager"). Review 6: move this up (Today and Wrap Up depend on it).
+  5. Connection status per part: first version in 3.11 (status by part on Today and Wrap Up). Settings view still to do.
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
   7. From reviews 4–5: done in 3.9.8.
   8. Before Electron 46: done in 3.9.8 (new keychain calls). Still check pop-ups on Maria's Mac.
-  9. Clock city (Almas, Dec 14, travelling in New York): the big clock follows the computer's time zone (New York time) but the label stays "College Station". Fix: save the home city with its time zone (College Station = America/Chicago); when the computer's zone differs, label the big clock with the current city (e.g. New York) and add College Station as a small extra clock, shown only when the current city is not College Station. The Las Vegas clock (the biller) always stays visible next to it (Almas, Dec 14).
+  9. Clock city: done in 3.11.
   10. From review 7, left for the polish build: rename Choose Template, Contacts filters wrapping at 1024 px, Settings > Alerts alignment, patient side panel, file splits (shell, core, emails, settings, sync, texts), visual checks at 1024/1280/1440.
-  11. RxNT keeps asking to sign in (Almas, Dec 14). Diagnostics (Maria's Mac, Dec 7-14): quiet sign-in stopped 12x; after the password RxNT lands on app2 and sends it straight back to its sign-in page with her email (9x), so the app gives up rather than retry; "signed out" during reads 9x. Next build: record which page that second stop is (page title/step only, no patient data); tighten what counts as "wrong password" (words like "locked" anywhere on the page can trigger it, and one "wrong password" stops quiet sign-in until she signs in herself); if RxNT allows only one session per login, sign-ins in Chrome would sign the app out (ask RxNT support; a separate RxNT user for the app would end it).
+  11. RxNT sign-in: 3.11 handles the "back to sign-in" stop, narrows "wrong password", fills and submits the sign-in window, and logs each session end. Next: read a week of session-end logs; ask RxNT (Almas emailed; ticket #531332 pending a reply from him).
      Almas, Dec 14: nobody used the admin RxNT login elsewhere today, so these sign-outs aren't a second session. More likely RxNT ending the session on its own (idle limit, or while the Mac sleeps and the keep-alive can't run), so the fix is quiet sign-in getting back in reliably; the next build also logs when and why each sign-out happens (time since last keep-alive, Mac asleep or not), no patient data.
      Almas chose (Dec 14): smarter quiet sign-in + one-click recovery for the next build; he is asking RxNT about API access and session limits.
      Dec 14 evening: a third sign-in by hand; RxNT asked for no code, but Maria had to type the password herself: the visible sign-in window fills only the code, never the saved username/password (rxnt-reader signIn). Next build: it fills the saved sign-in too and submits it by itself (once), so no click is needed; only if RxNT's last answer looked like a wrong password does it fill and wait for Maria's click (repeated wrong tries can lock the account). Almas, Dec 14: why press Sign In at all?
      Plan (Almas, Dec 14): (a) quiet sign-in handles the "back to sign-in with her email" page and retries a few times with growing pauses, backing off if it keeps getting signed out; (b) narrower "wrong password" check, still stopping for a real one; (c) an "Open RxNT" button that opens full RxNT inside the app (same sign-in as the app, like the existing Open in RxNT buttons), so using RxNT never signs the app out; (d) Almas asks RxNT about one-session-per-login, a staff user for the app, and "remember this device".
-  12. From Maria's Mac daily check (Dec 15, 3.10.0): (a) quiet RxNT sign-in marked "wrong password" 3x on Dec 14 (14:13-20:04, steps auth:username > auth) although the same saved password then worked by hand: the "bad" check misfires and then blocks quiet sign-in; part of item 11. (b) Emails: To Do list shows fewer than the count (8 vs 11, 4 vs 7, 7 vs 10; new since 3.9.9/3.10): find which emails are counted but not listed (starred/read ones?) and make both agree. (c) App data 1.35 GB, almost all browser data for the RxNT/Doximity windows (Partitions 1.3 GB): clear their caches (not sign-ins) now and then.
+  12. From Maria's Mac daily check (Dec 15): done in 3.11 (wrong-password check, email count, website cache).
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.11.0 (released Dec 15)
+Includes everything planned for 3.10.1. Review 8 (ChatGPT, Dec 15; each finding checked against the code; tests e-review8, v231, v240) and Maria's Dec 15 daily check. Almas: "go for 3.11 and release it".
+Conversation safety:
+- The reply box belongs to one number. Opening B while a refresh of B was running could leave A's reply box under B's conversation (3.10.0). Now a refresh only keeps a reply box that belongs to that number, and Send checks that the reply box, the conversation on screen and the recipient are the same number, or sends nothing.
+- A refresh no longer takes the reply box out of the page: typing, input methods, the cursor and the selection carry on.
+- Drafts are kept as you type, under the number they belong to, with a revision, so a late "sent" only clears what was sent, and never another conversation's text. A failed refresh keeps everything and says "Your reply is still here."
+- Mark Done (Messages, Today, Calls, Done & Next, a sent reply) covers only up to the newest message that was on screen; one that arrived meanwhile stays new.
+- Done & Next: one press at a time; if Maria moved to another conversation meanwhile, it leaves her there; the next one is chosen after the save. It's the one main button when another conversation is waiting (Mark Done is in More then).
+- Follow-up reminders are made by the sender once RingRx accepted the text, for texts sent now, scheduled or held for sending hours, once per text. A reminder that can't be saved never changes "Text sent". The follow-up tick clears after that send.
+RxNT sign-in:
+- The scheduler passes through RxNT's sign-in address on the way in; only a sign-in page that stays 8 s counts as signed out (it counted at once).
+- When RxNT sends the app back to sign-in with her email (the stop in the diagnostics), the saved login is filled in right there and the schedule checked again, in the same window. Still stuck: retried after 15 s, then 45 s.
+- "Wrong password" only from RxNT's own error message on the form (help text about locked accounts set it off: 3x on Dec 14). Old marks from the broad check are cleared once.
+- The sign-in window fills the saved login and submits it by itself, once; after a real "wrong password" it only fills it in and waits for the click.
+- Keep-alive keeps its answer (ok, sent to sign-in, error, timeout) and logs changes; each session end is logged with minutes since sign-in and since the last good keep-alive, online and asleep or not. Errors in sign-in diagnostics are fixed kinds only, never error text.
+Today, Wrap Up and more:
+- Status by part: when a part hasn't updated (or keeps failing), one line says which and since when, that the rest is current, and offers Retry or Sign In. Wrap Up uses the same list.
+- Wrap Up: no all-clear while tomorrow's schedule hasn't loaded; schedule changes and account status reads are named when they fail; an older Today refresh can't replace the last good answers. "A few things need checking".
+- Email: Today's count and the To Do list agree (the count included mail from other @ruhwellmed.com addresses).
+- Quick Capture: Return that picks an input-method suggestion is left alone; text typed while saving stays.
+- Scheduled: skipped duplicates aren't counted.
+- Clock: when the computer is in another time zone, the big clock is labelled with that city (e.g. New York) and College Station shows next to Las Vegas; at home, as before.
+- Website data for the RxNT and Doximity windows (1.3 GB on Maria's Mac) is trimmed once a week; sign-ins kept.
+- 1024 px: the conversation header always shows the patient's name and number; the follow-up choice keeps its words ("Remind me tomorrow if they don't reply"). "Link Contact" instead of "Identify Number". Empty Contacts filters are hidden.
+- GitHub: build copies are kept 1 day (3 for test builds); they had filled the free storage.
+Not taken from review 8 (with reason):
+- Turning off the 30-day keep of RxNT's sign-in cookies: it's what keeps Maria signed in across restarts; the new session-end log will show whether RxNT ends sessions anyway.
+- One recovery "controller" rewrite: the same rules were added to the existing pieces (one sign-in at a time, sign-out cancels, wrong password stops); a full rewrite later if the logs show a need.
+- Patient side panel: later, on the open list.
 
 ## 3.10.0 (released Dec 14)
 Review 7 (ChatGPT, Dec 14; each finding checked against the code; tests e-review7, v3100) and Almas's go-ahead ("go for 3.10 and release").
