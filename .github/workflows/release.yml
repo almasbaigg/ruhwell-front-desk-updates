@@ -18,7 +18,7 @@ jobs:
       - run: npm test
       - run: npx electron-builder --win nsis --x64 --publish never
       - uses: actions/upload-artifact@v4
-        with: { name: win, path: "dist/RuhwellFrontDesk-Setup.exe\ndist/latest.yml" }
+        with: { name: win, path: "dist/RuhwellFrontDesk-Setup.exe\ndist/latest.yml", retention-days: 1 }
   mac:
     runs-on: macos-15-intel
     steps:
@@ -29,7 +29,7 @@ jobs:
       - run: npm test
       - run: npx electron-builder --mac dmg zip --arm64 --x64 --publish never
       - uses: actions/upload-artifact@v4
-        with: { name: mac, path: "dist/*.dmg\ndist/*.zip\ndist/latest-mac.yml" }
+        with: { name: mac, path: "dist/*.dmg\ndist/*.zip\ndist/latest-mac.yml", retention-days: 1 }
   publish:
     needs: [windows, mac]
     runs-on: ubuntu-latest

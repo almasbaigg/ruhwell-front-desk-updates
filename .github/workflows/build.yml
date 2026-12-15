@@ -28,6 +28,7 @@ jobs:
             dist/*.dmg
             dist/*.blockmap
             dist/latest*.yml
+          retention-days: 3
       # Publish the downloads under Releases (right sidebar of the repo page).
       - name: Publish release files
         shell: bash
