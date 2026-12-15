@@ -232,7 +232,9 @@ function markSeen(phone) { const c = store.callbacks.get(); c.seen = { ...(c.see
 // Undo a "done" (the last few seconds' click): forget when it was marked.
 function unmarkDone(kind, id) { const k = `${kind}:${id}@`; const c = store.callbacks.get(); c.done = (c.done || []).filter((d) => !String(d).startsWith(k)); store.callbacks.set(c); }
 const doneSince = (key, iso) => (doneMap()[key] || 0) > new Date(iso).getTime();
-function markDone(kind, phone) { const k = `${kind}:${phone}`; const c = store.callbacks.get(); c.done = [...(c.done || []).filter((d) => !String(d).startsWith(k + '@')), `${k}@${Date.now()}`].slice(-3000); store.callbacks.set(c); }
+// through (3.11, review 8): the time of the newest message that was on screen; done covers up to it, so one that
+// arrived while Maria was reading still counts as new.
+function markDone(kind, phone, through) { const k = `${kind}:${phone}`; const c = store.callbacks.get(), prev = Math.max(0, ...(c.done || []).filter((d) => String(d).startsWith(k + '@')).map((d) => Number(String(d).split('@').pop()) || 0)); const at = Math.max(prev, Number(through) > 0 ? Math.min(Date.now(), Number(through) + 1) : Date.now()); c.done = [...(c.done || []).filter((d) => !String(d).startsWith(k + '@')), `${k}@${at}`].slice(-3000); store.callbacks.set(c); }
 // Texts badge = conversations with something unread that still needs a reply (drops as soon as you open one).
 // One definition everywhere (sidebar, Today tiles, To do filters): texts needing a reply, calls needing a callback, last 30 days.
 const counts = () => ({ texts: textThreads(30).filter((t) => t.needs).length, calls: callList(30).filter((c) => c.due).length });

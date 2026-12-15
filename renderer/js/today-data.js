@@ -66,16 +66,20 @@ async function gatherToday(seq) {
   // Each read stands alone (3.10, review 7): one that fails keeps its last good answer (or nothing) and is named in
   // d.failed, so the rest of Today still updates and Wrap Up never gives an all-clear on a part it couldn't read.
   const last = gatherToday.last || (gatherToday.last = {}), failed = [];
-  const one = (name, label, fn, empty) => Promise.resolve().then(fn).then((v) => { last[name] = v; return v; }, () => { if (label) failed.push(label); return last[name] !== undefined ? last[name] : empty; });
+  // 3.11 (review 8): a good answer is kept as "last good" only once this refresh is the newest (see below), so a late
+  // older one can't replace it; every read that feeds the list has a name for Wrap Up.
+  const got = {};
+  const one = (name, label, fn, empty) => Promise.resolve().then(fn).then((v) => { got[name] = v; return v; }, () => { if (label) failed.push(label); return last[name] !== undefined ? last[name] : empty; });
   const [texts, calls, alerts, hist, pats, range, rx, st, snoozed, portal, woke, laterN] = await Promise.all([
-    one('texts', 'Texts', () => window.api.textThreads(7), []), one('calls', 'Calls', () => window.api.callList(7), []), one('alerts', '', () => window.api.watchAlerts(), []),
+    one('texts', 'Texts', () => window.api.textThreads(7), []), one('calls', 'Calls', () => window.api.callList(7), []), one('alerts', 'Schedule changes', () => window.api.watchAlerts(), []),
     one('hist', '', () => window.api.history(), []), one('pats', '', () => window.api.patients(), patients || []),
-    one('range', 'Schedule', () => window.api.rxntRange(today, 8), {}), one('rx', 'Prescriptions', () => window.api.rxList(), {}), one('st', '', () => window.api.syncStatus(), {}),
+    one('range', 'Schedule', () => window.api.rxntRange(today, 8), {}), one('rx', 'Prescriptions', () => window.api.rxList(), {}), one('st', 'Account status', () => window.api.syncStatus(), {}),
     one('snoozed', '', () => window.api.snoozes(), {}), one('portal', 'Patient Portal', () => window.api.portalList(), {}),
     one('woke', '', () => (window.api.woke ? window.api.woke() : {}), {}), one('laterN', '', () => (window.api.laterCounts ? window.api.laterCounts() : {}), {}),
   ]);
   // An older refresh that finished after a newer one never replaces the shared patient list and index (3.9.9).
   if (seq !== undefined && seq !== (loadToday.seq || 0)) return null;
+  Object.assign(last, got);
   history = hist; patients = pats; indexPatients(patients); Object.assign(dayStore, range);
   const items = [];
   const WEEK = 7 * 864e5;
@@ -257,8 +261,8 @@ async function openCheckout() {
   const tm = addDays(ymd(), 1), tv = ((d.range[tm] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
   const tomorrowKnown = !!d.range[tm];
   const unread = d.failed || [];
-  const clear = !rows.length && !unsure && !stl.length && !checking.length && !obFailed && !unread.length;
-  openModal(`<div class="send-head"><h2>${clear ? "You're all caught up" : !rows.length && !unsure && !stl.length ? 'Still checking' : 'Before you go'}</h2><button class="icon-btn" id="co-x">${I.x}</button></div>
+  const clear = !rows.length && !unsure && !stl.length && !checking.length && !obFailed && !unread.length && tomorrowKnown;   // 3.11: tomorrow too
+  openModal(`<div class="send-head"><h2>${clear ? "You're all caught up" : !rows.length && !unsure && !stl.length ? 'A few things need checking' : 'Before you go'}</h2><button class="icon-btn" id="co-x">${I.x}</button></div>
     <div class="co-list">
       ${unsure ? `<button class="co-row bad" data-a="unsure"><span>${unsure} send${unsure > 1 ? 's' : ''} to check</span></button>` : ''}
       ${rows.map(([l, n, v]) => `<button class="co-row" data-v="${v}"><span>${esc(l)}</span><b>${n}</b></button>`).join('')}

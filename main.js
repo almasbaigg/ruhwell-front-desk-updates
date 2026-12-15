@@ -205,6 +205,8 @@ async function rxntSignedOut(id) {
   if (!confirming) confirming = (async () => {
     const r = await rxnt.status(id);
     if (r.connected || r.unknown) return false;
+    // 3.11: a record of each RxNT sign-out (when, how long after the last sign-in and keep-alive, asleep or offline), no details.
+    try { diag('rxnt', 'session ended', { ...rxnt.sessionFacts(), online: net.isOnline(), dozing: !!(typeof isDozing === 'function' && isDozing()) }); } catch {}
     const saved = rxnt.savedLogin(id);
     // Once RxNT has asked for a code or an extra step, quiet sign-in stops (it can't get past that by itself and
     // was retrying every 3 minutes for days); the Finish Sign-in banner stays until someone completes it.
@@ -430,7 +432,7 @@ const { packet, savedLoad, sendOps } = require('./main/email')({ activity, app, 
 // never both send the same reminder. Settings → App can move it.
 function sendsScheduledTexts() { if (!isMac) return false; const v = store.settings.get().sendsScheduledTexts; return v == null ? true : !!v; }   // only a Mac (Maria's), never Windows (3.9.7)
 ipcMain.handle('outbox:sender', () => sendsScheduledTexts());
-require('./main/sending')({ activity, app, changes, comms, diag, gapi, ipcMain, outbox, packet, pid, powerMonitor, ringrx, savedLoad, send, sendOps, sendsScheduledTexts, store, syncStatus, textSender, watcher });   // Sending: the outbox (scheduled texts and emails), Send now, and the text sender with its last-moment checks.
+require('./main/sending')({ activity, app, changes, checklist, comms, diag, gapi, ipcMain, outbox, packet, pid, powerMonitor, ringrx, savedLoad, send, sendOps, sendsScheduledTexts, store, syncStatus, textSender, watcher });   // Sending: the outbox (scheduled texts and emails), Send now, and the text sender with its last-moment checks.
 
 // Present a standard Chrome user agent; some sign-in pages stall on "Electron".
 app.userAgentFallback = app.userAgentFallback
@@ -489,6 +491,7 @@ app.whenReady().then(async () => {
   // When this computer got this version (for the daily check: who is on what, since when).
   try { const st = store.settings.get(), v = app.getVersion(); if (st.lastVersion !== v) store.settings.set({ ...st, prevVersion: st.lastVersion || null, lastVersion: v, versionAt: new Date().toISOString() }); } catch {}
   applyLoginItem();
+  try { const id0 = pid(); if (id0 && rxnt.clearOldBadMark(id0)) diag('rxnt', 'old wrong-password mark cleared', {}); } catch {}   // 3.11
   store.log.migrate();
   store.log.prune(store.settings.get().historyKeep);
   activity.prune();

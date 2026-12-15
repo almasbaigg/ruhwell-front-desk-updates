@@ -141,11 +141,10 @@ async function doSendNow(items, after) {
   const anyway = !!doSend.anyway;
   const results = await window.api.sendBatch(items, opId, { respectQuiet: !anyway, opId });
   doSend.anyway = false;
-  // "Remind me if no reply": a checklist task with a reminder, which checks itself off when they reply.
-  for (const r of results) if (r.ok && r.follow) {
-    const due = r.follow === 't' ? (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.toISOString(); })() : new Date(Date.now() + Number(r.follow) * 36e5).toISOString();
-    await window.api.checklistAdd(`Follow up: no reply from ${r.name}`, { raw: true, due, link: { phone: r.phone }, followUp: r.phone });
-  }
+  // "Remind me if no reply" is made by the sender itself once the text went (3.11), also for scheduled ones; a reminder
+  // that couldn't be saved is only mentioned, the text still counts as sent.
+  if (results.some((r) => r.ok && r.followFailed)) toast("Text sent. Couldn't save the follow-up reminder.");
+  try { if (results.some((r) => r.ok && r.follow) && typeof loadChecklist === 'function') loadChecklist(); } catch {}
   for (let k = 0; k < results.length; k++) if (results[k].ok && items[k] && items[k].welcomeEmail) {
     const r = await queueWelcomeEmail(items[k].welcomeEmail, null, !anyway, `${opId}:email:${k}`);   // follows sending hours unless Send Now Anyway was chosen (3.9.6)
     if (r && r.status !== 'sent' && r.status !== 'scheduled') toast(`Text sent, but the welcome email didn't go: ${r.error || 'error'}`);

@@ -9,9 +9,9 @@ assert.ok(/beforeRetry: recheck/.test(gm) && /if \(opts\.beforeRetry\) opts\.bef
 // H6, H7: a sign-out closes a visible Doximity or RxNT sign-in and it never reports success.
 assert.ok(/signGen\+\+; if \(closeManual\)/.test(R('faxes.js')) && /manualWins\[pid\]/.test(require('./rx-src')()));
 // H8: an older Today refresh never replaces the patient list and index.
-assert.ok(/if \(seq !== undefined && seq !== \(loadToday\.seq \|\| 0\)\) return null;\r?\n  history = hist;/.test(data));
+assert.ok(/if \(seq !== undefined && seq !== \(loadToday\.seq \|\| 0\)\) return null;\r?\n  Object.assign\(last, got\);\r?\n  history = hist;/.test(data));
 // H9: read only once shown; a failed load frees the pane.
-const tx = R('renderer/js/texts.js'); assert.ok(tx.indexOf('window.api.markSeen(phone)') > tx.indexOf('await window.api.thread(phone)') && /pane\.inert = false; pane\.classList\.remove\('opening'\); pane\.innerHTML/.test(tx));
+const tx = R('renderer/js/texts.js'); assert.ok(tx.indexOf('window.api.markSeen(phone)') > tx.indexOf('await window.api.thread(phone)') && /pane\.inert = false; pane\.classList\.remove\('opening'\);[\s\S]{0,200}pane\.innerHTML/.test(tx));
 // H10, M1: Wrap Up waits for checks and counts a send to check once.
 assert.ok(/!checking\.length/.test(data) && /unsureIn\('texts'\)/.test(data));
 // H11: the evening pop-up uses the same Gmail To Do count as Today.

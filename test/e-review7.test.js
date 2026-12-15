@@ -36,7 +36,7 @@ const no = () => {};
     assert.strictEqual(r.failed, 1); assert.deepStrictEqual(store.raw.readSecure('patients.bin', null), { count: 1 }, 'original back in place'); }
   // Reply box kept on refresh; drafts kept per conversation; outbox counted from one read.
   const tx = R('renderer/js/texts.js');
-  assert.ok(/\$\('tx-comp'\)\.replaceWith\(oldComp\)/.test(tx) && /if \(\$\('tx-comp'\) && !keptComp\)/.test(tx) && /txDrafts\[phone\]/.test(tx));
+  assert.ok(/if \(keep && \$\('tx-view'\)\) \{ \$\('tx-view'\)\.innerHTML = viewHTML; keptComp = true; \}/.test(tx) && /if \(\$\('tx-comp'\) && !keptComp\)/.test(tx) && /txDrafts\[phone\]/.test(tx));
   assert.ok(/const c = outbox\.counts\(\); send\('outbox', c\); send\('sync', syncStatus\(c\)\)/.test(R('main/sending.js')));
   console.log('e-review7 OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

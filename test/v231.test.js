@@ -56,8 +56,11 @@ const store = require(APP + '/store');
   page('Incorrect verification code. Enter the code we sent.');
   assert.strictEqual(rxStep('u', 'p', false).step, 'code', 'RxNT: wrong code is a code step');
   assert.strictEqual(dxStep('u', 'p', false).step, 'code', 'Doximity: wrong code is a code step');
-  page('Incorrect password');
+  // 3.11: only RxNT's own error message on the form counts; help text about locked accounts doesn't.
+  page('Incorrect password', '/', 'login.example', [{ kind: 'role=alert', offsetParent: {}, innerText: 'Incorrect password' }]);
   assert.strictEqual(rxStep('u', 'p', false).step, 'bad');
+  page('Trouble signing in? Help if your account is locked', '/', 'login.example', [{ kind: 'type=password', offsetParent: {} }]);
+  assert.notStrictEqual(rxStep('u', 'p', false).step, 'bad', 'help text is not a wrong password');
   page('Your inbox is empty', '/inbox/faxes');
   assert.strictEqual(dxStep('u', 'p', false).step, 'in', 'Doximity: empty inbox counts as signed in');
 

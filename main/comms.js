@@ -99,7 +99,7 @@ module.exports = function setup($) {
     send('comms-updated'); send('back-from-later', n); attention();
   } catch {} }, 60000);
   ipcMain.handle('comms:ignore', (_e, phone, on) => { comms.ignore(String(phone || '').replace(/\D/g, '').slice(-10), on !== false); send('sync', syncStatus()); return true; });
-  ipcMain.handle('comms:done', (_e, kind, phone) => { comms.markDone(kind, phone); try { const p = Object.values(store.patients.all()).find((x) => x.phone === String(phone).replace(/\D/g, '').slice(-10)); activity.add(kind === 'c' ? 'RingRx' : 'RingRx', kind === 'c' ? 'call-done' : 'text-done', { who_contact: p ? `${p.first || ''} ${p.last || ''}`.trim() : phone }); } catch {} send('sync', syncStatus()); return true; });
+  ipcMain.handle('comms:done', (_e, kind, phone, through) => { comms.markDone(kind, phone, through); try { const p = Object.values(store.patients.all()).find((x) => x.phone === String(phone).replace(/\D/g, '').slice(-10)); activity.add(kind === 'c' ? 'RingRx' : 'RingRx', kind === 'c' ? 'call-done' : 'text-done', { who_contact: p ? `${p.first || ''} ${p.last || ''}`.trim() : phone }); } catch {} send('sync', syncStatus()); return true; });
   ipcMain.handle('comms:spam', (_e, phone, on, force) => { const p = d10(phone); comms.markSpam(p, on !== false, !!force); activity.add('RingRx', on !== false ? 'marked-spam' : 'not-spam', { number: p }); send('sync', syncStatus()); send('comms-updated', true); return true; });
   ipcMain.handle('comms:spamList', () => comms.spamList());
   return { historyForChecks, ringrxRead, portalNow, syncComms, refreshPortal, loadPortalFile };

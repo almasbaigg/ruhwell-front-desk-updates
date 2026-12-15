@@ -108,11 +108,14 @@ async function evaluate(win, target, view) {
 // checks in a row (usually under a second). Falls back to "unchanged for 3s".
 async function waitForSchedule(win, target, timeoutMs = 45000, view) {
   const end = Date.now() + timeoutMs;
-  let last = null, stableSince = 0, idle = 0, okSince = 0;
+  let last = null, stableSince = 0, idle = 0, okSince = 0, loginSince = 0;
   while (Date.now() < end) {
     if (win.isDestroyed()) return { state: 'closed' };
     const r = await evaluate(win, target, view);
-    if (r.state === 'login') return r;
+    // 3.11: RxNT's scheduler passes through its sign-in address on the way in (and comes straight back when the
+    // session is good). Only a sign-in page that stays for 8 s means signed out; it was counted at once before.
+    if (r.state === 'login') { if (!loginSince) loginSince = Date.now(); if (Date.now() - loginSince >= 8000) return r; await sleep(1000); continue; }
+    loginSince = 0;
     if (r.state === 'elsewhere' && String(r.url || '').startsWith('https://app2.rxnt.com/')) { win.loadURL(SCHEDULER).catch(() => {}); await sleep(2000); continue; }
     if (r.state === 'navigating') { last = null; idle = 0; okSince = 0; await sleep(250); continue; }
     if (r.state === 'ok' && r.closed) return r;
@@ -321,6 +324,9 @@ const savedLogin = (pid) => { const c = store.raw.readSecure(credFile(pid), null
 const saveLogin = (pid, u, p) => { if (store.settings.get().rememberRxnt === false || !u || !p) return; try { store.raw.writeSecure(credFile(pid), { u, p, at: new Date().toISOString() }); } catch {} };
 // The sign-in name only (an email or username) — shown in Settings and on the portal page; never the password.
 const loginUser = (pid) => { const c = store.raw.readSecure(credFile(pid), null); return c && c.u ? String(c.u) : ''; };
+// 3.11: "wrong password" marks made by the older, too-broad check are cleared once (the narrower check will catch a
+// real one again on the first try); a real one still stops quiet sign-in.
+function clearOldBadMark(pid) { const c = savedLogin(pid); if (c && c.bad && Date.parse(c.bad) < Date.parse('2026-12-16T00:00:00Z')) { try { const { bad, ...rest } = c; store.raw.writeSecure(credFile(pid), rest); } catch {} if (blockedAuth(pid) === 'password') recordHumanStep(pid, ''); return true; } return false; }
 const markLoginBad = (pid) => { const c = savedLogin(pid); if (c) try { store.raw.writeSecure(credFile(pid), { ...c, bad: new Date().toISOString() }); } catch {} };
 // Removes the saved sign-in for good and reports whether it's really gone.
 function forgetLogin(pid) {
@@ -387,6 +393,15 @@ function readLoginBoxes() {
   const p = document.querySelector('input[type=password]');
   return { u: u && u.value ? u.value : '', p: p && p.value ? p.value : '' };
 }
+// Runs in the RxNT login page: fills the username/password boxes that are showing, without submitting (3.11).
+function fillLoginOnly(u, pw) {
+  const vis = (el) => el && el.offsetParent !== null;
+  const set = (el, v) => { const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); d.set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  const user = [...document.querySelectorAll('input[autocomplete=username], input[type=email], #tenant-discovery-username, input[name*=user i], input[id*=user i], input[type=text]')].find(vis);
+  const pass = [...document.querySelectorAll('input[type=password]')].find(vis);
+  if (user && user.value !== u) set(user, u); if (pass) set(pass, pw);
+  return { filled: !!(user || pass) };
+}
 // Runs in the RxNT login page: which step is showing, and fills + submits it once.
 function autofillStep(u, pw, submit) {
   if (location.origin === 'https://app2.rxnt.com') return { step: 'in' };
@@ -395,7 +410,11 @@ function autofillStep(u, pw, submit) {
   const pass = [...document.querySelectorAll('input[type=password]')].find(vis);
   // A code step first: "incorrect verification code" is about the code, never the saved password.
   if (!pass && /verification code|one-time|authenticator|enter the code|security code/.test(text)) return { step: 'code' };
-  if (/incorrect|invalid (user|pass|login|cred)|wrong password|not recognized|locked/.test(text)) return { step: 'bad' };
+  // "Wrong password" only from RxNT's own error message on the form (3.11, review 8): help text on the page
+  // ("if your account is locked…") used to count, and stopped quiet sign-in for good.
+  const errEls = [...document.querySelectorAll('[role=alert], [aria-live=assertive], .error, .errors, .alert-danger, .text-danger, .validation-summary-errors, .field-validation-error, [class*="error" i]')].filter(vis);
+  const errText = errEls.map((el) => el.innerText || '').join(' ').toLowerCase();
+  if (/incorrect (user ?name|password|login|credentials|email)|invalid (user|pass|login|cred|email)|wrong password|not recognized|account (is|has been) (locked|disabled)/.test(errText)) return { step: 'bad' };
   const user = [...document.querySelectorAll('input[autocomplete=username], input[type=email], #tenant-discovery-username, input[name*=user i], input[id*=user i], input[type=text]')].find(vis);
   if (!pass && /verification code|one-time|authenticator|enter the code|security code/.test(text)) return { step: 'code' };
   const step = pass ? 'password' : user ? 'username' : 'wait';
@@ -444,22 +463,38 @@ function autoSignIn(pid) {
 }
 // Signed in for real = RxNT's scheduler shows a day (not just an RxNT address, which could be a notice page).
 const hostOf = (u) => { try { return new URL(u).host + new URL(u).pathname.split('/').slice(0, 2).join('/'); } catch { return '?'; } };
-async function provenIn(pid, trace = []) {
-  const probe = makeWindow(pid, false);
-  try { return await proveSchedule(pid, probe, trace); }
-  finally { if (!probe.isDestroyed()) probe.destroy(); }
-}
 async function proveSchedule(pid, win, trace) {
   // RxNT sometimes needs a moment after sign-in before the scheduler opens: try twice before deciding.
+  // 3.11: when the scheduler sends this window back to RxNT's sign-in (the "back to sign-in with her email" page in
+  // the diagnostics), the saved login is filled in right there, once, and the scheduler tried again. Still on the
+  // sign-in page after that: 'redirect' (its own outcome; retried later), never 'wrong password'.
+  let refilled = false;
   for (let attempt = 1; attempt <= 2; attempt++) {
     await win.loadURL(SCHEDULER).catch(() => {});
     const r = await waitForSchedule(win, localDate(), 30000);
-    trace.push(`proof${attempt}:${r.state}@${hostOf(win.webContents.getURL())}`);
-    if (r.state === 'ok') { await keepSignedIn(pid); return 'ok'; }
+    trace.push(`proof${attempt}:${r.state}`);
+    if (r.state === 'ok') { await keepSignedIn(pid); session_.okAt = Date.now(); return 'ok'; }
     if (r.state !== 'login') return 'step';   // signed in, but RxNT is showing something else first (security check, notice, "continue")
+    if (!refilled) { refilled = true; const f = await refillHere(pid, win, trace); if (f === 'bad' || f === 'code') return f; continue; }
     await sleep(4000);
   }
-  return 'failed';
+  return 'redirect';
+}
+// Fills the saved login in a window that RxNT sent to its sign-in page (each step once), for up to 30 s.
+async function refillHere(pid, win, trace) {
+  const c = savedLogin(pid); if (!c || c.bad) return 'none';
+  const done = new Set(), end = Date.now() + 30000;
+  while (Date.now() < end && !win.isDestroyed()) {
+    const url = win.webContents.getURL();
+    if (!AUTH_OK.test(url)) return 'left';
+    if (new URL(url).origin === 'https://app2.rxnt.com') { trace.push('refill:in'); return 'in'; }
+    const look = await call(win, autofillStep, '', '', false);
+    if (look.step === 'bad') { trace.push('refill:bad'); markLoginBad(pid); return 'bad'; }
+    if (look.step === 'code') { trace.push('refill:code'); return 'code'; }
+    if ((look.step === 'username' || look.step === 'password') && !done.has(look.step)) { done.add(look.step); trace.push('refill:' + look.step); await call(win, autofillStep, c.u, c.p, true); }
+    await sleep(1500);
+  }
+  return 'timeout';
 }
 // Every step is written to the diagnostics log (page address without any details, step, result), so a failed
 // quiet sign-in says exactly where it stopped.
@@ -470,10 +505,17 @@ async function autoSignInOnce(pid) {
   // Right after the computer wakes, the network can take a moment: wait for it (up to 30 s) before trying.
   for (let i = 0; i < 15 && !net.isOnline() && !out(); i++) { if (!i) trace.push('waiting-for-network'); await sleep(2000); }
   if (out()) { trace.push('cancelled-before-start'); diag('rxnt', 'quiet sign-in steps', { result: 'failed', ms: Date.now() - t0, steps: trace.join(' > ') }); return 'failed'; }
-  const tryOnce = () => autoSignInSteps(pid, trace).catch((e) => { trace.push('error:' + String((e && e.message) || e).slice(0, 60)); return 'failed'; });
+  // Errors are written as a fixed kind only, never their text (3.11, review 8: free text could reach diagnostics).
+  const kindOf = (e) => { const m = String((e && (e.code || e.message)) || ''); return /timeout|timed out/i.test(m) ? 'TIMEOUT' : /ERR_|net::|network/i.test(m) ? 'NETWORK' : /destroyed|closed/i.test(m) ? 'WINDOW_CLOSED' : /navigat|load/i.test(m) ? 'NAVIGATION' : 'UNKNOWN'; };
+  const tryOnce = () => autoSignInSteps(pid, trace).catch((e) => { trace.push('error:' + kindOf(e)); return 'failed'; });
   let r = await tryOnce();
-  // A page that didn't load or a sign-in page that never moved is usually RxNT being slow: one more try.
-  if (r === 'failed' && trace.some((x) => /^(load-error|gave-up|error:)/.test(x))) { trace.push('retry'); await sleep(15000); if (!out() && !manual[pid]) r = await tryOnce(); }
+  // A page that didn't load, a sign-in page that never moved, or RxNT sending the scheduler back to sign-in: try
+  // again, waiting longer each time (15 s, then 45 s). Never after "wrong password" or a code request.
+  for (const wait of [15000, 45000]) {
+    if (!(r === 'redirect' || (r === 'failed' && trace.some((x) => /^(load-error|gave-up|error:)/.test(x))))) break;
+    trace.push('retry'); await sleep(wait); if (out() || manual[pid]) break; r = await tryOnce();
+  }
+  if (r === 'redirect') r = 'failed';
   if (out()) { trace.push('signed-out-meanwhile'); r = 'failed'; }
   diag('rxnt', 'quiet sign-in steps', { result: r, ms: Date.now() - t0, steps: trace.join(' > ').slice(0, 380) });
   return r;
@@ -492,7 +534,7 @@ async function autoSignInSteps(pid, trace) {
       await sleep(1500);
       const url = win.webContents.getURL();
       if (!AUTH_OK.test(url)) { trace.push('left-rxnt:' + hostOf(url)); return 'failed'; }   // somewhere unexpected: never fill anything
-      if (new URL(url).origin === 'https://app2.rxnt.com') { trace.push('landed:' + hostOf(url)); return await provenIn(pid, trace); }   // await: the window must stay open while it checks
+      if (new URL(url).origin === 'https://app2.rxnt.com') { trace.push('landed'); await sleep(4000); return await proveSchedule(pid, win, trace); }   // 3.11: checked in this same window, after RxNT has settled   // await: the window must stay open while it checks
       const look = await call(win, autofillStep, '', '', false);
       const here = `${hostOf(url)}:${look.step}`; if (here !== last) { trace.push(here); last = here; }
       if (look.step === 'bad') { markLoginBad(pid); return 'bad'; }
@@ -502,7 +544,7 @@ async function autoSignInSteps(pid, trace) {
         if (Date.now() - codeAt > 12000) { trace.push('code-not-accepted'); return 'code'; }
         continue;
       }
-      if (look.step === 'in') return await provenIn(pid, trace);
+      if (look.step === 'in') return await proveSchedule(pid, win, trace);
       if ((look.step === 'username' || look.step === 'password') && !done.has(look.step)) {
         done.add(look.step); await call(win, autofillStep, c.u, c.p, true);
       } else if (look.step === 'password' && done.has('password')) { await sleep(3000); const again = await call(win, autofillStep, '', '', false); if (again.step === 'bad') { markLoginBad(pid); return 'bad'; } /* still on the password page: slow, not wrong; keep waiting */ }
@@ -556,15 +598,24 @@ function signIn(pid, parent) {
     win.loadURL('https://auth.rxnt.com/auth/login').catch(() => {});
     (async () => {
       const end = Date.now() + 15 * 60 * 1000;
-      let codeTried = 0;
+      let codeTried = 0; const autoDone = new Set();
       while (!done && Date.now() < end) {
         if (win.isDestroyed()) return;
+        // 3.11: the saved sign-in is filled in here too, each step once, and sent by itself, so there's nothing to click.
+        // If RxNT's last answer was "wrong password" it's only filled in, and waits for the person to press Sign In
+        // (repeated wrong tries can lock the account). Never once the person has started typing.
+        if (/^https:\/\/auth\.rxnt\.com\//i.test(win.webContents.getURL()) && !touchedAt) {
+          const c = savedLogin(pid);
+          if (c && c.u && c.p) { const look = await call(win, autofillStep, '', '', false);
+            if ((look.step === 'username' || look.step === 'password') && !autoDone.has(look.step)) { autoDone.add(look.step); steps.push('auto:' + look.step + (c.bad ? ':fill-only' : ''));
+              if (c.bad) await call(win, fillLoginOnly, c.u, c.p); else await call(win, autofillStep, c.u, c.p, true); } }
+        }
         if (/^https:\/\/auth\.rxnt\.com\//i.test(win.webContents.getURL()) && savedTotp(pid) && Date.now() - codeTried > 20000) {
           const look = await call(win, autofillStep, '', '', false);
           if (look.step === 'code') { codeTried = Date.now(); await call(win, fillCode, await freshCode(pid)); }
         }
         const r = await evaluate(win);
-        if (r.state === 'ok') { clearInterval(peek); saveLogin(pid, typed.u, typed.p); steps.push('schedule-ok'); await sleep(800); return finish(true); }
+        if (r.state === 'ok') { clearInterval(peek); saveLogin(pid, typed.u, typed.p); session_.okAt = Date.now(); steps.push('schedule-ok'); await sleep(800); return finish(true); }
         // Signed in but landed on another RxNT page (EHR, billing…): go to the scheduler.
         if (r.state === 'elsewhere' && String(r.url || '').startsWith('https://app2.rxnt.com/')) jump('elsewhere');
         await sleep(1000);
@@ -621,13 +672,24 @@ async function keepSignedIn(pid) {
     await ses.cookies.flushStore();
   } catch {}
 }
+// Keep-alive with its answer kept (3.11, review 8): it ignored the answer before, so a failing one looked fine.
+const session_ = { okAt: 0, pingAt: 0, pingOkAt: 0, ping: '' };
 async function ping(pid) {
-  if (manual[pid]) return;
-  try { await session.fromPartition(partitionFor(pid)).fetch('https://app2.rxnt.com/ehrv8/SessionAlive.aspx', { cache: 'no-store', signal: AbortSignal.timeout(20000) }); } catch {}
+  if (manual[pid]) return 'skipped';
+  session_.pingAt = Date.now(); let out = 'unknown';
+  try {
+    const r = await session.fromPartition(partitionFor(pid)).fetch('https://app2.rxnt.com/ehrv8/SessionAlive.aspx', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    out = /^https:\/\/auth\.rxnt\.com/i.test(String(r.url || '')) || /\/login/i.test(String(r.url || '')) ? 'login_redirect' : r.ok ? 'ok' : `http_${r.status}`;
+  } catch (e) { out = /timeout|abort/i.test(String(e && (e.name || e.message))) ? 'timeout' : 'network'; }
+  if (out === 'ok') session_.pingOkAt = Date.now();
+  if (out !== session_.ping) diag('rxnt', 'keep-alive', { result: out });   // only when it changes
+  session_.ping = out; return out;
 }
+// For the sign-out record: how long since each thing last worked (minutes), no page or patient details.
+const sessionFacts = () => { const m = (t) => (t ? Math.round((Date.now() - t) / 60000) : -1); return { sinceSignInMin: m(session_.okAt), sinceKeepAliveOkMin: m(session_.pingOkAt), keepAlive: session_.ping || 'none' }; };
 
 // The rest of RxNT is in rxnt/ (split in 3.9.9 for easier changes): each part gets what it shares with this file.
 const h = { sleep, call, localDate, openReader, argCode, partitionFor, makeWindow };
 for (const part of ['prescriptions', 'ehr', 'chart-upload', 'portal']) Object.assign(h, require(`./rxnt/${part}`)(h));
 const { abortPending, sameChart, verifyInChart, findChart, uploadToChart, readPendingOnce, msgThread, msgSend, readMessages } = h;
-module.exports = { manualActive, loginUser, msgThread, msgSend, totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, signIn, status, logout, readPendingOnce };
+module.exports = { sessionFacts, clearOldBadMark, manualActive, loginUser, msgThread, msgSend, totpProblem, savedTotp, saveTotp, forgetTotp, totpAt, parseTotpKey, blockedAuth, abortPending, clearCodeWait, partitionFor, sameChart, verifyInChart, findChart, uploadToChart, autoSignIn, savedLogin, forgetLogin, argCode, readMessages, keepSignedIn, ping, fetchDay, openReader, listLetter, openPatient, signIn, status, logout, readPendingOnce };

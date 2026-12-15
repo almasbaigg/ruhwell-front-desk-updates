@@ -11,7 +11,12 @@ t.oninput = () => { clearTimeout(timer); timer = setTimeout(async () => {
 t.onkeydown = async (e) => {
   if (e.key === 'Escape') return window.api.captureClose();
   // One task per Return (3.10, review 7): a held or repeated Return, or Return while typing with an input method, adds nothing more.
-  if (e.key === 'Enter') { e.preventDefault(); if (e.repeat || e.isComposing || saving || !t.value.trim()) return;
-    saving = true; try { await window.api.checklistAdd(t.value.trim(), {}); t.value = ''; window.api.captureClose(true); } catch { h.textContent = "Couldn't add it. Try again."; } finally { saving = false; } }
+  // 3.11 (review 8): Return that picks an input-method suggestion is left alone; if more was typed while saving, the
+  // box keeps it and stays open.
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Enter') { e.preventDefault(); if (e.repeat || saving || !t.value.trim()) return;
+    const sent = t.value; saving = true;
+    try { await window.api.checklistAdd(sent.trim(), {}); if (t.value === sent) { t.value = ''; window.api.captureClose(true); } else h.textContent = 'Added. Return to add this one too.'; }
+    catch { h.textContent = "Couldn't add it. Try again."; } finally { saving = false; } }
 };
 window.addEventListener('blur', () => window.api.captureClose());

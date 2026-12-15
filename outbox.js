@@ -58,7 +58,7 @@ function list() {
     .sort((a, b) => (a.status === 'scheduled') - (b.status === 'scheduled') || new Date(a.sendAt) - new Date(b.sendAt));
 }
 // Counts messages, not jobs: a batch of three scheduled texts counts as 3.
-const size = (x) => (x.kind !== 'email' && x.payload && Array.isArray(x.payload.items) ? x.payload.items.filter((i) => !i.sentAt && !i.uncertainAt).length : 1);   // still to go (3.9.6)
+const size = (x) => (x.kind !== 'email' && x.payload && Array.isArray(x.payload.items) ? x.payload.items.filter((i) => !i.sentAt && !i.uncertainAt && !i.skippedAt).length : 1);   // still to go (3.9.6; skipped duplicates aren't, 3.11)
 // All three counts from one read of the outbox (3.10, review 7: six reads of the same file per change).
 function counts() { const sch = all().filter((x) => x.status === 'scheduled'); const n = (f) => sch.filter(f).reduce((a, x) => a + size(x), 0);
   return { pending: n(() => true), email: n((x) => x.kind === 'email'), text: n((x) => x.kind !== 'email') }; }

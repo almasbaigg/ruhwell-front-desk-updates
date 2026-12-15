@@ -55,3 +55,6 @@
 .fu-chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .fu-chip input { margin: 0; }
 @media (max-width: 1180px) { .fu-chip { gap: 0; } }
+
+/* 3.11: the conversation header and messages sit in #tx-view so a refresh can replace them without touching the reply box; it adds no box of its own. */
+.tx-view { display: contents; }

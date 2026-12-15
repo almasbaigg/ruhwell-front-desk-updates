@@ -63,18 +63,24 @@ function nextNeeding(phone) {
   const l = renderTextList.list || [], i = l.findIndex((t) => t.phone === phone), rest = [...l.slice(i + 1), ...l.slice(0, Math.max(0, i))];
   return rest.find((t) => t.phone !== phone && t.needs && !t.spam) || null;
 }
-// Drafts by number (3.10): leaving a conversation keeps what was typed; coming back brings it back. Cleared once sent.
+// Drafts by number (3.10; 3.11 review 8): kept as you type, under the number the reply box belongs to (not whichever
+// conversation is selected), with a revision count so a late "sent" only clears the text that was actually sent.
 const txDrafts = {};
+document.addEventListener('input', (e) => {
+  const c = e.target && e.target.closest && e.target.closest('#tx-comp'); if (!c || e.target.tagName !== 'TEXTAREA' || !c.dataset.phone) return;
+  const d = txDrafts[c.dataset.phone] || { rev: 0 }; txDrafts[c.dataset.phone] = { text: e.target.value, rev: d.rev + 1 };
+});
 async function openThread(phone, keepDraft) {
   if (view !== 'texts') { go('texts'); await new Promise((r) => setTimeout(r, 60)); }
-  { const ta = txOpen && txOpen !== phone && $('tx-pane').querySelector('#tx-comp textarea'); if (ta) { if (ta.value.trim()) txDrafts[txOpen] = ta.value; else delete txDrafts[txOpen]; } }
-  // Keep a typed draft only when re-opening the same conversation; then clear the pane right away, so the
-  // previous conversation's message box can't be used while the new one loads.
-  const prevDraft = keepDraft && txOpen === phone && $('tx-pane').querySelector('textarea') ? $('tx-pane').querySelector('textarea').value : txOpen !== phone ? txDrafts[phone] || '' : '';
+  // The draft for this number (kept as typed); the pane is cleared right away when another conversation opens, so the
+  // previous conversation's reply box can't be used while the new one loads.
+  const prevDraft = (txDrafts[phone] || {}).text || '';
   const seq = ++txSeq;
   // Smoother open (3.9.8): the previous conversation dims and can't be used at once (inert), and "Opening…"
   // shows only if loading takes longer than a moment, so a quick open never flashes a spinner.
-  const same = txOpen === phone && keepDraft, pane = $('tx-pane'), wasAtEnd = (() => { const b = $('tx-body'); return !b || b.scrollHeight - b.scrollTop - b.clientHeight < 40; })(), keepTop = same && $('tx-body') ? $('tx-body').scrollTop : null;
+  // "same" = a refresh of the conversation that is on screen (not merely selected: while B loads, A's reply box is still
+  // there, and it must never be kept under B; review 8).
+  const pane = $('tx-pane'), same = !!keepDraft && pane.dataset.shown === phone && txOpen === phone, wasAtEnd = (() => { const b = $('tx-body'); return !b || b.scrollHeight - b.scrollTop - b.clientHeight < 40; })(), keepTop = same && $('tx-body') ? $('tx-body').scrollTop : null;
   if (!same) { pane.inert = true; pane.classList.add('opening'); setTimeout(() => { if (seq === txSeq && pane.classList.contains('opening')) pane.innerHTML = '<div class="fx-loading"><span class="spin"></span>Opening conversation…</div>'; }, 260); }
   txOpen = phone;
   renderTextList();
@@ -82,7 +88,12 @@ async function openThread(phone, keepDraft) {
   // 3.9.9 (review 6): a conversation counts as read only once it's on screen; if it can't load, the pane says so and works again.
   let msgs;
   try { msgs = await window.api.thread(phone); }
-  catch { if (txOpen === phone && seq === txSeq) { pane.inert = false; pane.classList.remove('opening'); pane.innerHTML = `<div class="empty-state">${I.msg}<h3>Couldn't open this conversation</h3><p>Try again in a moment.</p></div>`; } return; }
+  catch {
+    if (txOpen === phone && seq === txSeq) { pane.inert = false; pane.classList.remove('opening');
+      if (same) toast("Couldn't refresh this conversation. Your reply is still here.");   // a failed refresh leaves everything as it was
+      else { pane.innerHTML = `<div class="empty-state">${I.msg}<h3>Couldn't open this conversation</h3><p>Try again in a moment.</p></div>`; delete pane.dataset.shown; } }
+    return;
+  }
   if (txOpen !== phone || seq !== txSeq) return;   // another conversation (or a newer open of this one) came after
   const rec = recordFor({ phone });
   const draft = prevDraft;
@@ -96,21 +107,25 @@ async function openThread(phone, keepDraft) {
     return `${sep}<div class="bubble-row ${m.inbound ? 'in' : 'out'}"><div class="bubble">${esc(m.body)}</div><span class="meta-line">${esc(fmtTime(d))}${m.inbound ? '' : ` · ${esc(m.via === 'Front Desk' ? 'Front Desk' : 'RingRx app')}`}</span></div>`;
   }).join('');
   const unknown = t.who.kind === 'unknown';
-  // Refreshing the conversation that's open keeps the reply box itself (3.10, review 7): what's typed while the refresh
-  // loads, the cursor and the selection all stay. Only the messages and header are rebuilt.
-  const oldComp = same ? $('tx-comp') : null, act = document.activeElement, hadFocus = !!(oldComp && act && oldComp.contains(act));
-  const selA = hadFocus && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null;
-  if (oldComp) oldComp.remove();
+  // The newest message from them that is on screen now: "Mark Done" covers up to this one only (3.11, review 8), so a
+  // text that arrives while Maria is reading isn't marked done unseen.
+  const seenIn = msgs.filter((m) => m.inbound).reduce((a, m) => Math.max(a, Date.parse(m.at) || 0), 0);
+  // Refreshing the conversation on screen leaves the reply box where it is (3.11, review 8): it's never taken out of
+  // the page, so typing, an input method, the cursor and the selection carry on. Only the header and messages change.
+  const comp0 = $('tx-comp'), keep = same && !!comp0 && comp0.dataset.phone === phone && !(rec && rec.dnt);
   pane.inert = false; pane.classList.remove('opening'); pane.classList.toggle('refresh', same);   // a refresh of the open conversation doesn't fade in again
-  $('tx-pane').innerHTML = `
+  const viewHTML = `
     <div class="convo-head"><${rec ? 'button class="ch-who" id="tx-patient" title="Open contact"' : 'div class="ch-who"'}><span class="avatar ${unknown ? 'unk' : ''}">${whoInitials(t.who)}</span>
       <div><h2>${esc(whoName(t.who, phone))} ${whoTag(t.who)}</h2>${unknown ? '' : `<p class="muted small">${esc(fmtPhone(phone))}</p>`}</div></${rec ? 'button' : 'div'}>
       <div class="row-gap">${t.lastIn && !t.spam ? (t.needs ? `<button class="btn" id="tx-done">${I.check}Mark Done</button>${nextNeeding(phone) ? '<button class="btn primary" id="tx-done-next" title="Mark done and open the next conversation that needs a reply">Done &amp; Next</button>' : ''}` : t.doneAt ? `<span class="done-pill">${I.check}Done</span>` : '') : ''}${unknown ? `<button class="btn" id="tx-who">${I.user}Identify Number</button>` : ''}<div class="more-wrap"><button class="btn" id="tx-more">More ▾</button><div class="more-menu hidden" id="tx-menu"><button id="tx-unread">Mark Unread</button>${t.spam ? '<button id="tx-notspam">Not Spam</button><button id="tx-block">Block in RingRx</button>' : '<button id="tx-spam">Mark as Spam</button>'}</div></div></div></div>
     ${t.closer && !t.doneAt ? `<div class="receipt-line soft-hint">Probably no reply needed. <button class="link-btn" id="tx-closer-done">Mark Done</button></div>` : t.doneAt ? `<div class="receipt-line">${stamp('Done', t.doneAt)}</div>` : ''}
-    <div class="convo-body" id="tx-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No texts yet.</p>'}</div>
-    ${rec && rec.dnt ? '<div class="convo-foot dnt-foot"><span class="muted small">Marked do not text.</span><button class="btn small" id="tx-undnt">Allow Texts Again</button></div>' : `<div class="convo-foot" id="tx-comp">${composerHTML(p, { rows: 3, placeholder: 'Write a reply…' })}<div class="row-gap foot-actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><label class="fu-chip" title="A checklist reminder that checks itself off when they reply"><input type="checkbox" id="tx-fu">Follow up tomorrow if no reply</label><span style="flex:1"></span><span class="to-chip">To ${esc(fmtPhone(phone))}</span><button class="btn primary" id="tx-send">${I.send}Send</button></div></div>`}`;
+    <div class="convo-body" id="tx-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No texts yet.</p>'}</div>`;
+  const compHTML = `${rec && rec.dnt ? '<div class="convo-foot dnt-foot"><span class="muted small">Marked do not text.</span><button class="btn small" id="tx-undnt">Allow Texts Again</button></div>' : `<div class="convo-foot" id="tx-comp">${composerHTML(p, { rows: 3, placeholder: 'Write a reply…' })}<div class="row-gap foot-actions"><span class="from-chip">${sendFrom ? `${I.phone}From ${esc(fmtPhone(sendFrom))}` : ''}</span><label class="fu-chip" title="A checklist reminder that checks itself off when they reply"><input type="checkbox" id="tx-fu">Follow up tomorrow if no reply</label><span style="flex:1"></span><span class="to-chip">To ${esc(fmtPhone(phone))}</span><button class="btn primary" id="tx-send">${I.send}Send</button></div></div>`}`;
   let keptComp = false;
-  if (oldComp && $('tx-comp')) { $('tx-comp').replaceWith(oldComp); keptComp = true; if (hadFocus) { try { act.focus({ preventScroll: true }); if (selA) act.setSelectionRange(selA[0], selA[1]); } catch {} } }
+  if (keep && $('tx-view')) { $('tx-view').innerHTML = viewHTML; keptComp = true; }
+  else pane.innerHTML = `<div id="tx-view" class="tx-view">${viewHTML}</div>${compHTML}`;
+  pane.dataset.shown = phone; pane.dataset.seenIn = String(seenIn);
+  if ($('tx-comp') && !keptComp) $('tx-comp').dataset.phone = phone;   // the reply box knows whose it is
   // New conversation or reading the newest: go to the end. Reading older texts in this one: stay put (3.9.8).
   { const tr = txData.find((x) => x.phone === phone); if (tr && tr.unread) { tr.unread = 0; window.api.markSeen(phone); renderTextList(); } }
   const body = $('tx-body'); body.scrollTop = same && !wasAtEnd && keepTop != null ? keepTop : body.scrollHeight;
@@ -124,13 +139,18 @@ async function openThread(phone, keepDraft) {
   };
   // Done & Next (3.10): marks this one done (with Undo) and opens the next one waiting for a reply, in the order shown.
   // It never sends anything, and a conversation that arrives meanwhile isn't marked.
+  // 3.11 (review 8): one press at a time; if Maria moved to another conversation meanwhile, it stays there; the next
+  // one is worked out after the save, from the list as it is then. Done covers only what was on screen (seenIn).
+  const doneThrough = () => Number(pane.dataset.seenIn) || seenIn || undefined;
   if ($('tx-done-next')) $('tx-done-next').onclick = async () => {
-    const nx = nextNeeding(phone); await window.api.markDone('t', phone); bumpDone();
+    const btn = $('tx-done-next'); if (btn.disabled) return; btn.disabled = true; const at = txSeq;
+    await window.api.markDone('t', phone, doneThrough()); bumpDone();
     toast('Marked done', async () => { await window.api.undoDone('t:' + phone); loadTexts(true); });
-    if (nx) { txOpen = null; openThread(nx.phone); } loadTexts(false);
+    if (txOpen !== phone || txSeq !== at) { loadTexts(true); return; }
+    const nx = nextNeeding(phone); if (nx) openThread(nx.phone); loadTexts(!nx);
   };
-  if ($('tx-done')) $('tx-done').onclick = async () => { await window.api.markDone('t', phone); bumpDone(); toast('Marked done'); loadTexts(true); };
-  if ($('tx-closer-done')) $('tx-closer-done').onclick = async () => { await window.api.markDone('t', phone); bumpDone(); toast('Marked done'); loadTexts(true); };
+  if ($('tx-done')) $('tx-done').onclick = async () => { await window.api.markDone('t', phone, doneThrough()); bumpDone(); toast('Marked done'); loadTexts(true); };
+  if ($('tx-closer-done')) $('tx-closer-done').onclick = async () => { await window.api.markDone('t', phone, doneThrough()); bumpDone(); toast('Marked done'); loadTexts(true); };
   if ($('tx-patient')) $('tx-patient').onclick = () => { go('patients'); openPatient(rec); };
   $('tx-more').onclick = (e) => { e.stopPropagation(); $('tx-menu').classList.toggle('hidden'); };
   $('tx-unread').onclick = async () => { await window.api.markUnseen(phone); txOpen = null; toast('Marked unread', async () => { await window.api.markSeen(phone); loadTexts(true); }); loadTexts(true); };
@@ -143,17 +163,29 @@ async function openThread(phone, keepDraft) {
     bindComposer($('tx-comp'), p, rebind);
     $('tx-send').onclick = () => {
       if (!finalMessage(p)) return toast('Write a message first.');
+      // The reply box, the conversation on screen and the recipient must all be the same number (3.11, review 8).
+      const comp = $('tx-comp');
+      if (!comp || comp.dataset.phone !== phone || pane.dataset.shown !== phone || txOpen !== phone) { uiMismatch('texts', 'reply box and conversation differ'); toast("This reply doesn't match the open conversation. Nothing was sent."); return; }
+      const sentRev = (txDrafts[phone] || {}).rev, sentVal = (comp.querySelector('textarea') || {}).value;
       // Only a reply that really went out clears the draft and marks the conversation done. A scheduled reply
       // leaves it in Needs you until it's sent; a failed one keeps the draft.
       // Follow up from the reply box (3.10): the same "remind me if no reply" as the send window, tomorrow at 9.
       const item = itemFor(p); if ($('tx-fu') && $('tx-fu').checked) item.follow = 't';
       confirmAndSend([item], async (results, mode) => {
         // The reload keeps whatever is in the box, so empty the box itself first.
-        const clearBox = () => { p.text = ''; delete txDrafts[phone]; const ta = $('tx-pane').querySelector('textarea'); if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); } };
+        // Only the text that was sent is cleared: if something new was typed meanwhile, or the box now belongs to another
+        // number, it's left alone (3.11). The follow-up tick goes with that one send.
+        const clearBox = () => {
+          const c = $('tx-comp'), ta = c && c.dataset.phone === phone ? c.querySelector('textarea') : null, d = txDrafts[phone] || {};
+          if (d.rev !== undefined && sentRev !== undefined && d.rev !== sentRev) return;
+          if (ta && ta.value !== sentVal) return;
+          p.text = ''; delete txDrafts[phone]; if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); delete txDrafts[phone]; }
+          const fu = c && c.dataset.phone === phone ? c.querySelector('#tx-fu') : null; if (fu) fu.checked = false;
+        };
         if (mode === 'scheduled') { clearBox(); loadTexts(true); return; }
         if (!results || !results.length || !results.every((r) => r.ok)) return;
         clearBox(); const sentText = results[0] && results[0].message;
-        setTimeout(() => { const ta = $('tx-pane').querySelector('textarea'); if (ta && sentText && ta.value.trim() && ta.value.trim() === String(sentText).trim()) uiMismatch('texts', 'reply box still has the sent text'); }, 3000); await window.api.markDone('t', phone); bumpDone(); window.api.commsSync().then(() => loadTexts(true)); history = await window.api.history(); loadTexts(true);
+        setTimeout(() => { const ta = $('tx-pane').querySelector('textarea'); if (ta && sentText && ta.value.trim() && ta.value.trim() === String(sentText).trim()) uiMismatch('texts', 'reply box still has the sent text'); }, 3000); await window.api.markDone('t', phone, doneThrough()); bumpDone(); window.api.commsSync().then(() => loadTexts(true)); history = await window.api.history(); loadTexts(true);
       });
     };
   }

@@ -3,7 +3,17 @@
 // main.js changes later (or sets up after this part) are read through $ so they are always current.
 const { d10 } = require('../shared');
 module.exports = function setup($) {
-  const { activity, app, changes, comms, diag, gapi, ipcMain, outbox, packet, pid, powerMonitor, ringrx, savedLoad, send, sendOps, sendsScheduledTexts, store, syncStatus, textSender, watcher } = $;
+  const { activity, app, changes, checklist, comms, diag, gapi, ipcMain, outbox, packet, pid, powerMonitor, ringrx, savedLoad, send, sendOps, sendsScheduledTexts, store, syncStatus, textSender, watcher } = $;
+  // "Remind me if no reply" (3.11, review 8): made here, once RingRx accepted the text, for every way a text goes out
+  // (now, scheduled, held for sending hours). Never for a failed or "not sure" one. Due from when it actually went;
+  // one reminder per text (key), and a reminder that can't be saved never changes what happened to the text.
+  const followMade = new Set();
+  function followUp(it, key) {
+    if (!it || !it.follow || !checklist || followMade.has(key)) return;
+    const due = it.follow === 't' ? (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.toISOString(); })() : new Date(Date.now() + Number(it.follow) * 36e5).toISOString();
+    try { checklist.add(pid(), `Follow up: no reply from ${it.name || 'patient'}`, { raw: true, due, link: { phone: it.phone }, followUp: it.phone }); followMade.add(key); }
+    catch (e) { diag('send', 'follow-up reminder not saved', { code: (e && e.code) || 'error' }); it.followFailed = true; }
+  }
   // Outbox
   const outboxEvent = () => { const c = outbox.counts(); send('outbox', c); send('sync', syncStatus(c)); };
   const packetHash = (pk) => require('crypto').createHash('sha256').update(String(pk.b64 || '')).digest('hex').slice(0, 16);
@@ -159,6 +169,7 @@ module.exports = function setup($) {
         }
         res = { ...it, ok: true };
         if (opts.journal) jmark(opts.journal, items, i, 'sent');
+        followUp(res, `${opts.journal || opts.opId || 'now'}:${it.rid || it.phone}:${i}`); if (res.followFailed) res.followNote = "Text sent. Couldn't save the follow-up reminder.";
       } catch (err) {
         if (opts.journal) jmark(opts.journal, items, i, err.code === 'UNCERTAIN' ? 'sending' : 'failed');   // "not sure" stays for the next start only if the app dies now
         res = err.code === 'HELD' ? { ...it, ok: false, held: true, error: 'Held for sending hours' } : { ...it, ok: false, error: err.message, code: err.code };
