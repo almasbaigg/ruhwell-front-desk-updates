@@ -32,7 +32,10 @@ function renderPatients() {
   const pool = patients.filter((p) => (pTab === 'dnt' ? p.dnt : !p.dnt));
   const F = { all: () => true, nophone: (p) => !p.phone, notcell: (p) => p.phone && /home|listed|saved/i.test(p.phoneSource || ''), edited: (p) => p.phoneSource === 'Typed', minor: isMinor };
   $('p-sub').textContent = `${patients.filter((p) => !p.dnt).length} patients · ${patients.filter((p) => p.dnt).length} do not text`;
-  $('p-chips').innerHTML = pTab === 'dnt' ? '' : [['all', 'All'], ['nophone', 'No phone'], ['notcell', 'Not cell'], ['edited', 'Edited'], ['minor', 'Minors']].map(([k, l]) => `<button class="chip ${pFilter === k ? 'on' : ''}" data-k="${k}">${l}<b>${pool.filter(F[k]).length}</b></button>`).join('');
+  $('p-chips').innerHTML = pTab === 'dnt' ? '' : [['all', 'All'], ['nophone', 'No phone'], ['notcell', 'Not cell'], ['edited', 'Edited'], ['minor', 'Minors']].map(([k, l]) => [k, l, pool.filter(F[k]).length])
+    // 3.11 (review 8): a filter with nothing in it is left out (unless it's the one chosen), so the row doesn't wrap
+    // with one lonely chip at narrow widths.
+    .filter(([k, , n]) => k === 'all' || n > 0 || pFilter === k).map(([k, l, n]) => `<button class="chip ${pFilter === k ? 'on' : ''}" data-k="${k}">${l}<b>${n}</b></button>`).join('');
   $('p-chips').querySelectorAll('.chip').forEach((c) => (c.onclick = () => { pFilter = c.dataset.k; renderPatients(); }));
   const q = $('p-search').value.trim().toLowerCase(), qd = digits(q);
   if (!$('p-sort')) {

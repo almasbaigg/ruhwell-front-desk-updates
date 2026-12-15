@@ -351,7 +351,7 @@ ipcMain.handle('ringrx:logout', () => { ringrx.logout(pid()); return true; });
 ipcMain.handle('settings:get', () => store.settings.get());
 // Settings the screens may change; the app's own bookkeeping (versions, sign-in state, diagnostics setup) can't be
 // changed from a screen.
-const INTERNAL_SETTINGS = ['ghDiag', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'rxntConnected', 'migratedV2', 'alertsOn343', 'backupOn360', 'dailyOn360', 'winShape385'];
+const INTERNAL_SETTINGS = ['ghDiag', 'siteCacheTrimAt', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'rxntConnected', 'migratedV2', 'alertsOn343', 'backupOn360', 'dailyOn360', 'winShape385'];
 ipcMain.handle('settings:set', (_e, s0) => {
   const s = Object.fromEntries(Object.entries(s0 && typeof s0 === 'object' ? s0 : {}).filter(([k]) => !INTERNAL_SETTINGS.includes(k)));
   const cur = store.settings.get();
@@ -492,6 +492,12 @@ app.whenReady().then(async () => {
   try { const st = store.settings.get(), v = app.getVersion(); if (st.lastVersion !== v) store.settings.set({ ...st, prevVersion: st.lastVersion || null, lastVersion: v, versionAt: new Date().toISOString() }); } catch {}
   applyLoginItem();
   try { const id0 = pid(); if (id0 && rxnt.clearOldBadMark(id0)) diag('rxnt', 'old wrong-password mark cleared', {}); } catch {}   // 3.11
+  // Website data for the RxNT and Doximity windows had grown to 1.3 GB (3.11): once a week their caches are cleared
+  // (downloaded pages, scripts, images, offline copies). Sign-ins and cookies are kept.
+  try { const st = store.settings.get(), last = Date.parse(st.siteCacheTrimAt || 0) || 0;
+    if (Date.now() - last > 7 * 864e5) { const parts = [...new Set([pid() ? rxnt.partitionFor(pid()) : null, 'persist:doximity'].filter(Boolean))];
+      for (const pt of parts) { const ses = session.fromPartition(pt); ses.clearCache().catch(() => {}); ses.clearCodeCaches({}).catch(() => {}); ses.clearStorageData({ storages: ['cachestorage', 'shadercache'] }).catch(() => {}); }
+      store.settings.set({ ...store.settings.get(), siteCacheTrimAt: new Date().toISOString() }); diag('app', 'website caches cleared', { parts: parts.length }); } } catch {}
   store.log.migrate();
   store.log.prune(store.settings.get().historyKeep);
   activity.prune();

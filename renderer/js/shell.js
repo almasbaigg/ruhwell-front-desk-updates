@@ -374,7 +374,13 @@ $('update-ready').onclick = () => window.api.updateRestart();
    another city's time. Brand colours only. ---------- */
 const CITIES = [['Las Vegas', 'America/Los_Angeles'], ['Los Angeles', 'America/Los_Angeles'], ['Phoenix', 'America/Phoenix'], ['Denver', 'America/Denver'], ['Chicago', 'America/Chicago'], ['New York', 'America/New_York'], ['Honolulu', 'Pacific/Honolulu'], ['London', 'Europe/London'], ['Dubai', 'Asia/Dubai'], ['Lahore', 'Asia/Karachi'], ['Karachi', 'Asia/Karachi'], ['Islamabad', 'Asia/Karachi'], ['Delhi', 'Asia/Kolkata'], ['Toronto', 'America/Toronto'], ['Houston', 'America/Chicago'], ['Dallas', 'America/Chicago'], ['Seattle', 'America/Los_Angeles'], ['Riyadh', 'Asia/Riyadh'], ['Paris', 'Europe/Paris']];
 const HOURGLASS = '<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>';
-const clockCfg = () => { const c = (typeof settings !== 'undefined' && settings && settings.clock) || {}; return { home: c.home || 'College Station', zones: Array.isArray(c.zones) ? c.zones.slice(0, 2) : [['Las Vegas', 'America/Los_Angeles']] }; };
+const clockCfg = () => { const c = (typeof settings !== 'undefined' && settings && settings.clock) || {}; return { home: c.home || 'College Station', homeTz: c.homeTz || 'America/Chicago', zones: Array.isArray(c.zones) ? c.zones.slice(0, 2) : [['Las Vegas', 'America/Los_Angeles']] }; };
+// Away from home (3.11, Almas in New York): the big clock follows this computer's time, so it's labelled with where the
+// computer is, and the home city appears as a small clock next to the first one (Las Vegas stays). At home: as before.
+const hereTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
+const tzCity = (tz) => String(tz || '').split('/').pop().replace(/_/g, ' ');
+function clockAway(c) { const here = hereTz(); if (!here || here === c.homeTz) return false;
+  const t = (tz) => new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: false }); try { return t(here) !== t(c.homeTz); } catch { return false; } }
 async function saveClock(c) { await window.api.setSettings({ clock: c }); settings = await window.api.getSettings(); paintClock(); }
 (() => { let t = ''; for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, q = false, hr = i % 5 === 0, r1 = hr ? 40.2 : 42.4;
   t += `<line class="${q ? 'tq' : hr ? 'th' : 'tm'}" x1="${(50 + r1 * Math.sin(a)).toFixed(2)}" y1="${(50 - r1 * Math.cos(a)).toFixed(2)}" x2="${(50 + 44.6 * Math.sin(a)).toFixed(2)}" y2="${(50 - 44.6 * Math.cos(a)).toFixed(2)}"/>`; }
@@ -386,7 +392,8 @@ function paintZones() {
   const s = st.running ? Math.ceil(st.left / 1000) : 0, tleft = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   // While a timer runs, the row under the dial is three small buttons (the time left is inside the dial only).
   const html2 = st.running ? `<button class="dc-btn" id="dc-add" title="Add 5 minutes">+5 min</button><button class="dc-btn" id="dc-pause">${st.paused ? 'Resume' : 'Pause'}</button><button class="dc-btn stop" id="dc-stop">Stop</button>`
-    : c.zones.map(([n, tz], i) => { const h = zoneNow(tz), late = h >= 18 || h < 8;
+    : (clockAway(c) ? [...c.zones.slice(0, 1), [c.home, c.homeTz, 'home']] : c.zones).map(([n, tz, kind], i) => { const h = zoneNow(tz), late = h >= 18 || h < 8;
+      if (kind === 'home') return `<span class="dc-zone home" title="Home"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></span>`;
       return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
       + (c.zones.length ? '' : `<button class="dc-zone dc-addcity" id="dc-addcity" title="Show another city's time"><small>City</small><b>+ Add</b></button>`)
       + `<button class="dc-timer" id="dc-timer" title="Start a timer">${HOURGLASS}<span class="lbl">Timer</span></button>`;
@@ -468,7 +475,7 @@ function paintClock() {
   const h = now.getHours(), m = now.getMinutes(), sec = now.getSeconds();
   const rot = (id, d) => $(id).setAttribute('transform', `rotate(${d.toFixed(2)} 50 50)`);
   rot('dl-h', (h % 12) * 30 + m / 2); rot('dl-m', m * 6 + sec / 10); rot('dl-s', sec * 6);
-  if ($('dc-city').textContent !== c.home) $('dc-city').textContent = c.home;
+  { const lbl = clockAway(c) ? tzCity(hereTz()) : c.home; if ($('dc-city').textContent !== lbl) $('dc-city').textContent = lbl; }
   $('clock-date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   paintZones(); paintDialTimer();
   const next = (((typeof dayStore !== 'undefined' && dayStore[ymd()]) || {}).items || [])

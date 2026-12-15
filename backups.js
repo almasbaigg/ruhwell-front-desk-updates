@@ -31,7 +31,7 @@ function snapshot() {
 // Settings that belong to this computer, never taken from a backup made on another one (3.9.6): which computer sends
 // scheduled texts, who uses it, its window and start-up, sign-in state and the app's own bookkeeping.
 const THIS_COMPUTER = ['rxntConnected', 'currentProfile', 'sendsScheduledTexts', 'userName', 'openAtLogin', 'loginItem', 'startHidden', 'windowBounds', 'windowMax', 'macZoom', 'signedOut', 'minimizeToTray',
-  'ghDiag', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'setupDone'];
+  'ghDiag', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'setupDone', 'siteCacheTrimAt'];
 function restore(b) {
   const cur = store.settings.get(), keep = Object.fromEntries(THIS_COMPUTER.filter((k) => k in cur).map((k) => [k, cur[k]]));
   const from = { ...(b.settings || {}) }; for (const k of THIS_COMPUTER) delete from[k];

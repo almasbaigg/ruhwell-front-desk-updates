@@ -94,7 +94,7 @@ function bindCallRows() {
     const ns = el.querySelector('.act-notspam'); if (ns) ns.onclick = async () => { await window.api.markSpam(c.phone, false); toast('Moved out of Spam'); loadCalls(); };
     const pl = el.querySelector('.act-play'); if (pl) pl.onclick = () => playVoicemail(c, el.querySelector('.vm-player'), pl);
     const tr = el.querySelector('em.vm'); if (tr) tr.onclick = () => { tr.classList.toggle('full'); if (c.voicemail && !c.heardAt) { window.api.markHeard(c.id, true, c.vmId); c.heardAt = Date.now(); } };
-    const d = el.querySelector('.act-done'); if (d) d.onclick = async () => { await window.api.markDone('c', c.phone); bumpDone(); toast('Marked done'); loadCalls(); };
+    const d = el.querySelector('.act-done'); if (d) d.onclick = async () => { await window.api.markDone('c', c.phone, Date.parse(c.at || '') || undefined); bumpDone(); toast('Marked done'); loadCalls(); };
   });
 }
 document.querySelectorAll('#ca-filter button').forEach((b) => (b.onclick = () => { caFilter = b.dataset.f; remember('ca-filter', caFilter); document.querySelectorAll('#ca-filter button').forEach((x) => x.classList.toggle('on', x === b)); renderCalls(); }));

@@ -138,7 +138,9 @@ async function check() {
     const hello = (sa.sendAs || []).find((x) => x.sendAsEmail.toLowerCase() === SENDER);
     // The newest few inbox emails for Today's Emails lane (in memory only; same cache as the Emails list).
     const todoL = await list({ folder: 'todo', max: 100 }).catch(() => null);   // null: the To Do list didn't load (reported, not hidden)
-    const mine = (m) => m.from.email === SENDER || m.from.email === String(prof.emailAddress || '').toLowerCase();
+    // Same rule as the Emails screen (3.11: the count included mail from other @ruhwellmed.com addresses, which the
+    // list leaves out, so Today said 11 while the list showed 8).
+    const mine = (m) => /@ruhwellmed\.com$/i.test(String(m.from.email || '')) || m.from.email === String(prof.emailAddress || '').toLowerCase();
     const top = todoL ? { items: todoL.items.filter((m) => !mine(m)) } : null;
     // Some emails in the To Do list couldn't be read: the list is partial, and that counts as not fully checked (3.9.8).
     const partial = !!(todoL && todoL.missing);

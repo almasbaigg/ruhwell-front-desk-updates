@@ -152,13 +152,31 @@ function paintNeeds(st) {
   el.classList.remove('hidden');
 }
 // The schedule hasn't been read for 20+ minutes in office hours: say so plainly, with a way to fix it.
+// Status by part (3.11, review 8): quiet while everything is current. When a part hasn't updated (or keeps failing),
+// one line says which, since when, that the rest is current, and offers Retry (or Sign In when that's what's needed).
+// Wrap Up uses the same list.
+const PARTS = [['schedule', 'Schedule', 'rxnt'], ['comms', 'Texts and calls', 'ringrx'], ['portal', 'Patient Portal', 'rxnt'], ['rx', 'Prescriptions', 'rxnt'], ['gmail', 'Email', 'gmail'], ['faxes', 'Faxes', 'doximity']];
+function partStatus(st) {
+  const out = { bad: [], good: [] }; if (!st) return out;
+  for (const [k, name, acct] of PARTS) {
+    const a = (st.accounts || {})[acct]; if (!a || a.state === 'off') continue;
+    const at = (st.fresh || {})[k] || null, every = Math.max(10, ((st.every || {})[k] || 10)), failing = !!((st.health || {})[k] || {}).failing;
+    const late = !at || Date.now() - at > 3 * every * 60000;
+    if ((late && failing) || (late && a.state === 'needs') || (k === 'schedule' && st.scheduleStale)) out.bad.push({ k, name, at, signin: a.state === 'needs' && a.level === 'red', acct });
+    else if (a.state !== 'needs') out.good.push(name);   // a part whose account needs signing in isn't called current (its own banner says so)
+  }
+  return out;
+}
 function paintStale(st) {
-  const el = $('today-stale'), v = st && st.scheduleStale;
-  if (!v) { el.classList.add('hidden'); return; }
-  const rx = ((st.accounts || {}).rxnt || {});
-  el.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Schedule not checked ${v === 'never' ? 'yet' : 'since ' + esc(fmtTime(new Date(v)))}</b> · ${esc(rx.level === 'red' ? 'RxNT needs you to sign in' : 'changes may be missing')}</span><button class="btn small" id="stale-fix">${rx.level === 'red' ? 'Sign In' : 'Check now'}</button>`;
+  const el = $('today-stale'), ps = partStatus(st);
+  if (!ps.bad.length) { el.classList.add('hidden'); return; }
+  const t = (x) => (x.at ? `since ${fmtTime(new Date(x.at))}` : 'yet');
+  const head = ps.bad.length === 1 ? `${ps.bad[0].name} ${ps.bad[0].k === 'schedule' ? "hasn't been checked" : "hasn't updated"} ${t(ps.bad[0].at)}` : `${ps.bad.map((x) => x.name).join(', ')} haven't updated`;
+  const rest = ps.good.length ? `${ps.good.join(', ')} ${ps.good.length > 1 ? 'are' : 'is'} current.` : '';
+  const signin = ps.bad.some((x) => x.signin);
+  el.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>${esc(head)}.</b> ${esc(rest)}</span><button class="btn small" id="stale-fix">${signin ? 'Sign In' : 'Retry'}</button>`;
   el.classList.remove('hidden');
-  $('stale-fix').onclick = () => (rx.level === 'red' ? go('settings') : syncEverything(['schedule']));
+  $('stale-fix').onclick = () => (signin ? go('settings') : syncEverything(ps.bad.map((x) => x.k)));
 }
 // Every schedule change seen today (quiet ones too), so nothing depends on catching a notification.
 function paintChanges(alerts) {

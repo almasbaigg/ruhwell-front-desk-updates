@@ -15,7 +15,7 @@ assert.ok(/laneCounts\.at < 5 \* 60000/.test(shell), 'sidebar keeps Today\'s num
 assert.ok(/texts\.filter\(\(x\) => x\.needs\)/.test(today));
 assert.ok(/calls\.filter\(\(x\) => x\.due\)/.test(today));
 assert.ok(/x\.status === 'new' && !x\.referral/.test(today));
-assert.ok(/m\.from\.email === SENDER/.test(read('gmailapi.js')) && /TODO_Q = 'newer_than:14d -from:me/.test(read('gmailapi.js')), 'Emails to do: recent, not ours, not promotions');
+assert.ok(read('gmailapi.js').includes("/@ruhwellmed\\.com$/i.test(String(m.from.email") && /TODO_Q = 'newer_than:14d -from:me/.test(read('gmailapi.js')), 'Emails to do: recent, not ours (any @ruhwellmed.com, like the list), not promotions');
 
 // Later hides; Done here hides until it changes (key carries the count); snoozed/done-here never in lanes or badges.
 assert.ok(/const visible = items\.filter\(\(i\) => i\.unsure \|\| !\(i\.key && snoozed\[i\.key\]\)\)/.test(today));

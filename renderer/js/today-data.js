@@ -86,11 +86,11 @@ async function gatherToday(seq) {
   // Texts and calls: patients first; numbers not in your patients get their own group (older than a week drop off here, still in Texts/Calls)
   for (const t of texts.filter((x) => x.needs)) {
     const unk = t.who.kind === 'unknown'; if (unk && Date.now() - new Date(t.needsAt) > WEEK) continue;
-    items.push({ key: 't:' + t.phone, lane: 'texts', phone: t.phone, unk, sec: unk ? 'callers' : 'patients', at: t.needsAt, kind: 'text', icon: I.msg, title: t.who.name || fmtPhone(t.phone), sub: `“${clip(t.last.body, 90)}” · ${ago(t.needsAt)}`, action: ['Text Back', () => { go('texts'); openThread(t.phone); }, 'msg'], open: () => { go('texts'); openThread(t.phone); }, done: () => window.api.markDone('t', t.phone) });
+    items.push({ key: 't:' + t.phone, lane: 'texts', phone: t.phone, unk, sec: unk ? 'callers' : 'patients', at: t.needsAt, kind: 'text', icon: I.msg, title: t.who.name || fmtPhone(t.phone), sub: `“${clip(t.last.body, 90)}” · ${ago(t.needsAt)}`, action: ['Text Back', () => { go('texts'); openThread(t.phone); }, 'msg'], open: () => { go('texts'); openThread(t.phone); }, done: () => window.api.markDone('t', t.phone, Date.parse((t.lastIn || {}).at || '') || undefined) });   // only up to the message shown (3.11)
   }
   for (const c of calls.filter((x) => x.due)) {
     const unk = c.who.kind === 'unknown'; if (unk && Date.now() - new Date(c.at) > WEEK) continue;
-    items.push({ key: 'c:' + c.phone, lane: 'calls', phone: c.phone, voicemail: !!c.voicemail, unk, sec: unk ? 'callers' : 'patients', at: c.at, kind: 'call', icon: I.phone, title: c.who.name || fmtPhone(c.phone), sub: `${c.voicemail ? 'Voicemail' + (c.transcription ? `: “${clip(c.transcription, 70)}”` : '') : 'Missed call'} · ${ago(c.at)}`, action: ['Text Back', () => { go('texts'); openThread(c.phone); }, 'phone'], open: () => focusCall(c.phone), done: () => window.api.markDone('c', c.phone) });
+    items.push({ key: 'c:' + c.phone, lane: 'calls', phone: c.phone, voicemail: !!c.voicemail, unk, sec: unk ? 'callers' : 'patients', at: c.at, kind: 'call', icon: I.phone, title: c.who.name || fmtPhone(c.phone), sub: `${c.voicemail ? 'Voicemail' + (c.transcription ? `: “${clip(c.transcription, 70)}”` : '') : 'Missed call'} · ${ago(c.at)}`, action: ['Text Back', () => { go('texts'); openThread(c.phone); }, 'phone'], open: () => focusCall(c.phone), done: () => window.api.markDone('c', c.phone, Date.parse(c.at || '') || undefined) });
   }
   // Nothing hidden for good: calls and texts from numbers marked spam this week are counted once, so a wrong spam
   // mark gets noticed. "Done here" or Later hides this count; a new one comes back.
@@ -260,7 +260,7 @@ async function openCheckout() {
   const checking = Object.entries((todaySync || {}).accounts || {}).filter(([, a]) => a && ['checking', 'retrying'].includes(a.state)).map(([k]) => N[k] || k);
   const tm = addDays(ymd(), 1), tv = ((d.range[tm] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
   const tomorrowKnown = !!d.range[tm];
-  const unread = d.failed || [];
+  const unread = [...new Set([...(d.failed || []), ...(typeof partStatus === 'function' ? partStatus(todaySync).bad : []).map((x) => x.name)])];   // 3.11: parts that haven't updated count too
   const clear = !rows.length && !unsure && !stl.length && !checking.length && !obFailed && !unread.length && tomorrowKnown;   // 3.11: tomorrow too
   openModal(`<div class="send-head"><h2>${clear ? "You're all caught up" : !rows.length && !unsure && !stl.length ? 'A few things need checking' : 'Before you go'}</h2><button class="icon-btn" id="co-x">${I.x}</button></div>
     <div class="co-list">
