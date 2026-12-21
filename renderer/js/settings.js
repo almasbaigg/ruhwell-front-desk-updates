@@ -357,7 +357,7 @@ function reportProblem() {
   $('rp-send').onclick = async () => {
     const note = $('rp-note').value.trim(); if (!note) { $('rp-note').focus(); return; }
     const expected = '';
-    const go = () => bg('Sending your report', async () => { const r = await window.api.ghReport({ note, screen, kind, expected, context }); if (r && r.error) throw new Error(r.error); return r; }, 'Sent. Thanks').then(paintGh);
+    const go = () => bg('Sending your report', async () => { const r = await window.api.ghReport({ note, screen, kind, expected, context }); if (r && r.error && !r.kept) throw new Error(r.error); if (r && r.kept) toast("Couldn't send it right now. It's saved and will go with the next daily check."); return r; }, 'Sent. Thanks').then(paintGh);
     const g = await window.api.ghStatus().catch(() => ({}));
     closeModal();
     if (!g.hasKey) { toast('One-time setup first: paste the GitHub key'); setTimeout(() => ghSetupModal(go), 350); return; }

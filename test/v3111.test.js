@@ -8,3 +8,9 @@ assert.ok(/storages: \['cachestorage', 'shadercache', 'serviceworkers'\]/.test(m
 assert.ok(/Website data: \$\{parts\}/.test(R('main/diagnostics.js')) && /pagesMB:/.test(R('main/sync.js')));
 assert.ok(main.includes("appendSwitch('disk-cache-size', String(80 * 1048576))"), 'website caches capped');
 console.log('v3111 OK');
+
+// 3.11.1: feedback that can't be sent is kept and retried; every attempt is logged.
+{
+  const d = require('fs').readFileSync(require('path').join(__dirname, '..', 'main', 'diagnostics.js'), 'utf8');
+  if (!d.includes("'reports-pending.bin'") || !d.includes('sendPendingReports()') || !d.includes("'report not sent'")) throw new Error('feedback retry missing');
+}

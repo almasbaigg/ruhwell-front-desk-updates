@@ -243,10 +243,27 @@ module.exports = function setup($) {
   });
   ipcMain.handle('diag:gh:forget', () => { try { store.raw.writeSecure('gh-diag.bin', {}); } catch {} store.settings.set({ ...store.settings.get(), ghDiag: { ...ghCfg(), weekly: false } }); return true; });
   ipcMain.handle('diag:gh:send', () => ghSend('manual'));
-  ipcMain.handle('diag:gh:report', (_e, { note, screen, kind, expected, context } = {}) => ghSend('report', String(note || '').trim() || '(no description)', screen, { kind, expected: String(expected || '').trim(), context }));
+  // 3.11.1 (Almas, Dec 21: Maria's ideas weren't arriving, none since Dec 8): every report is logged (sent or why not),
+  // and one that couldn't be sent is kept (encrypted) and sent again with the next daily check, so nothing is lost.
+  const PENDING = 'reports-pending.bin';
+  async function sendReport(o) {
+    const r = await ghSend('report', String(o.note || '').trim() || '(no description)', o.screen, { kind: o.kind, expected: String(o.expected || '').trim(), context: o.context }).catch((e) => ({ error: String((e && e.message) || e).slice(0, 120) }));
+    diag('diag', r && r.ok ? 'report sent' : 'report not sent', r && r.ok ? {} : { why: String((r && r.error) || 'unknown').slice(0, 80) });
+    return r;
+  }
+  ipcMain.handle('diag:gh:report', async (_e, o = {}) => {
+    const r = await sendReport(o);
+    if (!(r && r.ok)) { try { const q = store.raw.readSecure(PENDING, []) || []; q.push({ ...o, at: new Date().toISOString() }); store.raw.writeSecure(PENDING, q.slice(-20)); } catch {} return { ...r, kept: true }; }
+    return r;
+  });
+  async function sendPendingReports() {
+    let q = []; try { q = store.raw.readSecure(PENDING, []) || []; } catch { return; } if (!q.length) return;
+    const left = []; for (const o of q) { const r = await sendReport({ ...o, note: `${o.note}\n\n(written ${String(o.at || '').slice(0, 16).replace('T', ' ')}, sent later)` }); if (!(r && r.ok)) left.push(o); }
+    try { store.raw.writeSecure(PENDING, left); } catch {}
+  }
   // "Capture the App": a picture of the main window (behind the report box) for Problem or Idea.
   // (diag:capture removed: problem reports carry no screenshots.)
   // Daily (Almas, Dec 1): checked every 2 hours; sends when the last upload is 20+ hours old (key + repo set). Turned on
   // once for computers set up before (the setting keeps its old name "weekly" = automatic). Old ones are tidied (last 3 kept).
-  setInterval(() => { const c = ghCfg(); if (c.weekly === false || !c.repo || !ghToken()) return; if (c.lastAt && Date.now() - new Date(c.lastAt) < 20 * 3600e3) return; ghSend('daily').catch(() => {}); }, 2 * 3600e3);
+  setInterval(() => { const c = ghCfg(); if (!c.repo || !ghToken()) return; sendPendingReports().catch(() => {}); if (c.weekly === false) return; if (c.lastAt && Date.now() - new Date(c.lastAt) < 20 * 3600e3) return; ghSend('daily').catch(() => {}); }, 2 * 3600e3);
 };
