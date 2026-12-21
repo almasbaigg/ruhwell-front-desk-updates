@@ -14,6 +14,10 @@ const { app, BrowserWindow, ipcMain, shell, nativeImage, Tray, Menu, dialog, Not
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
+// 3.11.1: a size limit for the website caches (Almas, Dec 21). The hidden RxNT and Doximity windows reload their pages
+// every few minutes, and each partition's HTTP cache grew to hundreds of MB within days (1.5 GB on Maria's Mac, mostly
+// Partitions/rxnt-*/Cache/Cache_Data). 80 MB each is plenty for fast page loads; sign-ins and cookies are separate.
+app.commandLine.appendSwitch('disk-cache-size', String(80 * 1048576));
 
 // App data lives in "Ruhwell Front Desk Data" next to the .exe on Windows (standard Application
 // Support folder on Mac). Data from the old "Ruhwell Messenger" name is carried over once.

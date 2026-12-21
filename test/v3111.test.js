@@ -6,4 +6,5 @@ const main = R('main.js');
 assert.ok(/f\.name\.toLowerCase\(\) !== cur\)/.test(main) && /cur = pid\(\) \? `rxnt-\$\{pid\(\)\}`\.toLowerCase\(\) : null/.test(main), 'only older RxNT logins are cleared, never the current one (or any when the login is unknown)');
 assert.ok(/storages: \['cachestorage', 'shadercache', 'serviceworkers'\]/.test(main) && !/storages: \[[^\]]*cookies/.test(main), 'cookies and sign-ins kept');
 assert.ok(/Website data: \$\{parts\}/.test(R('main/diagnostics.js')) && /pagesMB:/.test(R('main/sync.js')));
+assert.ok(/appendSwitch('disk-cache-size', String(80 * 1048576))/.test(main), 'website caches capped');
 console.log('v3111 OK');
