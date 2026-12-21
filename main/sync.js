@@ -162,6 +162,9 @@ module.exports = function setup($) {
   const runMeta = {};   // k -> { t0, expire } so a wall-clock check can end runs that a sleep froze
   function runPart(k, how = 'timer') {
     if (SOURCE_OF[k] === 'RxNT' && (userOut('rxnt') || rxnt.blockedAuth(pid()))) return Promise.resolve({ kind: 'skipped', why: 'RxNT sign-in needed' });
+    // 3.11.1: while the saved data is still locked (Mac keychain not answered yet), Gmail and Faxes can't read their
+    // saved sign-ins. That's a wait, not a failure (Maria's Dec 15 and 17 "gmail: nokey" + "faxes: failed").
+    if ((k === 'gmail' || k === 'faxes') && store.raw.keyState && store.raw.keyState().keyLocked) return Promise.resolve({ kind: 'skipped', why: 'saved data still locked' });
     if (inflight[k]) return inflight[k];
     syncRunning[k] = true; lastSync[k] = Date.now(); runGen[k] = (runGen[k] || 0) + 1;
     const t0 = Date.now(); let timer;

@@ -14,3 +14,7 @@ console.log('v3111 OK');
   const d = require('fs').readFileSync(require('path').join(__dirname, '..', 'main', 'diagnostics.js'), 'utf8');
   if (!d.includes("'reports-pending.bin'") || !d.includes('sendPendingReports()') || !d.includes("'report not sent'")) throw new Error('feedback retry missing');
 }
+{
+  const s = require('fs').readFileSync(require('path').join(__dirname, '..', 'main', 'sync.js'), 'utf8');
+  if (!s.includes("why: 'saved data still locked'")) throw new Error('locked skip missing');
+}
