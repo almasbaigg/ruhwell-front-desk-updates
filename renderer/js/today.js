@@ -171,7 +171,7 @@ function paintStale(st) {
   const el = $('today-stale'), ps = partStatus(st);
   if (!ps.bad.length) { el.classList.add('hidden'); return; }
   const t = (x) => (x.at ? `since ${fmtTime(new Date(x.at))}` : 'yet');
-  const head = ps.bad.length === 1 ? `${ps.bad[0].name} ${ps.bad[0].k === 'schedule' ? "hasn't been checked" : "hasn't updated"} ${t(ps.bad[0].at)}` : `${ps.bad.map((x) => x.name).join(', ')} haven't updated`;
+  const head = ps.bad.length === 1 ? `${ps.bad[0].name} ${ps.bad[0].k === 'schedule' ? "hasn't been checked" : "hasn't updated"} ${t(ps.bad[0])}` : `${ps.bad.map((x) => x.name).join(', ')} haven't updated`;
   const rest = ps.good.length ? `${ps.good.join(', ')} ${ps.good.length > 1 ? 'are' : 'is'} current.` : '';
   const signin = ps.bad.some((x) => x.signin);
   el.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>${esc(head)}.</b> ${esc(rest)}</span><button class="btn small" id="stale-fix">${signin ? 'Sign In' : 'Retry'}</button>`;
