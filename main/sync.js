@@ -343,7 +343,11 @@ module.exports = function setup($) {
     powerMonitor.on('suspend', () => { dozing = true; sleptAt = Date.now(); diag('app', 'sleep'); });
     powerMonitor.on('resume', () => { if (sleptAt) diag('app', 'woke', { mins: Math.round((Date.now() - sleptAt) / 60000) }); sleptAt = 0; });
     // How heavy the app is over the day (memory and CPU, totals only), every 15 minutes.
-    setInterval(() => { try { const m = app.getAppMetrics(); diag('app', 'usage', { memMB: Math.round(m.reduce((n, x) => n + ((x.memory && x.memory.workingSetSize) || 0), 0) / 1024), cpu: Math.round(m.reduce((n, x) => n + ((x.cpu && x.cpu.percentCPUUsage) || 0), 0)) }); } catch {} }, 15 * 60000);
+    // 3.11.1: memory split by kind of process (app, pages, graphics, helpers) and how many windows are open (shown and
+    // hidden), so a peak can be traced to the hidden RxNT/Doximity readers or to the app itself. Counts only.
+    setInterval(() => { try { const m = app.getAppMetrics(), mb = (l) => Math.round(l.reduce((n, x) => n + ((x.memory && x.memory.workingSetSize) || 0), 0) / 1024);
+      const wins = require('electron').BrowserWindow.getAllWindows(), shown = wins.filter((w) => !w.isDestroyed() && w.isVisible()).length;
+      diag('app', 'usage', { memMB: mb(m), cpu: Math.round(m.reduce((n, x) => n + ((x.cpu && x.cpu.percentCPUUsage) || 0), 0)), pagesMB: mb(m.filter((x) => x.type === 'Tab')), pages: m.filter((x) => x.type === 'Tab').length, gpuMB: mb(m.filter((x) => x.type === 'GPU')), appMB: mb(m.filter((x) => x.type === 'Browser')), windows: wins.length, hidden: wins.length - shown }); } catch {} }, 15 * 60000);
     powerMonitor.on('lock-screen', () => diag('app', 'locked'));
     try { powerMonitor.on('user-did-become-active', () => { staleRunCheck('active'); dozing = false; syncDue(15); }); } catch {}
     setInterval(() => { const on = net.isOnline(); if (on && !wasOnline) catchUp(); wasOnline = on; }, 20000);

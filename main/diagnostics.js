@@ -113,7 +113,15 @@ module.exports = function setup($) {
     const mb = (b) => (b / 1048576).toFixed(1) + ' MB', ud = app.getPath('userData');
     // The biggest top-level folders (app folder names only), to see what fills the data folder.
     let big = ''; try { big = fs.readdirSync(ud, { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => [f.name, size(path.join(ud, f.name))]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, b]) => `${n.replace(/[^\w .-]/g, '').slice(0, 24)} ${mb(b)}`).join(', '); } catch {}
-    const head = `Ruhwell Front Desk ${app.getVersion()} · ${process.platform} ${process.arch} · saved ${new Date().toISOString()}\nData folder: ${mb(size(ud))} (cache ${mb(size(path.join(ud, 'Cache')) + size(path.join(ud, 'Code Cache')))})${big ? `\nBiggest: ${big}` : ''}\nAccounts:\n${acc}\n\n`;
+    // 3.11.1: the website data folders by owner (this RxNT login, an older RxNT login, Doximity, other) and, for the big
+    // ones, which kind of storage is big. Folder kinds only, no names from inside.
+    let parts = ''; try { const pd = path.join(ud, 'Partitions'), cur = (() => { try { return String($.pid() || ''); } catch { return ''; } })();
+      const who = (n) => (n === 'doximity' ? 'Doximity' : /^rxnt-/i.test(n) ? (cur && n.toLowerCase() === `rxnt-${cur}`.toLowerCase() ? 'RxNT (this login)' : 'RxNT (older login)') : 'other');
+      parts = fs.readdirSync(pd, { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => { const p = path.join(pd, f.name), b = size(p);
+        const kinds = b > 50 * 1048576 ? fs.readdirSync(p, { withFileTypes: true }).filter((k) => k.isDirectory()).map((k) => [k.name, size(path.join(p, k.name))]).sort((a, c) => c[1] - a[1]).slice(0, 3).map(([k, kb]) => `${k.replace(/[^\w .-]/g, '').slice(0, 20)} ${mb(kb)}`).join(', ') : '';
+        return [who(f.name), b, kinds]; }).sort((a, c) => c[1] - a[1]).slice(0, 6).map(([w, b, k]) => `${w} ${mb(b)}${k ? ` (${k})` : ''}`).join('; ');
+      const tr = store.settings.get().siteCacheTrimAt; if (tr) parts += ` · caches last cleared ${String(tr).slice(0, 10)}`; } catch {}
+    const head = `Ruhwell Front Desk ${app.getVersion()} · ${process.platform} ${process.arch} · saved ${new Date().toISOString()}\nData folder: ${mb(size(ud))} (cache ${mb(size(path.join(ud, 'Cache')) + size(path.join(ud, 'Code Cache')))})${big ? `\nBiggest: ${big}` : ''}${parts ? `\nWebsite data: ${parts}` : ''}\nAccounts:\n${acc}\n\n`;
     const st = store.settings.get(), up = (() => { try { return updater.status(); } catch { return {}; } })();
     const ver = `Version ${app.getVersion()}${st.versionAt ? ` since ${String(st.versionAt).slice(0, 10)}` : ''}${st.prevVersion ? ` (was ${st.prevVersion})` : ''} · update check: ${up.status || '?'}${up.version ? ` ${up.version}` : ''} · sends scheduled texts: ${sendsScheduledTexts() ? 'yes' : 'no'}\n`;
     return head + ver + findings(quiet) + '\n' + usageSummary() + '\n===== Last 100 log lines (for detail) =====\n' + diagLines(1).slice(-100).map((x) => x.line).join('\n') + '\n';

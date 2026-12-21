@@ -351,7 +351,7 @@ ipcMain.handle('ringrx:logout', () => { ringrx.logout(pid()); return true; });
 ipcMain.handle('settings:get', () => store.settings.get());
 // Settings the screens may change; the app's own bookkeeping (versions, sign-in state, diagnostics setup) can't be
 // changed from a screen.
-const INTERNAL_SETTINGS = ['ghDiag', 'siteCacheTrimAt', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'rxntConnected', 'migratedV2', 'alertsOn343', 'backupOn360', 'dailyOn360', 'winShape385'];
+const INTERNAL_SETTINGS = ['ghDiag', 'siteCacheTrimAt', 'siteCacheTrimV', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'rxntConnected', 'migratedV2', 'alertsOn343', 'backupOn360', 'dailyOn360', 'winShape385'];
 ipcMain.handle('settings:set', (_e, s0) => {
   const s = Object.fromEntries(Object.entries(s0 && typeof s0 === 'object' ? s0 : {}).filter(([k]) => !INTERNAL_SETTINGS.includes(k)));
   const cur = store.settings.get();
@@ -398,7 +398,7 @@ require('./main/history')({ activity, comms, dialog, fs, ipcMain, pid, ringrx, s
 
 const { runPart, syncStatus, accountHealth, busyNow, syncSoon, RUN, sourceOn, syncDue, restartRxntReads, syncPatientsNow, fails, lastErr, lastSync, isDozing, recentMacInput, runGen } = require('./main/sync')({ activity, app, backups, comms, dayCache, diag, faxes, ipcMain, isMac, mail, net, outbox, pid, powerMonitor, powerSaveBlocker, refreshRx, ringrx, rx, rxQueue, rxnt, rxntSignedOut, rxtasks, send, store, userOut, watcher, ymd, get portalNow() { return portalNow; }, get syncComms() { return syncComms; }, get refreshPortal() { return refreshPortal; }, get syncFaxes() { return syncFaxes; }, get rxntNeeds() { return rxntNeeds; }, get faxCodeWaiting() { return faxCodeWaiting; } });   // Sync planner: what to read when (schedule, prescriptions, portal, texts, faxes, patients), retries, sleep/wake, and the status shown in the app.
 const { historyForChecks, ringrxRead, portalNow, syncComms, refreshPortal, loadPortalFile } = require('./main/comms')({ activity, app, attention, checklist, comms, d10, diag, ipcMain, notify, pid, ringrx, runPart, rxnt, send, showWindow, store, syncStatus, watcher, get runGen() { return runGen; } });   // Calls, texts and RxNT portal messages: reading RingRx and the portal, marking read, snoozes and spam.
-require('./main/diagnostics')({ accountHealth, activity, app, diag, diagLines, dialog, fs, ipcMain, path, rxtasks, scrub, sendsScheduledTexts, store, syncStatus, updater, ymd, get win() { return win; } });   // Diagnostics: screen notes, usage counts, findings, problem reports and the daily upload to the private diagnostics repo.
+require('./main/diagnostics')({ accountHealth, activity, app, diag, diagLines, dialog, fs, ipcMain, path, pid: () => pid(), rxtasks, scrub, sendsScheduledTexts, store, syncStatus, updater, ymd, get win() { return win; } });   // Diagnostics: screen notes, usage counts, findings, problem reports and the daily upload to the private diagnostics repo.
 const { syncFaxes, faxCodeWaiting } = require('./main/faxes')({ activity, app, busyNow, diag, dialog, faxes, fs, inapp, ipcMain, notify, ocr, path, pid, rxQueue, rxnt, rxntSignedOut, send, setUserOut, showWindow, store, syncStatus, watcher, get win() { return win; } });   // Faxes (Doximity): sync, sorting, referrals, saving, and filing a fax into a patient's RxNT chart.
 
 // ---------- RingRx extras: sending number, replies (STOP opt-out, C confirm) ----------
@@ -495,9 +495,14 @@ app.whenReady().then(async () => {
   // Website data for the RxNT and Doximity windows had grown to 1.3 GB (3.11): once a week their caches are cleared
   // (downloaded pages, scripts, images, offline copies). Sign-ins and cookies are kept.
   try { const st = store.settings.get(), last = Date.parse(st.siteCacheTrimAt || 0) || 0;
-    if (Date.now() - last > 7 * 864e5) { const parts = [...new Set([pid() ? rxnt.partitionFor(pid()) : null, 'persist:doximity'].filter(Boolean))];
-      for (const pt of parts) { const ses = session.fromPartition(pt); ses.clearCache().catch(() => {}); ses.clearCodeCaches({}).catch(() => {}); ses.clearStorageData({ storages: ['cachestorage', 'shadercache'] }).catch(() => {}); }
-      store.settings.set({ ...store.settings.get(), siteCacheTrimAt: new Date().toISOString() }); diag('app', 'website caches cleared', { parts: parts.length }); } } catch {}
+    if (Date.now() - last > 7 * 864e5 || st.siteCacheTrimV !== 2) {   // 3.11.1: once now with the stronger clean, then weekly const parts = [...new Set([pid() ? rxnt.partitionFor(pid()) : null, 'persist:doximity'].filter(Boolean))];
+      // 3.11.1: service workers too (they re-register on the next visit; the 1.5 GB stayed after the 3.11 trim), and the
+      // whole website data of RxNT logins that are no longer this computer's (an older sign-in's leftovers). Sign-ins and
+      // cookies of the current RxNT login and Doximity are kept.
+      for (const pt of parts) { const ses = session.fromPartition(pt); ses.clearCache().catch(() => {}); ses.clearCodeCaches({}).catch(() => {}); ses.clearStorageData({ storages: ['cachestorage', 'shadercache', 'serviceworkers'] }).catch(() => {}); }
+      try { const pd = path.join(app.getPath('userData'), 'Partitions'), cur = pid() ? `rxnt-${pid()}`.toLowerCase() : null;
+        for (const f of fs.readdirSync(pd, { withFileTypes: true })) if (f.isDirectory() && /^rxnt-/i.test(f.name) && cur && f.name.toLowerCase() !== cur) session.fromPartition(`persist:${f.name}`).clearStorageData().catch(() => {}); } catch {}
+      store.settings.set({ ...store.settings.get(), siteCacheTrimAt: new Date().toISOString(), siteCacheTrimV: 2 }); diag('app', 'website caches cleared', { parts: parts.length }); } } catch {}
   store.log.migrate();
   store.log.prune(store.settings.get().historyKeep);
   activity.prune();
