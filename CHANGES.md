@@ -21,14 +21,30 @@ Still to build:
   12. From Maria's Mac daily check (Dec 15): done in 3.11 (wrong-password check, email count, website cache).
   13. Done in 3.11.1 (cache cap, Today fix, diagnostics breakdown). Still open: (d) slow reads, after the next daily check shows the breakdown; check the 80 MB cap applies to the hidden windows.
   14. Done in 3.11.1: feedback logging and resend. Ask Maria how she sends ideas (sidebar Problem or Idea?) and whether she sees "Sent. Thanks".
-  15. Team chat (Almas, Dec 22): everyone who has the app can message each other (Almas and Maria for now), history kept, for ideas and quick notes outside Problem or Idea. Almas has almas.baig@ruhwellmed.com (Dec 22); Maria uses admin@. Check it's its own Workspace user, not an alias on admin@. Chat is its own sign-in, separate from Email (Almas, Dec 22): it asks Google only for chat permissions (no Gmail access), and the Emails screen stays on admin@ / sending from hello@. Each computer can have a different chat account. Proposed: a Google Chat space on the practice's Google Workspace, read and written by the app with each person's own ruhwellmed.com sign-in (same Google Cloud project as Gmail). Covered by Workspace like email, works on phones through Google Chat, no server of our own. Not the diagnostics repo (GitHub isn't for patient details). Unread count in the sidebar; alerts never show message text.
-  16. New-account follow-ups (Almas, Dec 22): patients who made an RxNT account but never booked. The app finds them (in the patient list, no visit ever, no upcoming visit) and follows up: a welcome nudge after a few days, a reminder at 2 weeks, then a last friendly note giving a date (2 weeks later) after which their file is closed. Stops on its own when they book, reply, or ask to stop. Text and/or email from hello@, warm wording, nothing about why they reached out. Sending hours apply; reminders go out automatically (Almas, Dec 22). Weekly report for Maria: each person, account date, reminders sent (when, text or email), any reply, next step; she approves the "ready to close" list in one click. Minors: the parent's contact. RxNT stays read-only: the app lists who is "ready to close" with Open in RxNT, and Maria makes them inactive there (inactive rather than delete, to keep any forms they sent).
+  15. Team chat: done in 3.12. Next: check it live once Google Cloud is set up.
+  16. New-account follow-ups: done in 3.12. Next: check the first runs on Maria's Mac (diagnostics show whether RxNT's chart data lists appointments: 'followups chart checked'). If it never does, every follow-up waits for her OK; find another way to confirm no booking.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.12.0 (released Dec 22)
+Two new features (Almas, Dec 22: "add those two features however you like and release it"; everything already there keeps working, all tests pass).
+Team Chat:
+- New Team Chat in the sidebar: everyone who has the app can message each other. A Google Chat space on the practice's Google Workspace ("Ruhwell Front Desk Team"), so the history is kept and it also shows in the Google Chat app on phones.
+- Its own sign-in (Settings → Connections → Team Chat), separate from Email: each person signs in with their own @ruhwellmed.com account (Almas: almas.baig@, Maria: admin@). It asks Google for chat permissions only, so it can't read or send email; the Emails screen stays on admin@ / hello@.
+- The first person to sign in makes the space and adds the other; "Add a Teammate" adds someone new. Sends go once (a retry after a timeout can't post twice).
+- Checked every 15 s while open, every minute otherwise. Unread count on the sidebar; pop-ups say who wrote, never what. Recent messages kept encrypted on the computer.
+- One-time setup in Google Cloud (project ruhwell-front-desk): turn on the Google Chat API and fill in its Configuration page (name, avatar, description).
+New-account follow-ups:
+- For people who made an RxNT account but never booked (new charts the app noticed, last 4 months). A kind text, or email if there's no phone, at about 3 days, 2 weeks and 4 weeks; the last one gives a date two weeks later when the new-patient file is closed. Then they're listed as ready to close.
+- Stops by itself when they book (a visit anywhere, or an appointment in RxNT), text or call us, or reply STOP. Texts Maria sent them herself count as earlier follow-ups.
+- Goes out by itself only when RxNT's own appointment list for that chart was just read and is empty; otherwise it waits for Maria's OK (one pop-up, no names). Sending hours, do-not-text and "never twice" all apply (through the outbox). Only from the computer that sends scheduled texts (Maria's Mac).
+- Tracking → New Accounts: each person, when the account appeared, every follow-up (when, text or email, status), what's next, and Stop / Resume / Send. Ready to Close: Open in RxNT and Closed / Mark All Closed (Maria makes them inactive in RxNT herself; the app doesn't change RxNT).
+- Monday weekly report pop-up (counts only). Settings → Messages → New-Account Follow-ups switches it off.
+Tests: e-chat, e-followups.
 
 ## 3.11.1 (released Dec 21)
 Fixes from Maria's Dec 21 daily check and Almas's PC (Almas: "fix the bugs and release a better version").

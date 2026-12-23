@@ -248,7 +248,25 @@ function readDash(expectChart) {
     };
     walk(p, 0, '');
   } catch {}
+  // 3.12 new-account follow-ups: does RxNT's own data for this chart list any appointments? Best effort: only a list
+  // whose name says appointments counts, and only its dates are read. "Read" with none found is what lets a follow-up
+  // go out by itself; anything unclear waits for Maria.
+  let apptsRead = false; const apptDates = [], apptKeys = [];
+  try {
+    const seen2 = new Set();
+    const walk2 = (o, d) => {
+      if (!o || typeof o !== 'object' || d > 4 || seen2.has(o)) return; seen2.add(o);
+      for (const [k, v] of Object.entries(o)) {
+        if (/^(upcoming|future|past|previous|patient|scheduled)?appointments?(list)?$/i.test(k) && Array.isArray(v)) {
+          apptsRead = true; if (apptKeys.length < 6) apptKeys.push(k);
+          for (const a of v) { if (!a || typeof a !== 'object') { apptDates.push('?'); continue; } let got = false; for (const [k2, v2] of Object.entries(a)) if (/(start|date|time)/i.test(k2) && typeof v2 === 'string' && !isNaN(Date.parse(v2))) { apptDates.push(v2.slice(0, 19)); got = true; break; } if (!got) apptDates.push('?'); }
+        } else if (v && typeof v === 'object' && !Array.isArray(v)) walk2(v, d + 1);
+      }
+    };
+    walk2(sc.pd, 0);
+  } catch {}
   return { state: 'ok', patient: {
+    apptsRead, apptDates: apptDates.slice(0, 20), apptKeys, apptReadAt: Date.now(),
     guardianFirst: guardian ? guardian.first : '', guardianLast: guardian ? guardian.last : '', guardianRel: guardian ? String(guardian.rel).slice(0, 40) : '',
     patientId: p.PatientId, chart, first, last, age: typeof per.Age === 'number' && per.Age > 0 ? per.Age : null,
     dob: String(pi.DOB || per.DOB || '').replace(/Z$/, '').slice(0, 10),

@@ -16,4 +16,5 @@ screens/history.css
 screens/settings.css
 screens/later.css
 screens/tracking.css
+screens/chat.css
 motion.css

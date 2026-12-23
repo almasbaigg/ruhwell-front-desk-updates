@@ -355,7 +355,7 @@ ipcMain.handle('ringrx:logout', () => { ringrx.logout(pid()); return true; });
 ipcMain.handle('settings:get', () => store.settings.get());
 // Settings the screens may change; the app's own bookkeeping (versions, sign-in state, diagnostics setup) can't be
 // changed from a screen.
-const INTERNAL_SETTINGS = ['ghDiag', 'siteCacheTrimAt', 'siteCacheTrimV', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'rxntConnected', 'migratedV2', 'alertsOn343', 'backupOn360', 'dailyOn360', 'winShape385'];
+const INTERNAL_SETTINGS = ['ghDiag', 'siteCacheTrimAt', 'siteCacheTrimV', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'rxntConnected', 'migratedV2', 'alertsOn343', 'backupOn360', 'dailyOn360', 'winShape385', 'chat', 'followUpState'];
 ipcMain.handle('settings:set', (_e, s0) => {
   const s = Object.fromEntries(Object.entries(s0 && typeof s0 === 'object' ? s0 : {}).filter(([k]) => !INTERNAL_SETTINGS.includes(k)));
   const cur = store.settings.get();
@@ -432,11 +432,45 @@ const { openCapture } = require('./main/tools')({ BrowserWindow, Notification, a
 require('./main/backup')({ activity, backups, crypto, dialog, fs, ipcMain, store, ymd, get win() { return win; } });   // Backup: the password-protected backup file (export and import) and the automatic daily copies.
 
 const { packet, savedLoad, sendOps } = require('./main/email')({ activity, app, dialog, fs, gapi, ipcMain, mail, path, send, shell, store, syncStatus, get win() { return win; } });   // Email: Google sign-in, inbox, the welcome packet, the saved files library, templates and opening files safely.
+// Team Chat (3.12): its own Google sign-in (chat only, no email), a shared space, checked every 15 s while open and
+// every minute otherwise. Alerts say who wrote, never what.
+const chat = require('./main/chat')({ store, shell });
+let chatViewing = false, chatLast = 0, chatBusy = false;
+ipcMain.handle('chat:status', () => chat.status());
+ipcMain.handle('chat:signIn', async () => { const r = await chat.signIn(); if (r && r.ok) chatTick(true); return r; });
+ipcMain.handle('chat:signOut', () => { chat.signOut(); send('chat', { unread: 0 }); return { ok: true }; });
+ipcMain.handle('chat:list', () => chat.list());
+ipcMain.handle('chat:post', async (_e, text, clientId) => { const r = await chat.post(text, clientId); send('chat', { unread: chat.unread() }); return r; });
+ipcMain.handle('chat:read', () => { chat.markRead(); send('chat', { unread: 0 }); return { ok: true }; });
+ipcMain.handle('chat:addMember', (_e, email) => chat.addMember(email));
+ipcMain.on('chat:viewing', (_e, on) => { chatViewing = !!on; if (chatViewing) chatTick(true); });
+async function chatTick(now) {
+  if (chatBusy || !chat.connected()) return;
+  const focused = !!(win && !win.isDestroyed() && win.isFocused());
+  const every = chatViewing && focused ? 15000 : (typeof isDozing === 'function' && isDozing()) ? 300000 : 60000;
+  if (!now && Date.now() - chatLast < every) return;
+  chatBusy = true; chatLast = Date.now();
+  try {
+    const r = await chat.sync();
+    if (r && r.ok) {
+      send('chat', { unread: r.unread, fresh: r.fresh.length });
+      if (r.fresh.length && !(chatViewing && focused)) {
+        const from = [...new Set(r.fresh.map((m) => m.from))].join(' and ');
+        notify(r.fresh.length > 1 ? `${r.fresh.length} new team messages` : 'New team message', `From ${from}`, () => { showWindow(); send('nav', 'chat'); });
+      }
+    } else if (r && r.error) { send('chat', { error: r.error, code: r.code }); diag('chat', 'sync failed', { code: r.code || 'error' }); }
+  } catch {} finally { chatBusy = false; }
+}
+app.whenReady().then(() => { setInterval(() => chatTick(false), 15000); setTimeout(() => chatTick(true), 20000); });
+
 // Only one computer sends scheduled and held texts (Almas, Dec 13): Maria's Mac by default, so the two computers can
 // never both send the same reminder. Settings → App can move it.
 function sendsScheduledTexts() { if (!isMac) return false; const v = store.settings.get().sendsScheduledTexts; return v == null ? true : !!v; }   // only a Mac (Maria's), never Windows (3.9.7)
 ipcMain.handle('outbox:sender', () => sendsScheduledTexts());
 require('./main/sending')({ activity, app, changes, checklist, comms, diag, gapi, ipcMain, outbox, packet, pid, powerMonitor, ringrx, savedLoad, send, sendOps, sendsScheduledTexts, store, syncStatus, textSender, watcher });   // Sending: the outbox (scheduled texts and emails), Send now, and the text sender with its last-moment checks.
+// New-account follow-ups (3.12): patients who made an RxNT account but never booked. Hourly, on the computer that sends scheduled texts.
+const followups = require('./main/followups')({ store, outbox, notify, send, diag, sendsScheduledTexts, rxQueue, rxnt, dayCache, showWindow, ipcMain });
+app.whenReady().then(() => { setTimeout(() => followups.tick().catch(() => {}), 5 * 60000); setInterval(() => followups.tick().catch(() => {}), 60 * 60000); });
 
 // Present a standard Chrome user agent; some sign-in pages stall on "Electron".
 app.userAgentFallback = app.userAgentFallback

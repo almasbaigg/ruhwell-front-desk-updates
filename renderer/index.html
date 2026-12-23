@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="styles/screens/settings.css">
 <link rel="stylesheet" href="styles/screens/later.css">
 <link rel="stylesheet" href="styles/screens/tracking.css">
+<link rel="stylesheet" href="styles/screens/chat.css">
 <link rel="stylesheet" href="styles/motion.css">
 </head>
 <body>
@@ -86,6 +87,7 @@
       <button class="nav" data-view="texts"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4A8 8 0 1 1 8 19z"/></svg><span class="nl">Messages</span><span class="badge hidden" id="nb-texts"></span></button>
       <button class="nav" data-view="faxes"><svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v6H7z"/></svg><span class="nl">Faxes</span><span class="badge hidden" id="nb-faxes"></span></button>
       <button class="nav" data-view="emails"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span class="nl">Emails</span><span class="badge hidden" id="nb-emails"></span></button>
+      <button class="nav" data-view="chat"><svg viewBox="0 0 24 24"><path d="M4 5h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M18 9h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4"/></svg><span class="nl">Team Chat</span><span class="badge hidden" id="nb-chat"></span></button>
       <button class="nav" data-view="rx"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-45 12 12.5)"/><path d="M9.5 10l5 5"/></svg><span class="nl">RxNT Tasks</span><span class="badge hidden" id="nb-rx"></span></button>
       <p class="nav-label">Look up</p>
       <button class="nav" data-view="schedule"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="nl">Schedule</span></button>
@@ -153,10 +155,20 @@
       <div class="hi-filters"><div class="cat-chips" id="hi-cats"></div><div class="seg-toggle small" id="hi-who"><button data-w="people" class="on" title="What you and Maria did">By Staff</button><button data-w="app" title="What the app did by itself: syncs, sign-ins, read receipts">By the App</button></div></div>
       <div class="hi-list vscroll" id="hi-list"></div>
     </section>
+    <section class="view hidden" id="view-chat">
+      <header class="head">
+        <div><p class="eyebrow" id="ch-sub">Google Chat</p><h1>Team Chat</h1></div>
+        <div class="head-actions"><button class="btn" id="ch-refresh">Check Now</button></div>
+      </header>
+      <div class="ch-wrap card">
+        <div class="convo-body ch-body" id="ch-body"></div>
+        <div class="convo-foot" id="ch-foot"><div class="composer"><textarea id="ch-text" rows="2" maxlength="4000" placeholder="Message the team (Enter to send, Shift+Enter for a new line)"></textarea><div class="row-gap ch-send-row"><span class="muted small" id="ch-note"></span><button class="btn primary" id="ch-send">Send</button></div></div></div>
+      </div>
+    </section>
     <section class="view hidden" id="view-tracking">
       <header class="head">
-        <div><p class="eyebrow">Reviews, no-shows and billing</p><h1>Tracking</h1></div>
-        <div class="head-actions"><div class="seg-toggle" id="trk-tabs"><button data-t="reviews" class="on">Reviews</button><button data-t="noshows">No-shows</button><button data-t="billing">Billing Notes</button></div></div>
+        <div><p class="eyebrow">Reviews, no-shows, billing and new accounts</p><h1>Tracking</h1></div>
+        <div class="head-actions"><div class="seg-toggle" id="trk-tabs"><button data-t="reviews" class="on">Reviews</button><button data-t="noshows">No-shows</button><button data-t="billing">Billing Notes</button><button data-t="newaccts">New Accounts</button></div></div>
       </header>
       <div class="trk-bar"><label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="trk-q" placeholder="Search name or note" autocomplete="off"></label><div class="trk-sub" id="trk-sub"></div></div>
       <div class="trk-list vscroll" id="trk-list"></div>
@@ -332,6 +344,8 @@
         <div class="acc-row"><div class="acc-main"><div class="acc-top"><strong>Gmail</strong><span class="health" id="s-gmail-health"></span></div><span class="acc-sub" id="s-gmail-state"></span><span class="acc-when" id="sx-gmail"></span></div>
           <div class="acc-act"><button class="btn small" id="s-gmail-connect">Sign In</button><div class="more-wrap"><button class="icon-btn row-more" title="More">⋯</button><div class="more-menu hidden"><button data-check="gmail">Check Now</button><button id="s-gmail-out">Sign Out</button></div></div></div></div>
         <div id="es-conn"></div>
+        <div class="acc-row"><div class="acc-main"><div class="acc-top"><strong>Team Chat</strong><span class="health" id="s-chat-health"></span></div><span class="acc-sub" id="s-chat-state"></span><span class="acc-when" id="sx-chat">Your own @ruhwellmed.com account, chat only (no email)</span></div>
+          <div class="acc-act"><button class="btn small" id="s-chat-connect">Sign In</button><div class="more-wrap"><button class="icon-btn row-more" title="More">⋯</button><div class="more-menu hidden"><button id="s-chat-add">Add a Teammate</button><button id="s-chat-out">Sign Out</button></div></div></div></div>
         <div class="acc-row"><div class="acc-main"><div class="acc-top"><strong>Doximity</strong><span class="health" id="s-doximity-health"></span></div><span class="acc-sub" id="s-dox-state"></span><span class="acc-when" id="sx-dox"></span><label class="acc-when dox-back hidden" id="dox-back-row">Bring in faxes from <select id="s-dox-back"><option value="0">the whole inbox</option><option value="1">today</option><option value="3">the last 3 days</option><option value="7">the last 7 days</option></select></label><span class="hidden"><span id="s-dox-saved"></span><input type="checkbox" id="s-dox-on"></span></div>
           <div class="acc-act"><button class="btn small" id="s-dox-connect">Sign In</button><div class="more-wrap"><button class="icon-btn row-more" title="More">⋯</button><div class="more-menu hidden"><button data-check="faxes">Check Now</button><button id="s-dox-pause">Pause Fax Checking</button><button id="s-dox-forget2">Forget Saved Sign-in</button><button id="s-dox-out">Sign Out</button></div></div></div></div>
         <span class="hidden" id="sx-rx"></span>
@@ -383,6 +397,10 @@
         <h3>Sending Hours <i class="info" tabindex="0" data-tip="Texts and emails to patients wait for these hours. You can still choose Send now anyway.">i</i></h3>
         <div class="row-line first"><div><strong>Hours</strong></div><div class="row-gap"><select id="qh-start"></select><span class="muted small">to</span><select id="qh-end"></select></div></div>
         <div class="row-line"><div><strong>Days</strong></div><div class="day-chips" id="qh-days" style="margin:0"></div></div>
+      </div>
+      <div class="card" data-tab="messages">
+        <h3>New-Account Follow-ups <i class="info" tabindex="0" data-tip="For people who made an RxNT account but never booked: a kind text (or email) at about 3 days, 2 weeks and 4 weeks, then they're listed as ready to close. Stops when they book, text, call or reply STOP. See Tracking → New Accounts.">i</i></h3>
+        <div class="row-line first"><div><strong>Send follow-ups automatically</strong><div class="muted small">From the computer that sends scheduled texts, in sending hours. Anything the app can't confirm waits for your OK.</div></div><label class="switch"><input type="checkbox" id="s-fu"><span></span></label></div>
       </div>
 
       <div class="card" data-tab="app">
@@ -438,6 +456,7 @@
 <script src="js/faxes.js"></script>
 <script src="js/history.js"></script>
 <script src="js/tracking.js"></script>
+<script src="js/chat.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/emailsettings.js"></script>
 <script src="js/later.js"></script>

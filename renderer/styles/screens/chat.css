@@ -1,0 +1,11 @@
+/* SCREEN: chat — layout only (sizes, grid, spacing, position). Colours, shadows and motion come from the theme / motion.css. */
+
+#view-chat { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.ch-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.ch-body { min-height: 0; }
+.ch-body .bubble-row { max-width: 70%; }
+.ch-body .ch-who { margin: 0 4px 2px; }
+.ch-body .ch-empty { margin: auto; max-width: 420px; text-align: center; display: grid; gap: 10px; justify-items: center; }
+.ch-send-row { justify-content: space-between; align-items: center; }
+#ch-foot .composer { display: grid; }
+@media (max-width: 1100px) { .ch-body .bubble-row { max-width: 86%; } }

@@ -1,7 +1,8 @@
 /* Ruhwell Front Desk — Tracking: Google reviews, no-shows & reschedules (one-time courtesy), billing notes.
    Everything here stays encrypted on this computer. Built only from shared components and theme values. */
 let trk = { attendance: [], reviews: {}, billing: [] }, trkTab = recall('trk-tab', 'reviews'), trkSub = recall('trk-sub', 'ask'), trkBill = recall('trk-bill', 'open');
-if (!['reviews', 'noshows', 'billing'].includes(trkTab)) trkTab = 'reviews';
+if (!['reviews', 'noshows', 'billing', 'newaccts'].includes(trkTab)) trkTab = 'reviews';
+let trkFu = { rows: [] };
 const TRK_KIND = { noshow: 'No-show', latecancel: 'Late cancellation', cancelled: 'Cancelled', rescheduled: 'Rescheduled' };
 const trkKey = (r, phone) => (r && r.key) || 'ph:' + digits(phone);
 // Who an entry belongs to, never guessed from a number two patients share: its own patient key, then the RxNT
@@ -15,7 +16,7 @@ function trkWho({ key, patientId, phone }) {
 }
 
 async function loadTracking() {
-  [trk, history, patients] = await Promise.all([window.api.trackGet(), window.api.history(), window.api.patients()]);
+  [trk, history, patients, trkFu] = await Promise.all([window.api.trackGet(), window.api.history(), window.api.patients(), window.api.fuReport().catch(() => ({ rows: [] }))]);
   indexPatients(patients);
   document.querySelectorAll('#trk-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === trkTab));
   renderTracking();
@@ -65,6 +66,27 @@ function renderTracking() {
       return `<div class="trk-row tall"><div class="avatar">${esc(initials(g.r || g.x))}</div><div class="trk-main"><strong>${esc(fullName(g.r || g.x))}</strong><span class="trk-tag tone-${g.charge.length ? 'gone' : 'soon'}">${esc(tag)}</span><div class="trk-evs">${events}</div></div><div class="trk-acts">${acts}</div></div>`;
     }).join('');
     foot = 'Filled in from RxNT schedule changes. The first one is the courtesy; any after that shows under To Charge.';
+  } else if (trkTab === 'newaccts') {
+    // New-account follow-ups (3.12): RxNT accounts that never booked. Filled in by the computer that sends texts.
+    const FU = { active: 'In progress', waiting: 'Needs your OK', ready: 'Ready to close', booked: 'Booked', replied: 'Got in touch', stopped: 'Stopped', closed: 'Closed' };
+    const groups = { now: ['active', 'waiting'], ok: ['waiting'], ready: ['ready'], done: ['booked', 'replied', 'stopped', 'closed'] };
+    if (!groups[trkSub]) trkSub = 'now';
+    const rows = (trkFu.rows || []).map((r) => ({ ...r, p: patients.find((x) => x.key === r.key) || { first: 'Chart', last: r.chart } }));
+    const n = Object.fromEntries(Object.entries(groups).map(([k, g]) => [k, rows.filter((r) => g.includes(r.status)).length]));
+    subHtml = `<div class="seg-toggle small" id="trk-fu">${[['now', 'In Progress'], ['ok', 'Needs OK'], ['ready', 'Ready to Close'], ['done', 'Done']].map(([v, l]) => `<button data-v="${v}" class="${trkSub === v ? 'on' : ''}">${l} <i>${n[v] || ''}</i></button>`).join('')}</div>${trkSub === 'ready' && n.ready ? '<button class="btn small" id="fu-closed-all">Mark All Closed</button>' : ''}`;
+    const tone = { waiting: 'soon', ready: 'gone', active: 'info', booked: 'done', replied: 'done', closed: 'done' };
+    html = rows.filter((r) => groups[trkSub].includes(r.status) && hit(fullName(r.p) + (r.chart || ''))).sort((a, b) => String(b.firstSeenAt).localeCompare(String(a.firstSeenAt))).map((r) => {
+      const sent = r.steps.map((x) => `<span class="trk-ev">${x.n} of 3 · ${esc(x.via)} · ${esc(fmtDateShort(x.at))}${x.state === 'scheduled' ? ' (waiting for sending hours)' : x.state === 'uncertain' ? ' (check this one)' : x.state === 'failed' ? ' (didn’t send)' : ''}</span>`).join('');
+      const lines = [`Account seen ${esc(fmtDateShort(r.firstSeenAt))}${r.chart ? ` · chart ${esc(r.chart)}` : ''}`, r.manual ? `${r.manual} earlier text${r.manual > 1 ? 's' : ''} from you` : '', r.next && ['active', 'waiting'].includes(r.status) ? `Next: ${r.next.n} of 3 ${new Date(r.next.due) > Date.now() ? 'on ' + esc(fmtDateShort(r.next.due)) : 'now'}` : '', r.closeOn ? `File closes ${esc(fmtDateShort(r.closeOn))}` : '', r.why ? esc(r.why) : ''].filter(Boolean).join(' · ');
+      const acts = r.status === 'waiting' ? `<button class="btn small primary fu-ok" data-k="${esc(r.key)}">${I.send}Send ${r.waiting} of 3</button><button class="btn small fu-stop" data-k="${esc(r.key)}">Stop</button>`
+        : r.status === 'active' ? `<button class="btn small fu-stop" data-k="${esc(r.key)}">Stop</button>`
+        : r.status === 'ready' ? `<button class="btn small fu-rx">Open in RxNT</button><button class="btn small primary fu-closed" data-k="${esc(r.key)}">${I.check}Closed</button>`
+        : r.status === 'stopped' ? `<button class="btn small fu-resume" data-k="${esc(r.key)}">Resume</button>` : '';
+      return `<div class="trk-row tall"><div class="avatar">${esc(initials(r.p))}</div><div class="trk-main"><strong>${esc(fullName(r.p))}</strong><span class="trk-tag tone-${tone[r.status] || 'info'}">${esc(FU[r.status] || r.status)}</span><div class="muted small">${lines}</div>${sent ? `<div class="trk-evs">${sent}</div>` : ''}</div><div class="row-gap">${acts}</div></div>`;
+    }).join('');
+    foot = !trkFu.sender ? 'Follow-ups are sent and tracked on the computer that sends scheduled texts (Maria’s Mac).' : !trkFu.on ? 'New-account follow-ups are off (Settings → Messages).'
+      : trkSub === 'ready' ? 'No reply after the last note. Make them inactive in RxNT (the app doesn’t change RxNT), then mark them closed here.'
+      : 'People who made an RxNT account but haven’t booked. Follow-ups at about 3 days, 2 weeks and 4 weeks, in sending hours; they stop when someone books, texts or calls, or replies STOP.';
   } else {
     const open = trk.billing.filter((b) => !b.done), done = trk.billing.filter((b) => b.done);
     if (!['open', 'done'].includes(trkBill)) trkBill = 'open';
@@ -81,7 +103,14 @@ function renderTracking() {
 function bindTracking() {
   const L = $('trk-list'), re = (t) => { trk = t; renderTracking(); };
   const seg = (id, set) => { const el = $(id); if (el) el.querySelectorAll('button').forEach((b) => (b.onclick = () => { set(b.dataset.v); renderTracking(); })); };
-  seg('trk-rv', (v) => { trkSub = v; remember('trk-sub', v); }); seg('trk-ns', (v) => { trkSub = v; remember('trk-sub', v); }); seg('trk-bl', (v) => { trkBill = v; remember('trk-bill', v); });
+  seg('trk-rv', (v) => { trkSub = v; remember('trk-sub', v); }); seg('trk-fu', (v) => { trkSub = v; remember('trk-sub', v); });
+  const fuDo = async (fn, msg) => { const r = await fn(); if (r && r.error) return toast(r.error); trkFu = await window.api.fuReport().catch(() => trkFu); renderTracking(); if (msg) toast(msg); };
+  L.querySelectorAll('.fu-ok').forEach((b) => (b.onclick = () => fuDo(() => window.api.fuApprove(b.dataset.k), 'OK. It goes out in sending hours.')));
+  L.querySelectorAll('.fu-stop').forEach((b) => (b.onclick = () => fuDo(() => window.api.fuStop(b.dataset.k), 'Stopped. No more follow-ups for them.')));
+  L.querySelectorAll('.fu-resume').forEach((b) => (b.onclick = () => fuDo(() => window.api.fuResume(b.dataset.k), 'Follow-ups resumed')));
+  L.querySelectorAll('.fu-closed').forEach((b) => (b.onclick = () => fuDo(() => window.api.fuClosed([b.dataset.k]), 'Marked closed')));
+  L.querySelectorAll('.fu-rx').forEach((b) => (b.onclick = () => window.api.openRxnt('todo')));
+  if ($('fu-closed-all')) $('fu-closed-all').onclick = async () => { const keys = (trkFu.rows || []).filter((r) => r.status === 'ready').map((r) => r.key); if (!(await askConfirm(`Mark ${keys.length} as closed? Do this after making them inactive in RxNT.`, { ok: 'Mark Closed' }))) return; fuDo(() => window.api.fuClosed(keys), 'Marked closed'); }; seg('trk-ns', (v) => { trkSub = v; remember('trk-sub', v); }); seg('trk-bl', (v) => { trkBill = v; remember('trk-bill', v); });
   const recOf = (k) => (k.startsWith('ph:') ? trkWho({ phone: k.slice(3) }) : patients.find((p) => p.key === k));
   L.querySelectorAll('.trk-ask').forEach((b) => (b.onclick = () => { const r = recOf(b.dataset.k); if (!r) return toast('No contact for this number.'); messageModal({ ...r, rec: r, cat: 'seen' }, 'review'); }));
   L.querySelectorAll('.trk-left').forEach((b) => (b.onclick = async () => { const k = b.dataset.k; re(await window.api.trackUpdate('review', k, {})); toast('Marked as reviewed', async () => re(await window.api.trackUpdate('review', k, null))); }));
@@ -128,6 +157,6 @@ function billNote(x) {
   };
   show();
 }
-document.querySelectorAll('#trk-tabs button').forEach((b) => (b.onclick = () => { trkTab = b.dataset.t; remember('trk-tab', trkTab); trkSub = trkTab === 'reviews' ? 'ask' : 'all'; document.querySelectorAll('#trk-tabs button').forEach((x) => x.classList.toggle('on', x === b)); renderTracking(); }));
+document.querySelectorAll('#trk-tabs button').forEach((b) => (b.onclick = () => { trkTab = b.dataset.t; remember('trk-tab', trkTab); trkSub = trkTab === 'reviews' ? 'ask' : trkTab === 'newaccts' ? 'now' : 'all'; document.querySelectorAll('#trk-tabs button').forEach((x) => x.classList.toggle('on', x === b)); renderTracking(); }));
 $('trk-q').oninput = renderTracking;
 window.api.onTracking(() => { if (view === 'tracking') loadTracking(); });

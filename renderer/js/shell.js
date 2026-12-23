@@ -190,12 +190,13 @@ function go(v) {
   if (v === 'visits' || v === 'calendar') schedMode = v;
   const navKey = v === 'visits' || v === 'calendar' ? 'schedule' : v === 'portal' ? 'texts' : v;   // Messages = Texts + Patient Portal
   paintMsgSwitch(v);
+  if (v !== 'chat' && window.api.chatViewing) window.api.chatViewing(false);
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === navKey));
   document.querySelectorAll('.sched-toggle button').forEach((b) => b.classList.toggle('on', b.dataset.mode === v));
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('hidden', x.id !== 'view-' + v));
   $('actionbar').style.display = v === 'visits' ? '' : 'none';
   $('content').scrollTop = 0; document.querySelectorAll('.view:not(.hidden) .vscroll').forEach((x) => { x.scrollTop = 0; });
-  ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), tracking: () => loadTracking(), texts: loadTexts, portal: loadPortal, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: loadSettings }[v] || (() => {}))();
+  ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), tracking: () => loadTracking(), chat: () => loadChat(), texts: loadTexts, portal: loadPortal, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: loadSettings }[v] || (() => {}))();
 }
 window.api.onNav((v) => { if (v === 'checkout') { go('today'); openCheckout(); } else go(v); });   // Wrap Up waits for Today itself (3.10)
 window.api.onNavDate((d) => { go('visits'); loadDay(d); });

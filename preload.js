@@ -71,6 +71,20 @@ const API = {
   ghForget: () => ipcRenderer.invoke('diag:gh:forget'),
   ghSend: () => ipcRenderer.invoke('diag:gh:send'),
   ghReport: (o) => ipcRenderer.invoke('diag:gh:report', o),
+  fuReport: () => ipcRenderer.invoke('fu:report'),
+  fuApprove: (key) => ipcRenderer.invoke('fu:approve', key),
+  fuStop: (key) => ipcRenderer.invoke('fu:stop', key),
+  fuResume: (key) => ipcRenderer.invoke('fu:resume', key),
+  fuClosed: (keys) => ipcRenderer.invoke('fu:closed', keys),
+  chatStatus: () => ipcRenderer.invoke('chat:status'),
+  chatSignIn: () => ipcRenderer.invoke('chat:signIn'),
+  chatSignOut: () => ipcRenderer.invoke('chat:signOut'),
+  chatList: () => ipcRenderer.invoke('chat:list'),
+  chatPost: (text, clientId) => ipcRenderer.invoke('chat:post', text, clientId),
+  chatRead: () => ipcRenderer.invoke('chat:read'),
+  chatAddMember: (email) => ipcRenderer.invoke('chat:addMember', email),
+  chatViewing: (on) => ipcRenderer.send('chat:viewing', !!on),
+  onChat: (cb) => ipcRenderer.on('chat', (_e, d) => cb(d)),
   usage: (k) => ipcRenderer.send('usage', k),
   usageInventory: (ids) => ipcRenderer.send('usage-inventory', ids),
   historyExport: (rows) => ipcRenderer.invoke('history:export', rows),
@@ -180,7 +194,7 @@ const API = {
 // Feedback for every action: each call that changes something (not reads, not subscriptions) tells the page when it
 // starts and how it ended, so the button pressed, the activity pill and the confirmation card can all show it.
 // Only the call's name and an outcome cross over: never its arguments or any message text.
-const READS = /^(on[A-Z]|get)|List$|Status$|^(info|accounts|patients|history|historyAll|thread|textThreads|callList|portalList|portalThread|snoozes|laterCounts|spamList|vmAudio|vmPlayFailed|usage|usageInventory|faxPdf|faxRead|faxLoginState|faxTitleFor|faxFindChart|doneGet|timerGet|checklist|checklistParse|patientTimeline|optOutStatus|rxntHasLogin|rxntTotpHas|notes|notesSearch|emailLoadKey|emailThread|emailRead|emailTemplates|emailPacketInfo|outboxNextAllowed|outboxQuiet|openDataFolder|openRingrx|openRxnt|faxOpen|emailPacketOpen|emailPickFiles|captureApp|captureClose|diagUi|markSeen|ringrxFrom|rxntDay|rxntRange|watchCheck|watchAlerts|watchRead|syncStatus|notesSave|woke|doneBump|confirmed|trackGet|outboxSender)$/;
+const READS = /^(on[A-Z]|get)|List$|Status$|^(fuReport|chatRead|chatViewing|info|accounts|patients|history|historyAll|thread|textThreads|callList|portalList|portalThread|snoozes|laterCounts|spamList|vmAudio|vmPlayFailed|usage|usageInventory|faxPdf|faxRead|faxLoginState|faxTitleFor|faxFindChart|doneGet|timerGet|checklist|checklistParse|patientTimeline|optOutStatus|rxntHasLogin|rxntTotpHas|notes|notesSearch|emailLoadKey|emailThread|emailRead|emailTemplates|emailPacketInfo|outboxNextAllowed|outboxQuiet|openDataFolder|openRingrx|openRxnt|faxOpen|emailPacketOpen|emailPickFiles|captureApp|captureClose|diagUi|markSeen|ringrxFrom|rxntDay|rxntRange|watchCheck|watchAlerts|watchRead|syncStatus|notesSave|woke|doneBump|confirmed|trackGet|outboxSender)$/;
 let seq = 0;
 const emit = (d) => { try { window.dispatchEvent(new CustomEvent('rw-act', { detail: JSON.stringify(d) })); } catch {} };
 function outcome(r) {
