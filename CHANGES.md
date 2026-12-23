@@ -23,6 +23,7 @@ Still to build:
   14. Done in 3.11.1: feedback logging and resend. Ask Maria how she sends ideas (sidebar Problem or Idea?) and whether she sees "Sent. Thanks".
   15. Team chat: done in 3.12 (Google Cloud set up Dec 23). Next: check it live on both computers.
   16. New-account follow-ups: done in 3.12. Next: check the first runs on Maria's Mac (diagnostics show whether RxNT's chart data lists appointments: 'followups chart checked'). If it never does, every follow-up waits for her OK; find another way to confirm no booking.
+  17. Team Chat like iMessage (Almas, Dec 23): a sent message slides up into place, a soft "sent" sound; a received one pops in with a soft sound (only when the chat is open; otherwise the normal alert). Respects Reduce Motion and Settings → Sound.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
