@@ -30,7 +30,7 @@ async function loadSettings() {
   $('s-review').value = draft.reviewLink || ''; $('s-sig').value = draft.signature || ''; $('s-sig-on').checked = !!draft.signatureOn;
   $('s-greet').checked = draft.greetings !== false;
   if ($('s-fu')) $('s-fu').checked = draft.followUps !== false;
-  $('s-sum-on').checked = !!draft.summary.on; $('s-sum-time').value = draft.summary.time;
+  $('s-sum-on').checked = !!draft.summary.on; $('s-sum-time').value = draft.summary.time; $('s-sum-text').value = draft.summary.text || 'morning';
   $('s-nudge-on').checked = !!draft.nudge.on; $('s-nudge-time').value = draft.nudge.time;
   $('s-login').checked = true; $('s-close').checked = true;
   window.api.outboxSender().then((v) => { $('s-sendsched').checked = !!v; }).catch(() => {});
@@ -191,7 +191,7 @@ $('s-save').onclick = async () => {
     sync: { busyStart: $('sy-start').value || '08:00', busyEnd: $('sy-end').value || '17:00' },
     userName: $('s-name').value.trim(), reviewLink: $('s-review').value.trim(), signature: $('s-sig').value.trim(), signatureOn: $('s-sig-on').checked,
     greetings: $('s-greet').checked, followUps: $('s-fu') ? $('s-fu').checked : draft.followUps !== false,
-    summary: { on: $('s-sum-on').checked, time: $('s-sum-time').value || '07:30', sms: false },
+    summary: { on: $('s-sum-on').checked, time: $('s-sum-time').value || '07:30', sms: false, text: $('s-sum-text').value || 'morning' },
     nudge: { on: $('s-nudge-on').checked, time: $('s-nudge-time').value || '17:00' },
     openAtLogin: $('s-login').checked, closeToTray: $('s-close').checked, minimizeToTray: $('s-min').checked, sound: $('s-sound').checked, sendsScheduledTexts: $('s-sendsched').checked,
     historyKeep: $('s-keep').value, autoBackup: $('s-autobackup').checked, templates: draft.templates, defaultTemplate: draft.defaultTemplate, defaultByType: draft.defaultByType || {},

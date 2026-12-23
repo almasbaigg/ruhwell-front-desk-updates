@@ -72,6 +72,7 @@ const gapi = require('./gmailapi');
   try { for (const p of Object.values(store.patients.all() || {})) for (const e of [p.email, p.emailTyped]) if (e) kc.add(String(e).trim().toLowerCase()); } catch {} return kc; }); }
 const outbox = require('./outbox');
 const { diag, prune: pruneDiag, scrub, rawLines: diagLines } = require('./diag');
+require('./main/actionlog')(ipcMain, diag);   // 3.13: every request from a screen is logged (name, time, worked or not; never what was in it)
 // Email: Google's own sign-in (read, reply, send from hello@). Without the key file it reports "no key" (Settings → Email
 // loads it). The old browser-window inbox count (gmail.js) was retired in 3.9.4: both computers have the key.
 const mail = {
@@ -355,7 +356,7 @@ ipcMain.handle('ringrx:logout', () => { ringrx.logout(pid()); return true; });
 ipcMain.handle('settings:get', () => store.settings.get());
 // Settings the screens may change; the app's own bookkeeping (versions, sign-in state, diagnostics setup) can't be
 // changed from a screen.
-const INTERNAL_SETTINGS = ['ghDiag', 'siteCacheTrimAt', 'siteCacheTrimV', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'rxntConnected', 'migratedV2', 'alertsOn343', 'backupOn360', 'dailyOn360', 'winShape385', 'chat', 'followUpState'];
+const INTERNAL_SETTINGS = ['ghDiag', 'siteCacheTrimAt', 'siteCacheTrimV', 'lastVersion', 'prevVersion', 'versionAt', 'lastRunVersion', 'schemaVersion', 'cacheClearedFor', 'rxntConnected', 'migratedV2', 'alertsOn343', 'backupOn360', 'dailyOn360', 'winShape385', 'chat', 'followUpState', 'dayTextSent'];
 ipcMain.handle('settings:set', (_e, s0) => {
   const s = Object.fromEntries(Object.entries(s0 && typeof s0 === 'object' ? s0 : {}).filter(([k]) => !INTERNAL_SETTINGS.includes(k)));
   const cur = store.settings.get();
@@ -453,6 +454,7 @@ async function chatTick(now) {
   try {
     const r = await chat.sync();
     if (r && r.ok) {
+      if (r.fresh.length) diag('chat', 'received', { n: r.fresh.length, open: chatViewing && focused });
       send('chat', { ok: true, unread: r.unread, fresh: r.fresh.length });
       if (r.fresh.length && !(chatViewing && focused)) {
         const from = [...new Set(r.fresh.map((m) => m.from))].join(' and ');
@@ -468,6 +470,10 @@ app.whenReady().then(() => { setInterval(() => chatTick(false), 15000); setTimeo
 function sendsScheduledTexts() { if (!isMac) return false; const v = store.settings.get().sendsScheduledTexts; return v == null ? true : !!v; }   // only a Mac (Maria's), never Windows (3.9.7)
 ipcMain.handle('outbox:sender', () => sendsScheduledTexts());
 require('./main/sending')({ activity, app, changes, checklist, comms, diag, gapi, ipcMain, outbox, packet, pid, powerMonitor, ringrx, savedLoad, send, sendOps, sendsScheduledTexts, store, syncStatus, textSender, watcher });   // Sending: the outbox (scheduled texts and emails), Send now, and the text sender with its last-moment checks.
+const cleanup = require('./main/cleanup')({ app, diag, fs, partitionFor: rxnt.partitionFor, path, pid: () => pid(), session, store });
+// The day's schedule by text (3.13, Maria): once a day, from the computer that sends scheduled texts.
+const dayText = require('./main/daytext')({ diag, loadDay, pid: () => pid(), ringrx, sendsScheduledTexts, store });
+app.whenReady().then(() => setInterval(() => dayText.tick().catch(() => {}), 60000));
 // New-account follow-ups (3.12): patients who made an RxNT account but never booked. Hourly, on the computer that sends scheduled texts.
 const followups = require('./main/followups')({ store, outbox, notify, send, diag, sendsScheduledTexts, rxQueue, rxnt, dayCache, showWindow, ipcMain });
 app.whenReady().then(() => { setTimeout(() => followups.tick().catch(() => {}), 5 * 60000); setInterval(() => followups.tick().catch(() => {}), 60 * 60000); });
@@ -530,17 +536,10 @@ app.whenReady().then(async () => {
   try { const st = store.settings.get(), v = app.getVersion(); if (st.lastVersion !== v) store.settings.set({ ...st, prevVersion: st.lastVersion || null, lastVersion: v, versionAt: new Date().toISOString() }); } catch {}
   applyLoginItem();
   try { const id0 = pid(); if (id0 && rxnt.clearOldBadMark(id0)) diag('rxnt', 'old wrong-password mark cleared', {}); } catch {}   // 3.11
-  // Website data for the RxNT and Doximity windows had grown to 1.3 GB (3.11): once a week their caches are cleared
-  // (downloaded pages, scripts, images, offline copies). Sign-ins and cookies are kept.
-  try { const st = store.settings.get(), last = Date.parse(st.siteCacheTrimAt || 0) || 0;
-    if (Date.now() - last > 7 * 864e5 || st.siteCacheTrimV !== 2) {   // 3.11.1: once now with the stronger clean, then weekly const parts = [...new Set([pid() ? rxnt.partitionFor(pid()) : null, 'persist:doximity'].filter(Boolean))];
-      // 3.11.1: service workers too (they re-register on the next visit; the 1.5 GB stayed after the 3.11 trim), and the
-      // whole website data of RxNT logins that are no longer this computer's (an older sign-in's leftovers). Sign-ins and
-      // cookies of the current RxNT login and Doximity are kept.
-      for (const pt of parts) { const ses = session.fromPartition(pt); ses.clearCache().catch(() => {}); ses.clearCodeCaches({}).catch(() => {}); ses.clearStorageData({ storages: ['cachestorage', 'shadercache', 'serviceworkers'] }).catch(() => {}); }
-      try { const pd = path.join(app.getPath('userData'), 'Partitions'), cur = pid() ? `rxnt-${pid()}`.toLowerCase() : null;
-        for (const f of fs.readdirSync(pd, { withFileTypes: true })) if (f.isDirectory() && /^rxnt-/i.test(f.name) && cur && f.name.toLowerCase() !== cur) session.fromPartition(`persist:${f.name}`).clearStorageData().catch(() => {}); } catch {}
-      store.settings.set({ ...store.settings.get(), siteCacheTrimAt: new Date().toISOString(), siteCacheTrimV: 2 }); diag('app', 'website caches cleared', { parts: parts.length }); } } catch {}
+  // Website files of the hidden RxNT and Doximity windows (main/cleanup.js): cleaned here, before any of those windows opens.
+  try { await cleanup.atStart(); } catch (e) { diag('app', 'website clean stopped', { why: String((e && e.message) || e).slice(0, 80) }); }
+  cleanup.oldLogins().catch(() => {});
+  setInterval(() => cleanup.whileRunning().catch(() => {}), 6 * 3600e3);
   store.log.migrate();
   store.log.prune(store.settings.get().historyKeep);
   activity.prune();

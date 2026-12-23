@@ -21,9 +21,12 @@ function scrub(v) {
     .replace(/\b[A-Z][a-zA-Z'’-]+\b/g, (w) => (SAFE.has(w) ? w : '[word]'))
     .slice(0, 400);
 }
-let ready = false;
+let ready = false, wrote = 0, wroteDay = '';
+const DAY_MAX = 6 * 1048576, ALL_MAX = 60 * 1048576;   // the log can be chatty (3.13) without ever filling the disk
 function write(line) {
   try {
+    const d = day(); if (d !== wroteDay) { wroteDay = d; try { wrote = fs.statSync(path.join(dir(), `${d}.log`)).size; } catch { wrote = 0; } }
+    if (wrote > DAY_MAX) return; wrote += line.length + 1; if (wrote > DAY_MAX) line += '\n--:--:-- log full for today';
     if (!ready) { fs.mkdirSync(dir(), { recursive: true }); ready = true; }
     fs.appendFileSync(path.join(dir(), `${day()}.log`), line + '\n');
   } catch {}
@@ -34,7 +37,8 @@ function diag(part, what, info) {
   const extra = info ? ' ' + Object.entries(info).map(([k, v]) => `${k}=${scrub(v)}`).join(' ') : '';
   write(`${t.toTimeString().slice(0, 8)} ${String(part).padEnd(9)} ${scrub(what)}${extra}`);
 }
-function prune() { try { const cut = day(new Date(Date.now() - 30 * 864e5)); for (const f of fs.readdirSync(dir())) if (/^\d{4}-\d\d-\d\d\.log$/.test(f) && f.slice(0, 10) < cut) fs.rmSync(path.join(dir(), f), { force: true }); } catch {} }
+function prune() { try { const cut = day(new Date(Date.now() - 30 * 864e5)); for (const f of fs.readdirSync(dir())) if (/^\d{4}-\d\d-\d\d\.log$/.test(f) && f.slice(0, 10) < cut) fs.rmSync(path.join(dir(), f), { force: true });
+  let all = 0; for (const f of fs.readdirSync(dir()).filter((x) => /^\d{4}-\d\d-\d\d\.log$/.test(x)).sort().reverse()) { const p = path.join(dir(), f); all += fs.statSync(p).size; if (all > ALL_MAX) fs.rmSync(p, { force: true }); } } catch {} }
 // The last `days` days in one text, newest last (Settings → App → Save diagnostics).
 // A short summary of the last days at the top of the saved file: failures by part, slowest reads, odd events.
 function summary(text) {

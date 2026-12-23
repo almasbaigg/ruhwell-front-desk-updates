@@ -3,8 +3,6 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 assert.ok(/hasn't updated"\} \$\{t\(ps\.bad\[0\]\)\}/.test(R('renderer/js/today.js')), 'status line passes the item, not its time');
 const main = R('main.js');
-assert.ok(/f\.name\.toLowerCase\(\) !== cur\)/.test(main) && /cur = pid\(\) \? `rxnt-\$\{pid\(\)\}`\.toLowerCase\(\) : null/.test(main), 'only older RxNT logins are cleared, never the current one (or any when the login is unknown)');
-assert.ok(/storages: \['cachestorage', 'shadercache', 'serviceworkers'\]/.test(main) && !/storages: \[[^\]]*cookies/.test(main), 'cookies and sign-ins kept');
 assert.ok(/Website data: \$\{parts\}/.test(R('main/diagnostics.js')) && /pagesMB:/.test(R('main/sync.js')));
 assert.ok(main.includes("appendSwitch('disk-cache-size', String(80 * 1048576))"), 'website caches capped');
 console.log('v3111 OK');

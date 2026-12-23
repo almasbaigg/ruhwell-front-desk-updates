@@ -1568,3 +1568,7 @@ details.history > summary { cursor: pointer; }
 /* Calmer Today (3.12.1): over a week old = quiet */
 #view-today .ln-item.old { opacity: .6; }
 #view-today .ln-item.old .lni-t b { font-weight: 500; }
+
+/* Team Chat: a message that didn't send */
+.ch-failed .bubble { opacity: .6; }
+.ch-failed .meta-line { color: var(--u-red); }

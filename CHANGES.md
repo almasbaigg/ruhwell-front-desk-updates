@@ -23,7 +23,6 @@ Still to build:
   14. Done in 3.11.1: feedback logging and resend. Ask Maria how she sends ideas (sidebar Problem or Idea?) and whether she sees "Sent. Thanks".
   15. Team chat: done in 3.12 (Google Cloud set up Dec 23). Next: check it live on both computers.
   16. New-account follow-ups: done in 3.12. Next: check the first runs on Maria's Mac (diagnostics show whether RxNT's chart data lists appointments: 'followups chart checked'). If it never does, every follow-up waits for her OK; find another way to confirm no booking.
-  17. Team Chat like iMessage (Almas, Dec 23): a sent message slides up into place, a soft "sent" sound; a received one pops in with a soft sound (only when the chat is open; otherwise the normal alert). Respects Reduce Motion and Settings → Sound.
   18. Read receipts in Team Chat (Almas, Dec 23): Google Chat doesn't let one person see another's read status. Option: the app marks the newest message it has shown with a small "seen" reaction (also visible in the Google Chat app) and shows "Read 12:40" under your last message. Waiting for Almas's OK. Also: mark the space read in Google when read in the app.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
@@ -32,14 +31,19 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.12.2 (next build, not released yet)
+## 3.13.0 (released Dec 23)
+Almas, Dec 23: "release the new version and add the chat animations like iOS ... aggressively log pretty much everything ... clean up the mess ... make sure the website doesn't pile up".
+- Team Chat like Messages: a sent message leaves the box at once, rises into place with a soft whoosh and says "Sending…" until Google has it; a received one pops in with two soft notes while the chat is open. One that fails stays with Try Again / Remove (same message id, never posted twice). Follows Settings → Alert Sound and the computer's Reduce Motion.
+- Text Me My Schedule (Maria's idea, Dec 23): visit times by text, no names, to the alert number. In the morning (Morning Summary time, the default), the night before at 8 PM, both, or off (Settings → You & Alerts). Once a day, only from the computer that sends scheduled texts. A sleeping Mac can't send in the morning; up to 3 hours late it still goes, after that it's skipped.
+- Website files: the weekly clean never ran since 3.11.1 (its first line had ended up inside a comment, so it stopped with an error that was swallowed). Rewritten (main/cleanup.js) and tested on real folders: at start-up when over 250 MB or a week old, and every 6 hours while running when over 250 MB. Only throwaway page copies go; sign-ins and cookies stay.
+- Action log: every request a screen makes is logged (name, time, worked or why not; never what was in it), plus button clicks (ids only), chat, schedule texts and clean-ups. Repeats are counted; routine reads only when slow or failed. The daily check has a new "What was done (last 3 days)" part. Limits: 6 MB a day, 60 MB and 30 days in all.
 Tracking made clearer (Almas, Dec 23: "this tracking thing is confusing me").
 - No-shows follow the written policy (welcome packet: 24 hours' notice, $75, first one waived). Before, every cancellation and reschedule counted, however early, so people could show under To Charge by mistake. Now a no-show or RxNT "late cancellation" counts; a change the app saw 24+ hours ahead doesn't; a shorter gap, or an old reschedule whose original time wasn't kept, asks "Was it late?" (the app only knows when it noticed). Reschedules now keep the original visit time. Tabs: Needs You / Courtesy Used / No Charge. "Mark as Charged" makes clear the app doesn't charge.
 - New Accounts: plain wording (Welcome, Check-in, Last note), three tabs instead of four, nobody listed twice, and anyone who booked or got in touch leaves In Progress right away. On a computer that doesn't send texts it's a preview with no buttons (Stop there never reached Maria's Mac).
 - Reviews: a line with how many were asked and reviewed; reviews Google emails about (admin@ Gmail) are matched to a contact or parent by full name and suggested, never marked by themselves. Google's email wording is not confirmed yet: check the "reviews google emails" log line.
 - Billing Notes: the empty screen says they're separate from RxNT billing.
 - Tabs with no count are even on both sides.
-Tests: v3122.
+Tests: v3122, v313 (v3111 updated).
 
 ## 3.12.1 (released Dec 23)
 Everything from Dec 23 is in (Almas: "make sure all the changes are done in the next build"). All tests pass.

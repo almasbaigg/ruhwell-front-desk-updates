@@ -370,3 +370,11 @@ details.history { transition: height .3s var(--glide); }
 @media (prefers-reduced-motion: reduce) { .switch > span::after, .seg-toggle .seg-thumb, .seg-thumb { transition: none !important; } }
 
 #view-today .fcover .fc-ic svg { transition: opacity .16s ease, color .16s ease; }
+
+/* Team Chat like Messages (3.13): a sent message rises from the box into place, a received one pops from its corner. */
+@keyframes ch-fly { 0% { opacity: .3; transform: translateY(46px) scale(.86); } 60% { opacity: 1; transform: translateY(-3px) scale(1.01); } 100% { opacity: 1; transform: none; } }
+@keyframes ch-pop { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 65% { opacity: 1; transform: scale(1.03); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .bubble-row.ch-fly { transform-origin: right bottom; animation: ch-fly 340ms cubic-bezier(.22, .9, .3, 1) both; }
+  .bubble-row.ch-pop { transform-origin: left bottom; animation: ch-pop 300ms cubic-bezier(.22, .9, .3, 1) both; }
+}

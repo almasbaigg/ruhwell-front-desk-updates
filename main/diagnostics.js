@@ -22,6 +22,7 @@ module.exports = function setup($) {
   ipcMain.on('usage', (_e, k) => {
     if (typeof k !== 'string' || !/^[\w:.\- ]{1,60}$/.test(k)) return;
     recentSteps.push([Date.now(), k]); if (recentSteps.length > 40) recentSteps.shift();
+    if (!/^(time|screen):/.test(k)) diag('ui', 'click', { id: k });   // 3.13: button ids only
     const u = usageLoad(), d = ymd(new Date()); (u.days = u.days || {})[d] = u.days[d] || {}; u.days[d][k] = (u.days[d][k] || 0) + 1;
     clearTimeout(usageT); usageT = setTimeout(() => { try { const cut = ymd(new Date(Date.now() - 60 * 864e5)); for (const x of Object.keys(u.days)) if (x < cut) delete u.days[x]; store.raw.writePlain(USAGE_FILE, u); } catch {} }, 5000);
   });
@@ -124,7 +125,7 @@ module.exports = function setup($) {
     const head = `Ruhwell Front Desk ${app.getVersion()} · ${process.platform} ${process.arch} · saved ${new Date().toISOString()}\nData folder: ${mb(size(ud))} (cache ${mb(size(path.join(ud, 'Cache')) + size(path.join(ud, 'Code Cache')))})${big ? `\nBiggest: ${big}` : ''}${parts ? `\nWebsite data: ${parts}` : ''}\nAccounts:\n${acc}\n\n`;
     const st = store.settings.get(), up = (() => { try { return updater.status(); } catch { return {}; } })();
     const ver = `Version ${app.getVersion()}${st.versionAt ? ` since ${String(st.versionAt).slice(0, 10)}` : ''}${st.prevVersion ? ` (was ${st.prevVersion})` : ''} · update check: ${up.status || '?'}${up.version ? ` ${up.version}` : ''} · sends scheduled texts: ${sendsScheduledTexts() ? 'yes' : 'no'}\n`;
-    return head + ver + findings(quiet) + '\n' + usageSummary() + '\n===== Last 100 log lines (for detail) =====\n' + diagLines(1).slice(-100).map((x) => x.line).join('\n') + '\n';
+    return head + ver + findings(quiet) + '\n' + usageSummary() + '\n===== What was done (last 3 days, newest last) =====\n' + diagLines(3).filter((x) => /^\S+ (do|chat|daytext|followups|send|settings|reviews|fax|notify) |^\S+ app +(start|website|cache|timers|error)/.test(x.line)).slice(-250).map((x) => `${x.day.slice(5)} ${x.line.replace(/\r$/, '')}`).join('\n') + '\n\n===== Last 100 log lines (for detail) =====\n' + diagLines(1).slice(-100).map((x) => x.line).join('\n') + '\n';
   }
   ipcMain.handle('diag:save', async () => {
     const r = await dialog.showSaveDialog($.win, { defaultPath: path.join(app.getPath('downloads'), `Ruhwell Front Desk diagnostics ${ymd(new Date())}.txt`), filters: [{ name: 'Text', extensions: ['txt'] }] });
