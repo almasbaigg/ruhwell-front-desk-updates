@@ -21,7 +21,7 @@ Still to build:
   12. From Maria's Mac daily check (Dec 15): done in 3.11 (wrong-password check, email count, website cache).
   13. Done in 3.11.1 (cache cap, Today fix, diagnostics breakdown). Still open: (d) slow reads, after the next daily check shows the breakdown; check the 80 MB cap applies to the hidden windows.
   14. Done in 3.11.1: feedback logging and resend. Ask Maria how she sends ideas (sidebar Problem or Idea?) and whether she sees "Sent. Thanks".
-  15. Team chat: done in 3.12. Next: check it live once Google Cloud is set up.
+  15. Team chat: done in 3.12 (Google Cloud set up Dec 23). Next: check it live on both computers.
   16. New-account follow-ups: done in 3.12. Next: check the first runs on Maria's Mac (diagnostics show whether RxNT's chart data lists appointments: 'followups chart checked'). If it never does, every follow-up waits for her OK; find another way to confirm no booking.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
@@ -30,7 +30,7 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.12.1 (next build, not released yet)
+## 3.12.1 (released Dec 23)
 Everything from Dec 23 is in (Almas: "make sure all the changes are done in the next build"). All tests pass.
 - Focus mode: a Focus switch at the top of Today. On: every box (Calls, Messages, Faxes, Emails, Visits, RxNT Tasks, Checklist, Notes) is covered by its own big icon and one count; only Next Up shows in full. Click a box to open just that one; Cover All covers them again. If more comes in under a cover, its count turns red ("new"); nothing opens by itself. Off again the next morning.
 - Calmer Today:
