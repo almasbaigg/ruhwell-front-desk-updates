@@ -453,12 +453,12 @@ async function chatTick(now) {
   try {
     const r = await chat.sync();
     if (r && r.ok) {
-      send('chat', { unread: r.unread, fresh: r.fresh.length });
+      send('chat', { ok: true, unread: r.unread, fresh: r.fresh.length });
       if (r.fresh.length && !(chatViewing && focused)) {
         const from = [...new Set(r.fresh.map((m) => m.from))].join(' and ');
         notify(r.fresh.length > 1 ? `${r.fresh.length} new team messages` : 'New team message', `From ${from}`, () => { showWindow(); send('nav', 'chat'); });
       }
-    } else if (r && r.error) { send('chat', { error: r.error, code: r.code }); diag('chat', 'sync failed', { code: r.code || 'error' }); }
+    } else if (r && r.error) { send('chat', { error: r.error, code: r.code }); diag('chat', 'sync failed', { code: r.code || 'error', why: String(r.error).slice(0, 120) }); }
   } catch {} finally { chatBusy = false; }
 }
 app.whenReady().then(() => { setInterval(() => chatTick(false), 15000); setTimeout(() => chatTick(true), 20000); });

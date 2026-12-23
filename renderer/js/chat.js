@@ -2,8 +2,8 @@
    Its own sign-in (Settings → Connections → Team Chat), separate from Email. Built only from shared components. */
 let chatItems = [], chatSending = false;
 
-async function loadChat() {
-  window.api.chatViewing(true);
+async function loadChat(fromUpdate) {
+  if (!fromUpdate) window.api.chatViewing(true);   // asks for a check now; an update from that check doesn't ask again (3.12.1: that looped on errors)
   const r = await window.api.chatList().catch(() => ({ items: [], status: {} }));
   chatItems = r.items || [];
   paintChat(r.status || {});
@@ -54,7 +54,8 @@ $('ch-text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.sh
 $('ch-refresh').onclick = () => { window.api.chatViewing(true); setTimeout(loadChat, 1500); };
 window.api.onChat((d) => {
   navBadge('nb-chat', view === 'chat' ? 0 : (d && d.unread) || 0);
-  if (view === 'chat' && d && (d.fresh || d.error !== undefined)) loadChat();
+  const errNow = !!(d && d.error), changed = errNow !== !!window.__chatErr; window.__chatErr = errNow;
+  if (view === 'chat' && d && (d.fresh || changed)) loadChat(true);
 });
 // Leaving the screen: the main side goes back to checking once a minute.
 document.addEventListener('click', (e) => { const n = e.target.closest('.nav[data-view]'); if (n && n.dataset.view !== 'chat') window.api.chatViewing(false); }, true);
