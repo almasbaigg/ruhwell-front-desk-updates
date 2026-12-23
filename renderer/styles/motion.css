@@ -368,3 +368,5 @@ details.history { transition: height .3s var(--glide); }
 .seg-toggle button.on, .comm-filter button.on { animation: none !important; }
 .seg-thumb { transition: transform 180ms cubic-bezier(.2, .7, .2, 1), width 180ms cubic-bezier(.2, .7, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .switch > span::after, .seg-toggle .seg-thumb, .seg-thumb { transition: none !important; } }
+
+#view-today .fcover .fc-ic svg { transition: opacity .16s ease, color .16s ease; }

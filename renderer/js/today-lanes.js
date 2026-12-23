@@ -32,7 +32,9 @@ function paintToday(d, doneN) {
   const counts = laneCountsFrom(d); laneCounts = { at: Date.now(), ...counts };
   for (const L of LANES_ALL) navBadge(LANE_BADGE[L.k], counts[L.k]); msgCounts.texts = counts.textsOnly; msgCounts.portal = counts.portal; paintMsgSwitch();
   const dayItems = d.items.filter((i) => i.lane === 'day');   // fixes count only as tags on the visit (not in the totals)
-  const total = LANES_ALL.reduce((n, L) => n + counts[L.k], 0) + dayItems.filter((i) => i.sec !== 'fix').length;
+  const older = d.items.filter((i) => i.old && i.lane !== 'day').length;   // over a week old: shown quietly, not in "things left" (3.12.1)
+  const total = Math.max(0, LANES_ALL.reduce((n, L) => n + counts[L.k], 0) - older) + dayItems.filter((i) => i.sec !== 'fix').length;
+  d.older = older;
   navBadge('nb-today', total);
   paintFocus(d, counts, total, doneN);
   // Lanes repaint only when the mouse isn't over them (nothing moves under your cursor); a waiting repaint runs on leave.
@@ -62,15 +64,19 @@ function paintFocus(d, counts, total, doneN) {
   $('fm-left').textContent = total ? `${total} thing${total > 1 ? 's' : ''} left` : stl.length ? `${stl.map((x) => x.name).join(', ')} not updated` : chk ? 'Checking…' : 'All caught up';
   const putOff = d.items.filter((i) => (i.laterN || 0) >= 2).length;
   if (putOff) $('fm-left').textContent += ` · ${putOff} put off twice`;
+  if (d.older) $('fm-left').textContent += ` · ${d.older} older`;
   const td = ((d.range[ymd()] || {}).items || []).filter((v) => category(v) !== 'cancelled').sort((a, b) => new Date(a.start) - new Date(b.start));
   const nextV = td.find((v) => new Date(v.start) > Date.now());
   // Time before the next visit (3.10): how many of the next things in line fit, using the same rough minutes as above.
   // Urgent ones stay first; the order is Today's own, so nothing reshuffles.
-  let fits = '';
+  let fitN = 0;
   if (nextV) { const gap = (new Date(nextV.start) - Date.now()) / 60000 - 2;
-    if (gap >= 3 && gap <= 60) { let t = 0, n = 0; for (const i of d.items.filter((x) => x.lane !== 'day' && !x.info)) { t += MINS[i.kind] || 2; if (t > gap) break; n++; }
-      fits = ` (in ${Math.round(gap + 2)} min${n ? `, ${n} quick one${n > 1 ? 's' : ''} fit${n > 1 ? '' : 's'}` : ''})`; } }
-  $('fm-sub').textContent = td.length ? `${td.length} visit${td.length > 1 ? 's' : ''} today${nextV ? ` · next at ${fmtTime(new Date(nextV.start))}${fits}` : ` · last was ${fmtTime(new Date(td[td.length - 1].start))}`}` : 'No visits today';
+    if (gap >= 3 && gap <= 60) { let t = 0; for (const i of d.items.filter((x) => x.lane !== 'day' && !x.info && !x.old)) { t += MINS[i.kind] || 2; if (t > gap) break; fitN++; } } }
+  // The next visit is already on the sidebar card and in Visits: here only how long the work takes (3.12.1).
+  const workMin = Math.round(d.items.filter((i) => !i.old && !i.info && i.lane !== 'day').reduce((m, i) => m + (MINS[i.kind] || 2), 0));
+  const workTxt = workMin < 60 ? `${Math.max(5, Math.round(workMin / 5) * 5)} min` : `${Math.round(workMin / 30) / 2} h`;
+  $('fm-sub').textContent = total ? `about ${workTxt} of work${fitN ? ` · ${fitN} quick one${fitN > 1 ? 's' : ''} fit${fitN > 1 ? '' : 's'} before the next visit` : ''}`
+    : td.length ? `${td.length} visit${td.length > 1 ? 's' : ''} today` : 'No visits today';
   // Click: what the "things left" are, by section; each line opens that section's To Do.
   el.title = 'What\'s left';
   el.onclick = (e) => { e.stopPropagation(); const P = $('popover'), r = el.getBoundingClientRect();
@@ -124,7 +130,9 @@ function paintLanes(d, counts) {
       const tab = msgTab || (pm.length && (!tx.length || oldest(pm) < oldest(tx)) ? 'portal' : 'text');
       all = tab === 'portal' ? pm : tx; view = tab === 'portal' ? 'portal' : 'texts';
       sw = `<div class="ln-switch" role="tablist" data-on="${lnSwPrev || tab}" data-to="${tab}"><button data-tab="text" class="${tab === 'text' ? 'on' : ''}">Texts <i>${tx.filter((i) => !i.info).length}</i></button><button data-tab="portal" class="${tab === 'portal' ? 'on' : ''}">Portal <i>${pm.length}</i></button></div>`; }
-    const list = all.sort((a, b) => (a.info ? 1 : 0) - (b.info ? 1 : 0)).slice(0, 10);
+    // Next Up isn't repeated in its own box; the same thing twice (same name and line) shows once with ×2 (3.12.1).
+    const topKey = (d.items.find((i) => i.lane !== 'day' && !i.info) || {}).key;
+    const list = mergeDups(all.filter((i) => !topKey || i.key !== topKey).sort((a, b) => (a.info ? 1 : 0) - (b.info ? 1 : 0))).slice(0, 10);
     const emptyTab = L.k === 'texts' && !list.length ? `<div class="ln-empty">${I.check}<span>${view === 'portal' ? 'No portal messages waiting' : 'No texts waiting'}</span></div>` : '';   // trimmed to what fits after drawing (fitLanes)
     const shown = all.filter((i) => !i.info).length;
     return `<section class="lane ln-${L.k}" style="--i:${li}"><button class="ln-head" data-view="${view}"><span class="ln-ic">${L.ic()}</span><b>${esc(L.name)}</b><em>${n}</em></button>${sw}
@@ -169,8 +177,8 @@ function morphLanesNow(el, html) {
 }
 // One card look for every lane (and the RxNT Tasks panel): name, one tag, how long it waited, a one-line preview.
 function laneItemHTML(it, prevKeys) {
-  return `<div class="ln-item ${it.woke && Date.now() - (window.beatWokeAt || 0) < 20000 ? 'beat2' : ''} u-${it.urg} ${it.info ? 'info' : ''} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
-        <div class="lni-t"><b>${esc(it.title)}</b>${it.tag ? `<i class="lni-tag">${tagIcon(it.tag)}${esc(it.tag)}</i>` : ''}${ageTag(it)}</div><p>${esc(ageTag(it) ? String(it.sub).replace(/\s*·\s*(\d+\s?(m|min|h|d|w)|just now|yesterday)( ago)?$/i, '') : it.sub)}</p>
+  return `<div class="ln-item ${it.woke && Date.now() - (window.beatWokeAt || 0) < 20000 ? 'beat2' : ''} u-${it.urg} ${it.old ? 'old' : ''} ${it.dup > 1 ? 'dup' : ''} ${it.info ? 'info' : ''} ${prevKeys.size && !prevKeys.has(it.key) ? 'new' : ''}" data-key="${esc(it.key || '')}" role="button" tabindex="0">
+        <div class="lni-t"><b>${esc(it.title)}</b>${it.dup > 1 ? `<i class="lni-tag">×${it.dup}</i>` : ''}${it.tag ? `<i class="lni-tag">${tagIcon(it.tag)}${esc(it.tag)}</i>` : ''}${ageTag(it)}</div><p>${esc(ageTag(it) ? String(it.sub).replace(/\s*·\s*(\d+\s?(m|min|h|d|w)|just now|yesterday)( ago)?$/i, '') : it.sub)}</p>
         ${it.key || it.done || it.doneHere ? `<button class="lni-more" title="More" aria-label="More options">⋯</button>` : ''}</div>`;
 }
 function bindLaneItems(scope, d) {
@@ -215,10 +223,16 @@ function paintRxPanel(d, counts) {
   $('rxp-n').textContent = n ? `${n} waiting` : '';
   $('rxp-all').onclick = () => goTodo('rx');
   const prevKeys = new Set([...box.querySelectorAll('.ln-item')].map((x) => x.dataset.key));
-  box.innerHTML = all.length ? all.slice(0, 12).map((it) => laneItemHTML(it, prevKeys)).join('') : `<div class="rxp-empty">${I.check}<b>RxNT Tasks clear</b><span>Refill requests and RxNT to-dos show up here.</span></div>`;
+  box.innerHTML = all.length ? mergeDups(all).slice(0, 12).map((it) => laneItemHTML(it, prevKeys)).join('') : `<div class="rxp-empty">${I.check}<b>RxNT Tasks clear</b><span>Refill requests and RxNT to-dos show up here.</span></div>`;
   bindLaneItems(box, d);
 }
 
+function mergeDups(list) {
+  const seen = new Map(), out = [];
+  for (const it of list) { const k = `${it.lane}|${it.title}|${it.sub}|${it.tag || ''}`; const f = seen.get(k);
+    if (f && !it.info) { f.dup = (f.dup || 1) + 1; continue; } const c = { ...it }; seen.set(k, c); out.push(c); }
+  return out;
+}
 // How long it has waited, as a small tag: terracotta only when overdue (the card itself stays the same).
 function ageTag(it) {
   if (it.info || !it.at) return ''; const m = (Date.now() - new Date(it.at)) / 60000; if (m < 30 || it.kind === 'rx') return '';

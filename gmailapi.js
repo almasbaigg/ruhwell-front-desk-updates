@@ -186,7 +186,7 @@ async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {})
   if (folder === 'todo') for (let page = 0; r.nextPageToken && page < 9; page++) { p.set('pageToken', r.nextPageToken); const n = await api(`/threads?${p}`); r.threads = [...(r.threads || []), ...(n.threads || [])]; r.nextPageToken = n.nextPageToken; }
   // Thread details are kept until the thread changes (its historyId), so reopening a list costs Gmail almost nothing.
   const meta = async (t) => { const c = metaCache.get(t.id); if (c && c.h === t.historyId) return c.t;
-    const v = await api(`/threads/${t.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`).catch(() => null);
+    const v = await api(`/threads/${t.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe&metadataHeaders=List-Id&metadataHeaders=Precedence`).catch(() => null);
     if (v) { metaCache.set(t.id, { h: t.historyId, t: v }); if (metaCache.size > 1500) metaCache.delete(metaCache.keys().next().value); } return v; };
   const ids = r.threads || [], threads = await pool(ids, 4, meta);
   // Any that didn't load get one more try; if some still fail, say how many (never a silently shorter list).
@@ -197,7 +197,8 @@ async function list({ folder = 'inbox', q = '', pageToken = '', max = 30 } = {})
     const from = addr(hdr(lastM, 'From')), to = addr(hdr(lastM, 'To'));
     return { id: t.id, subject: hdr(first, 'Subject') || '(no subject)', from, to, count: msgs.length, snippet: lastM.snippet || '',
       at: new Date(Number(lastM.internalDate) || Date.now()).toISOString(), unread: msgs.some((m) => (m.labelIds || []).includes('UNREAD')),
-      labels: [...new Set(msgs.flatMap((m) => m.labelIds || []))], inbox: msgs.some((m) => (m.labelIds || []).includes('INBOX')), attach: msgs.some((m) => (m.labelIds || []).includes('HAS_ATTACHMENT')) || false };
+      labels: [...new Set(msgs.flatMap((m) => m.labelIds || []))], inbox: msgs.some((m) => (m.labelIds || []).includes('INBOX')), attach: msgs.some((m) => (m.labelIds || []).includes('HAS_ATTACHMENT')) || false,
+      bulk: !!(hdr(lastM, 'List-Unsubscribe') || hdr(lastM, 'List-Id') || /bulk|list/i.test(hdr(lastM, 'Precedence') || '')) };
   });
   items.forEach((m) => { m.cat = catOf(m.labels); });
   if (folder !== 'todo') return { next: r.nextPageToken || '', missing, items };
@@ -218,6 +219,9 @@ const CLINIC = /prior auth|authori[sz]ation|refill|prescription|pharmacy|insuran
 const PROMO = /unsubscribe|webinar|newsletter|% off|\bsale\b|deal|save \$|limited time/i;
 function isTodo(m) {
   const L = m.labels || [];
+  // Newsletters and mass mail (3.12.1, Almas: "Our 2027 healthcare predictions", Zelis, Google Business Profile came up as
+  // work): mail sent to a list isn't To Do unless it's starred or from someone we know. It stays in Inbox, counted.
+  if (m.bulk && !L.includes('STARRED') && !known().has(String(m.from.email || '').toLowerCase())) return false;
   if (m.cat === 'primary' || L.includes('STARRED') || (L.includes('IMPORTANT') && m.cat !== 'promotions')) return true;
   if (known().has(String(m.from.email || '').toLowerCase())) return true;
   const t = `${m.subject} ${m.snippet}`;

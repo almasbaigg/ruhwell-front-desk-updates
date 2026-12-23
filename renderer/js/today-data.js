@@ -150,7 +150,7 @@ async function gatherToday(seq) {
   const openFx = (id) => { go('faxes'); setTimeout(() => openFax(id), 300); };
   for (const f of (todayFaxes || []).filter((x) => x.status === 'new' && !x.referral)) {
     const h = hoursSince(f.at);
-    items.push({ key: 'fx:' + f.id, lane: 'faxes', urg: h >= 72 ? 'red' : h >= 24 ? 'amber' : 'green', sec: 'faxes', at: f.at || new Date().toISOString(), kind: 'fax', icon: FAX_IC, title: typeof fxFrom === 'function' ? fxFrom(f) : (f.from || 'Fax'),
+    items.push({ key: 'fx:' + f.id, lane: 'faxes', urg: h >= 24 ? 'amber' : 'green', sec: 'faxes', at: f.at || new Date().toISOString(), kind: 'fax', icon: FAX_IC, title: typeof fxFrom === 'function' ? fxFrom(f) : (f.from || 'Fax'),
       tag: f.category || '', sub: [f.pages && `${f.pages} page${f.pages > 1 ? 's' : ''}`, f.at && ago(f.at)].filter(Boolean).join(' · '), action: ['Open Fax', () => openFx(f.id), 'fax'], open: () => openFx(f.id) });
   }
   // The newest inbox emails (the Emails lane); Later hides one, replying or archiving happens in Emails.
@@ -219,8 +219,12 @@ async function gatherToday(seq) {
   visible.forEach((i) => { const L = i.key && laterN && laterN[i.key]; if (L) i.laterN = L.n;
     if (i.key && woke && woke[i.key]) { i.woke = true; i.tag = L && L.n > 1 ? `Back · put off ${L.n}×` : 'Back from Later'; if (L && L.n > 1) i.sub = `${i.sub} · first put off ${new Date(L.first).toLocaleDateString([], { weekday: 'short' })}`; } });
   visible.forEach((i) => { i.urg = i.urg || urgency(i); });
+  // Calmer Today (3.12.1, Almas, Dec 23): red is for what matters today. Anything waiting over a week goes quiet
+  // ("older", grey, at the end, not in "things left") — except a patient's own call or text (amber at most) and a send to check.
+  for (const i of visible) if (!i.info && !i.unsure && i.lane !== 'day' && i.at && hoursSince(i.at) > 7 * 24) {
+    if (i.sec === 'patients') { if (i.urg === 'red') i.urg = 'amber'; } else { i.old = true; i.urg = 'green'; } }
   const RANK = { red: 0, amber: 1, green: 2 };
-  visible.sort((a, b) => RANK[a.urg] - RANK[b.urg] || new Date(b.at) - new Date(a.at));
+  visible.sort((a, b) => (a.old ? 1 : 0) - (b.old ? 1 : 0) || RANK[a.urg] - RANK[b.urg] || new Date(b.at) - new Date(a.at));
   return { items: visible, later, alerts, range, texts, calls, rx, st, failed };
 }
 

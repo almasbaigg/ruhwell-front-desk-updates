@@ -1555,3 +1555,16 @@ details.history > summary { cursor: pointer; }
 #view-today .panel.checklist #cl-form { border-top: 1px solid rgba(60, 60, 67, .07) !important; }
 #view-today .ln-item.u-red::before, #view-today .ln-item.u-amber::before { border-radius: 50%; }
 @container (max-width: 300px) { #view-today .ln-item .lni-t .lni-tag:has(svg) { font-size: 0; } }
+
+/* Focus mode covers (3.12.1) */
+#view-today .fcover { cursor: pointer; background: var(--card); border: 0; border-radius: inherit; color: var(--muted); font: inherit; }
+#view-today .fcover .fc-ic svg { fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .55; }
+#view-today .fcover b { font-size: 30px; font-weight: 650; color: var(--ink); line-height: 1; }
+#view-today .fcover .fc-l { font-size: 13px; font-weight: 550; letter-spacing: .02em; }
+#view-today .fcover:hover .fc-ic svg { opacity: .85; color: var(--teal); }
+#view-today .fcover.hot b, #view-today .fcover.hot .fc-l { color: var(--u-red); }
+#view-today .fcover:focus-visible { outline: 2px solid var(--teal); outline-offset: -4px; }
+
+/* Calmer Today (3.12.1): over a week old = quiet */
+#view-today .ln-item.old { opacity: .6; }
+#view-today .ln-item.old .lni-t b { font-weight: 500; }

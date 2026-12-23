@@ -23,16 +23,24 @@ Still to build:
   14. Done in 3.11.1: feedback logging and resend. Ask Maria how she sends ideas (sidebar Problem or Idea?) and whether she sees "Sent. Thanks".
   15. Team chat: done in 3.12. Next: check it live once Google Cloud is set up.
   16. New-account follow-ups: done in 3.12. Next: check the first runs on Maria's Mac (diagnostics show whether RxNT's chart data lists appointments: 'followups chart checked'). If it never does, every follow-up waits for her OK; find another way to confirm no booking.
-  17. Next build (Dec 23): Team Chat looped when a check failed (the screen asked for a new check after every error; Almas's PC logged dozens a second at 11:55). Fixed in source; the log now says why a check failed. The "needs setup" note Almas saw was from before Google Cloud was set up (Chat app configuration saved Dec 23 11:57; the team space exists).
-  18. Calmer Today (Almas, Dec 23, screenshot): page feels overwhelming. Ideas: red only for today-urgent (older items gray, grouped); count real work only (no newsletters); show each thing once (Next Up not repeated in its panel; next visit in one place; duplicate To-Do rows); quiet/empty panels shrink to one line. Almas's idea: "cover" a panel — a big icon with one count instead of the details, until you open it to work on it.
-  19. Focus mode (Almas, Dec 23): one switch at the top. On: every Today panel is covered (big icon + one count); click a panel to open just that one while you work on it. New urgent things make the count turn red, nothing opens by itself. Off again the next morning.
-  20. Settings opens on Connections (sign-ins) every time from the sidebar (Almas, Dec 23: "I mostly care about the sign in, sign out issues"). Done in source. Other tabs are secondary.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.12.1 (next build, not released yet)
+Everything from Dec 23 is in (Almas: "make sure all the changes are done in the next build"). All tests pass.
+- Focus mode: a Focus switch at the top of Today. On: every box (Calls, Messages, Faxes, Emails, Visits, RxNT Tasks, Checklist, Notes) is covered by its own big icon and one count; only Next Up shows in full. Click a box to open just that one; Cover All covers them again. If more comes in under a cover, its count turns red ("new"); nothing opens by itself. Off again the next morning.
+- Calmer Today:
+  - Red is for today: faxes are never red just for waiting (amber after a day). Anything over a week old (not a patient's own call or text) goes quiet: grey, at the end of its box, and not in "things left" ("· 20 older" instead). A patient's call or text over a week old is amber, not red.
+  - Newsletters and mass mail (sent to a list) aren't To Do unless starred or from someone we know; they stay in Inbox, counted.
+  - Each thing once: Next Up isn't repeated in its own box; the same item twice (same name and line, e.g. two identical RxNT rows) shows once with ×2; the progress line no longer repeats the next visit (it's on the sidebar card and in Visits) and says how long the work takes instead ("about 25 min of work · 3 quick ones fit before the next visit").
+- Settings always opens on Connections (sign-ins) from the sidebar.
+- Team Chat: no more check loop after an error (the screen asked for a new check after each failed one); the log says why a check failed.
+Not changed: empty Checklist/Notes boxes keep their size (Focus mode covers them).
+Tests: v3121; v3100 updated.
 
 ## 3.12.0 (released Dec 22)
 Two new features (Almas, Dec 22: "add those two features however you like and release it"; everything already there keeps working, all tests pass).
