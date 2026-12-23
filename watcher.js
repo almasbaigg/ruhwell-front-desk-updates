@@ -51,14 +51,14 @@ function diff(prev, cur, prevRange, curRange) {
     if (twin && !isCancel(a)) { events.push({ kind: 'rebooked', appt: a, text: `Rebooked: ${name(a)}, ${when(a.start)}`, quiet: !(prev[twin.appointmentId] && !isCancel(prev[twin.appointmentId])) }); continue; }
     if (isCancel(a)) continue;
     const from = moves.get(a.appointmentId);
-    if (from && from.start !== a.start) events.push({ kind: 'rescheduled', appt: a, text: `${name(a)} rescheduled from ${when(from.start)} to ${when(a.start)}` });
+    if (from && from.start !== a.start) events.push({ kind: 'rescheduled', was: from.start, appt: a, text: `${name(a)} rescheduled from ${when(from.start)} to ${when(a.start)}` });
     else if (from) events.push({ kind: 'rebooked', appt: a, text: `Rebooked: ${name(a)}, ${when(a.start)}`, quiet: !isCancel(from) });   // same slot, new record: visible if the old one was cancelled
     else if (!from) events.push({ kind: 'new', appt: a, text: `New appointment: ${name(a)}, ${when(a.start)}${a.visitType ? ' · ' + a.visitType : ''}` });
   }
   for (const [id, a] of Object.entries(cur)) {
     const p = prev[id]; if (!p) continue;
     // Same visit moved to a new time (no cancel/rebook in RxNT): that's a reschedule too.
-    if (p.start !== a.start && !isCancel(a) && !isNoShow(a)) { events.push({ kind: 'rescheduled', appt: a, text: `${name(a)} rescheduled from ${when(p.start)} to ${when(a.start)}` }); continue; }
+    if (p.start !== a.start && !isCancel(a) && !isNoShow(a)) { events.push({ kind: 'rescheduled', was: p.start, appt: a, text: `${name(a)} rescheduled from ${when(p.start)} to ${when(a.start)}` }); continue; }
     if (p.statusCode === a.statusCode) continue;
     if (isCancel(a)) { if (!movedFrom.has(id)) events.push({ kind: 'cancelled', appt: a, text: `Cancelled: ${name(a)}, ${when(a.start)}` }); }
     else if (isNoShow(a)) events.push({ kind: 'noshow', appt: a, text: `No-show: ${name(a)}, ${when(a.start)}` });
@@ -141,7 +141,7 @@ async function check({ silent = false } = {}) {
       out = out.filter((e) => e !== nw && e !== cx);
       for (let i = pending.length - 1; i >= 0; i--) if (pending[i].e === cx) pending.splice(i, 1);
       if (earlier) earlier.handled = true;
-      out.push({ kind: 'rescheduled', appt: nw.appt, text: `${name(nw.appt)} rescheduled from ${when(from.appt.start)} to ${when(nw.appt.start)}` });
+      out.push({ kind: 'rescheduled', was: from.appt.start, appt: nw.appt, text: `${name(nw.appt)} rescheduled from ${when(from.appt.start)} to ${when(nw.appt.start)}` });
     }
     // Back after a gap (signed out, offline, asleep): changes found now are labeled so nobody thinks they just happened.
     const lastRead = state.lastReadAt || state.lastOkAt, gap = lastRead ? Date.now() - new Date(lastRead) : 0;   // since the last read that got through, even an incomplete one

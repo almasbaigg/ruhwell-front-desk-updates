@@ -147,7 +147,7 @@ module.exports = function setup($) {
     const rows = [];
     for (const p of people()) {
       const st = S.people[p.key] || { steps: [], status: 'active' }, k = knowledge(p), d = decide(Date.now(), p, k, st);
-      rows.push({ key: p.key, chart: p.chart || '', firstSeenAt: p.firstSeenAt, status: st.status || 'active', why: st.why || '', closeOn: st.closeOn || null, waiting: st.waiting || null, manual: k.manual,
+      rows.push({ key: p.key, chart: p.chart || '', firstSeenAt: p.firstSeenAt, status: ['booked', 'replied', 'stopped', 'ready'].includes(d.act) ? d.act : st.status || 'active', why: st.why || d.why || '', closeOn: st.closeOn || null, waiting: st.waiting || null, manual: k.manual,
         steps: (st.steps || []).map((x) => ({ ...x, state: (ob.find((o) => o.id === x.id) || {}).status || 'sent' })), next: d.n && d.due ? { n: d.n, due: new Date(d.due).toISOString() } : null });
     }
     for (const [key, st] of Object.entries(S.people)) if (!rows.some((r) => r.key === key) && pts[key] && st.status === 'ready') rows.push({ key, chart: pts[key].chart || '', firstSeenAt: st.since, status: st.status, steps: st.steps || [], closeOn: st.closeOn });

@@ -27,6 +27,7 @@ const API = {
   onSendProgress: (cb) => ipcRenderer.on('send:progress', (_e, d) => cb(d)),
   watchCheck: () => ipcRenderer.invoke('watch:check'),
   watchAlerts: () => ipcRenderer.invoke('watch:alerts'),
+  trackGoogleReviews: () => ipcRenderer.invoke('track:googleReviews'),
   trackGet: () => ipcRenderer.invoke('track:get'),
   trackUpdate: (kind, id, patch) => ipcRenderer.invoke('track:update', kind, id, patch),
   onTracking: (cb) => ipcRenderer.on('tracking', () => cb()),
@@ -194,7 +195,7 @@ const API = {
 // Feedback for every action: each call that changes something (not reads, not subscriptions) tells the page when it
 // starts and how it ended, so the button pressed, the activity pill and the confirmation card can all show it.
 // Only the call's name and an outcome cross over: never its arguments or any message text.
-const READS = /^(on[A-Z]|get)|List$|Status$|^(fuReport|chatRead|chatViewing|info|accounts|patients|history|historyAll|thread|textThreads|callList|portalList|portalThread|snoozes|laterCounts|spamList|vmAudio|vmPlayFailed|usage|usageInventory|faxPdf|faxRead|faxLoginState|faxTitleFor|faxFindChart|doneGet|timerGet|checklist|checklistParse|patientTimeline|optOutStatus|rxntHasLogin|rxntTotpHas|notes|notesSearch|emailLoadKey|emailThread|emailRead|emailTemplates|emailPacketInfo|outboxNextAllowed|outboxQuiet|openDataFolder|openRingrx|openRxnt|faxOpen|emailPacketOpen|emailPickFiles|captureApp|captureClose|diagUi|markSeen|ringrxFrom|rxntDay|rxntRange|watchCheck|watchAlerts|watchRead|syncStatus|notesSave|woke|doneBump|confirmed|trackGet|outboxSender)$/;
+const READS = /^(on[A-Z]|get)|List$|Status$|^(fuReport|chatRead|chatViewing|info|accounts|patients|history|historyAll|thread|textThreads|callList|portalList|portalThread|snoozes|laterCounts|spamList|vmAudio|vmPlayFailed|usage|usageInventory|faxPdf|faxRead|faxLoginState|faxTitleFor|faxFindChart|doneGet|timerGet|checklist|checklistParse|patientTimeline|optOutStatus|rxntHasLogin|rxntTotpHas|notes|notesSearch|emailLoadKey|emailThread|emailRead|emailTemplates|emailPacketInfo|outboxNextAllowed|outboxQuiet|openDataFolder|openRingrx|openRxnt|faxOpen|emailPacketOpen|emailPickFiles|captureApp|captureClose|diagUi|markSeen|ringrxFrom|rxntDay|rxntRange|watchCheck|watchAlerts|watchRead|syncStatus|notesSave|woke|doneBump|confirmed|trackGet|trackGoogleReviews|outboxSender)$/;
 let seq = 0;
 const emit = (d) => { try { window.dispatchEvent(new CustomEvent('rw-act', { detail: JSON.stringify(d) })); } catch {} };
 function outcome(r) {

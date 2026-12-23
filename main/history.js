@@ -1,6 +1,11 @@
 // History screen and activity log: the combined list, exports, test alerts, tracking lists and Undo for Done.
 // Moved out of main.js in 3.9.4 (no behaviour change). main.js passes in what this part uses; names that
 // main.js changes later (or sets up after this part) are read through $ so they are always current.
+function reviewer(m) {
+  if (!/@([a-z0-9-]+\.)*google\.com$/i.test(String((m.from && m.from.email) || ''))) return '';
+  for (const t of [m.subject, m.snippet]) { const x = String(t || '').match(/(?:^|[.!:]\s+)((?:\p{L}\.|\p{L}[\p{L}'’-]*)(?: (?:\p{L}\.|\p{L}[\p{L}'’-]*)){1,3}) (?:just )?(?:left|wrote|posted|gave|added)\b[^.]{0,40}\breview/u); if (x) return x[1]; }
+  return '';
+}
 module.exports = function setup($) {
   const { activity, comms, dialog, fs, ipcMain, pid, ringrx, send, shell, store, tracking, watcher } = $;
   ipcMain.handle('activity:list', (_e, f) => activity.list(f || {}));
@@ -48,6 +53,17 @@ module.exports = function setup($) {
   ipcMain.handle('watch:check', () => $.runPart('schedule', 'manual'));   // shared with the timer and Sync now
   ipcMain.handle('watch:alerts', () => watcher.alerts());
   ipcMain.handle('track:get', () => { try { tracking.backfill(watcher.alerts()); tracking.reconcile((store.watchState.get() || {}).snapshot); } catch {} return tracking.get(); });
+  // Google emails the practice when someone leaves a review ("Jane Doe left a review ..."). Only the reviewer's name and
+  // date are taken, to suggest who it is in Tracking. Checked at most every 30 minutes; nothing is stored.
+  let rvAt = 0, rvList = [];
+  ipcMain.handle('track:googleReviews', async () => {
+    const g = $.gapi; if (!g || !g.connected() || Date.now() - rvAt < 30 * 60000) return rvList;
+    rvAt = Date.now();
+    try { const r = await g.list({ folder: 'all', q: 'from:google.com review newer_than:1y', max: 50 });
+      rvList = (r.items || []).map((m) => ({ name: reviewer(m), at: m.at })).filter((x) => x.name);
+      if ($.diag) $.diag('reviews', 'google emails', { found: (r.items || []).length, named: rvList.length }); } catch {}
+    return rvList;
+  });
   ipcMain.handle('track:update', (_e, kind, id, patch) => tracking.update(kind, id, patch));
   ipcMain.handle('watch:read', () => { watcher.markRead(); return true; });
   ipcMain.handle('watch:handle', (_e, id, on) => { watcher.handle(id, on !== false); return true; });
@@ -58,3 +74,4 @@ module.exports = function setup($) {
     send('sync', $.syncStatus()); return true;
   });
 };
+module.exports.reviewer = reviewer;

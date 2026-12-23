@@ -32,6 +32,15 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
+## 3.12.2 (next build, not released yet)
+Tracking made clearer (Almas, Dec 23: "this tracking thing is confusing me").
+- No-shows follow the written policy (welcome packet: 24 hours' notice, $75, first one waived). Before, every cancellation and reschedule counted, however early, so people could show under To Charge by mistake. Now a no-show or RxNT "late cancellation" counts; a change the app saw 24+ hours ahead doesn't; a shorter gap, or an old reschedule whose original time wasn't kept, asks "Was it late?" (the app only knows when it noticed). Reschedules now keep the original visit time. Tabs: Needs You / Courtesy Used / No Charge. "Mark as Charged" makes clear the app doesn't charge.
+- New Accounts: plain wording (Welcome, Check-in, Last note), three tabs instead of four, nobody listed twice, and anyone who booked or got in touch leaves In Progress right away. On a computer that doesn't send texts it's a preview with no buttons (Stop there never reached Maria's Mac).
+- Reviews: a line with how many were asked and reviewed; reviews Google emails about (admin@ Gmail) are matched to a contact or parent by full name and suggested, never marked by themselves. Google's email wording is not confirmed yet: check the "reviews google emails" log line.
+- Billing Notes: the empty screen says they're separate from RxNT billing.
+- Tabs with no count are even on both sides.
+Tests: v3122.
+
 ## 3.12.1 (released Dec 23)
 Everything from Dec 23 is in (Almas: "make sure all the changes are done in the next build"). All tests pass.
 - Focus mode: a Focus switch at the top of Today. On: every box (Calls, Messages, Faxes, Emails, Visits, RxNT Tasks, Checklist, Notes) is covered by its own big icon and one count; only Next Up shows in full. Click a box to open just that one; Cover All covers them again. If more comes in under a cover, its count turns red ("new"); nothing opens by itself. Off again the next morning.

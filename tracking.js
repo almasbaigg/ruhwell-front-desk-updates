@@ -46,7 +46,7 @@ function fromEvents(events) {
     const kind = kindOf(ev); if (!kind) continue;
     const a = ev.appt || {}, apptId = String(a.appointmentId || `${a.patientId}|${a.start}`);
     if (have.has(`${kind}|${apptId}`)) continue; have.add(`${kind}|${apptId}`);
-    t.attendance.unshift({ id: rid(), kind, apptId, patientId: clip(a.patientId, 40), first: clip(a.first || a.firstName, 40), last: clip(a.last || a.lastName, 40), dob: clip(a.dob, 12), phone: d10(a.phone), start: clip(a.start, 40), at: ev.at || new Date().toISOString(), status: 'open' });
+    t.attendance.unshift({ id: rid(), kind, apptId, patientId: clip(a.patientId, 40), first: clip(a.first || a.firstName, 40), last: clip(a.last || a.lastName, 40), dob: clip(a.dob, 12), phone: d10(a.phone), start: clip(a.start, 40), was: clip(ev.was, 40), at: ev.at || new Date().toISOString(), status: 'open' });
     added++;
   }
   if (added) put(t);
@@ -60,7 +60,7 @@ function update(kind, id, patch) {
   if (kind === 'attendance') {
     const x = t.attendance.find((r) => r.id === id); if (!x) return get();
     if (patch === null) t.attendance = t.attendance.filter((r) => r !== x);
-    else { if ('status' in patch && ['open', 'charged', 'waived', 'corrected'].includes(patch.status)) { x.status = patch.status; x.statusAt = new Date().toISOString(); } if ('note' in patch) x.note = clip(patch.note, 300); }
+    else { if ('status' in patch && ['open', 'charged', 'waived', 'corrected'].includes(patch.status)) { x.status = patch.status; x.statusAt = new Date().toISOString(); } if (['late', 'intime', ''].includes(patch.notice)) x.notice = patch.notice; if ('note' in patch) x.note = clip(patch.note, 300); }
   } else if (kind === 'attendance-add') {
     const k = KINDS.includes(patch.kind) ? patch.kind : 'noshow';
     t.attendance.unshift({ id: rid(), kind: k, apptId: `manual-${rid()}`, patientId: clip(patch.patientId, 40), key: clip(patch.key, 80), first: clip(patch.first, 40), last: clip(patch.last, 40), dob: clip(patch.dob, 12), phone: d10(patch.phone), start: clip(patch.start, 40), at: new Date().toISOString(), status: 'open', manual: true, note: clip(patch.note, 300) });

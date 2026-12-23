@@ -18,5 +18,8 @@
 .trk-ev-x { padding: 2px; display: inline-flex; }
 .trk-ev-x svg { width: 11px; height: 11px; }
 .trk-note { white-space: pre-wrap; margin: 4px 0 2px; overflow-wrap: anywhere; }
+.trk-main .trk-line { white-space: normal; }
+.trk-notice { margin: 0 2px 10px; }
+.trk-list .small-clear span { max-width: 460px; text-align: center; }
 .trk-foot { margin: 8px 2px 0; }
 .trk-pick { max-height: 300px; overflow: auto; }
