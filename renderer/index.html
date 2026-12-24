@@ -74,7 +74,7 @@
   <div class="ap-cards" id="ap-cards"></div>
   <aside class="sidebar">
     <div class="clock dial-clock" id="clock">
-      <svg class="dial" id="dial" viewBox="0 0 100 100" role="img" aria-label="Clock"><circle class="dl-face" cx="50" cy="50" r="48"/><path class="dl-wedge" id="dl-wedge" d=""/><g id="dl-ticks"></g><text class="dl-left" id="dl-left" x="50" y="73"></text><line class="dl-h" id="dl-h" x1="50" y1="50" x2="50" y2="31"/><line class="dl-m" id="dl-m" x1="50" y1="50" x2="50" y2="19"/><line class="dl-s" id="dl-s" x1="50" y1="57" x2="50" y2="16"/><circle class="dl-pin" cx="50" cy="50" r="2.4"/></svg>
+      <svg class="dial" id="dial" viewBox="0 0 100 100" role="img" aria-label="Clock"><circle class="dl-face" cx="50" cy="50" r="48"/><path class="dl-wedge" id="dl-wedge" d=""/><g id="dl-ticks"></g><g id="dl-sky" class="dl-sky"></g><text class="dl-left" id="dl-left" x="50" y="73"></text><line class="dl-h" id="dl-h" x1="50" y1="50" x2="50" y2="31"/><line class="dl-m" id="dl-m" x1="50" y1="50" x2="50" y2="19"/><line class="dl-s" id="dl-s" x1="50" y1="57" x2="50" y2="16"/><circle class="dl-pin" cx="50" cy="50" r="2.4"/></svg>
       <button class="dc-city" id="dc-city" title="Change the home city name"></button>
       <span class="dc-date" id="clock-date"></span>
       <div class="dc-row" id="dc-row"></div>
@@ -104,6 +104,8 @@
   </aside>
 
   <main class="content" id="content">
+    <!-- The New look's wall and shelf (renderer/looks/new); empty and hidden in Classic -->
+    <section class="shelf" id="shelf" aria-label="Your shelf" hidden></section>
     <!-- Visits -->
     <section class="view" id="view-visits">
       <header class="head">
@@ -354,6 +356,11 @@
         <span class="hidden" id="sx-rx"></span>
       </div>
 
+      <div class="card" data-tab="alerts" id="look-card">
+        <h3>Look</h3>
+        <p class="muted small">Changes this computer only.</p>
+        <div class="look-slot"></div>
+      </div>
       <div class="card" data-tab="alerts">
         <h3>You</h3>
         <div class="row-line first"><div><strong>Your Name <i class="info" tabindex="0" data-tip="Used in the greeting when the app opens.">i</i></strong></div><input id="s-name" placeholder="e.g. Maria" style="width:210px" maxlength="30"></div>
@@ -432,6 +439,8 @@
     </div>
     </section>
   </main>
+  <!-- New look: the checklist and notes live here, beside every page but Settings -->
+  <aside class="sidepad" id="sidepad" aria-label="Checklist and notes" hidden></aside>
 </div>
 
 <div class="overlay hidden" id="overlay"><div class="modal" id="modal"></div></div>
@@ -465,6 +474,7 @@
 <script src="js/settings.js"></script>
 <script src="js/emailsettings.js"></script>
 <script src="js/later.js"></script>
+<script src="js/look.js"></script>
 <script src="js/start.js"></script>
 </body>
 </html>

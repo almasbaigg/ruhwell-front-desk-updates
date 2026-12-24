@@ -50,7 +50,7 @@ function setFocus(on) {
   focusOn = !!on; focusOpen.clear(); focusBase = {};
   remember('focus-day', focusOn ? ymd() : '');
   applyFocus();
-  toast(focusOn ? 'Focus mode on. Click a box to open it.' : 'Focus mode off');
+  toast(!focusOn ? 'Focus mode off' : lookNew() ? 'Focus mode on' : 'Focus mode on. Click a box to open it.');
 }
 if ($('today-focusmode')) $('today-focusmode').onchange = (e) => setFocus(e.target.checked);
 if ($('today-coverall')) $('today-coverall').onclick = () => { focusOpen.clear(); focusBase = {}; applyFocus(); };

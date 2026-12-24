@@ -124,7 +124,7 @@ async function loadNotes(day) {
   if (seq !== ntSeq || want !== ntDay) return;   // a newer page was asked for meanwhile
   ntPage = page;
   if (!ntPending && (document.activeElement !== $('nt-text') || day)) $('nt-text').value = ntPage.text || '';
-  { const pw = document.querySelector('#view-today .panel.notes'); const narrow = pw && pw.offsetWidth < 360; $('nt-day').textContent = narrow && !ntPage.title && ntDay !== todayKey() ? (parseYmd(ntDay).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + parseYmd(ntDay).getDate()) : dayTitle(ntDay, ntPage.title); }
+  { const pw = document.querySelector('.panel.notes'); const narrow = pw && pw.offsetWidth < 360; $('nt-day').textContent = narrow && !ntPage.title && ntDay !== todayKey() ? (parseYmd(ntDay).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + parseYmd(ntDay).getDate()) : dayTitle(ntDay, ntPage.title); }
   $('nt-pin').classList.toggle('on', !!ntPage.pinned);
   $('nt-next').disabled = ntDay >= todayKey();
   const pins = ntPage.days.filter((d) => d.pinned && d.day !== ntDay);

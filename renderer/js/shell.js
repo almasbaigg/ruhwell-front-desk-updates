@@ -175,11 +175,11 @@ function askWhoUses() {
 }
 function showShell() {
   greet();
-  screen('shell'); paintConnections(); go('today');
+  screen('shell'); paintConnections(); go('today'); lookStart();
   window.api.spamReview().then((l) => { if (l && l.length) toast(`${l.length === 1 ? 'A number' : l.length + ' numbers'} on your spam list now belong to a patient, so ${l.length === 1 ? 'it was' : 'they were'} taken off: ${l.map(fmtPhone).join(', ')}`); }).catch(() => {});
   window.api.ringrxFrom().then((n) => { sendFrom = n || ''; paintAccountNames(); }).catch(() => {});
 }
-document.querySelectorAll('.nav[data-view]').forEach((b) => (b.onclick = () => go(b.dataset.view === 'schedule' ? schedMode : b.dataset.view)));
+document.querySelectorAll('.nav[data-view]').forEach((b) => (b.onclick = () => lookMove(() => go(b.dataset.view === 'schedule' ? schedMode : b.dataset.view))));
 document.querySelectorAll('.sched-toggle button').forEach((b) => (b.onclick = () => { schedMode = b.dataset.mode; if (schedMode === 'calendar') weekStart = mondayOf(currentDate); go(schedMode); }));
 function go(v) {
   if (v === 'alerts' || v === 'desk') v = 'today';
@@ -195,6 +195,7 @@ function go(v) {
   document.querySelectorAll('.sched-toggle button').forEach((b) => b.classList.toggle('on', b.dataset.mode === v));
   document.querySelectorAll('.view').forEach((x) => x.classList.toggle('hidden', x.id !== 'view-' + v));
   $('actionbar').style.display = v === 'visits' ? '' : 'none';
+  lookView(v);
   $('content').scrollTop = 0; document.querySelectorAll('.view:not(.hidden) .vscroll').forEach((x) => { x.scrollTop = 0; });
   ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), tracking: () => loadTracking(), chat: () => loadChat(), texts: loadTexts, portal: loadPortal, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: () => { if (typeof showSettingsTab === 'function') showSettingsTab('connections'); return loadSettings(); } }[v] || (() => {}))();
 }
@@ -393,9 +394,9 @@ function paintZones() {
   const s = st.running ? Math.ceil(st.left / 1000) : 0, tleft = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   // While a timer runs, the row under the dial is three small buttons (the time left is inside the dial only).
   const html2 = st.running ? `<button class="dc-btn" id="dc-add" title="Add 5 minutes">+5 min</button><button class="dc-btn" id="dc-pause">${st.paused ? 'Resume' : 'Pause'}</button><button class="dc-btn stop" id="dc-stop">Stop</button>`
-    : (clockAway(c) ? [...c.zones.slice(0, 1), [c.home, c.homeTz, 'home']] : c.zones).map(([n, tz, kind], i) => { const h = zoneNow(tz), late = h >= 18 || h < 8;
+    : (clockAway(c) ? [...c.zones.slice(0, 1), [c.home, c.homeTz, 'home']] : c.zones).map(([n, tz, kind], i) => { const h = zoneNow(tz), late = isNight(h);
       if (kind === 'home') return `<span class="dc-zone home" title="Home"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></span>`;
-      return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
+      return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small><svg class="dz-sky" viewBox="0 0 20 20" aria-hidden="true">${skyIcon(late, 10, 10, 6, new Date())}</svg>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
       + (c.zones.length ? '' : `<button class="dc-zone dc-addcity" id="dc-addcity" title="Show another city's time"><small>City</small><b>+ Add</b></button>`)
       + `<button class="dc-timer" id="dc-timer" title="Start a timer">${HOURGLASS}<span class="lbl">Timer</span></button>`;
   const was = $('clock').classList.contains('timing');
@@ -471,11 +472,19 @@ function paintDialTimer() {
   wedgeFrac = frac; w.setAttribute('d', wedgePath(frac));
   $('dl-left').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('dl-left').classList.toggle('last', s <= 60 && !st.paused);
 }
+// A small sun or moon on the dial (3.14, Almas): the moon in its real phase; hidden while the timer has the dial.
+const moonFrac = (d) => { const p = ((d - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1; return p < 0 ? p + 1 : p; };
+const isNight = (h) => h >= 19 || h < 6;
+function moonShape(x, y, r, p) { const lit = (1 - Math.cos(p * 2 * Math.PI)) / 2, k = Math.max(.01, Math.abs(1 - 2 * lit) * r), wax = p < .5; return `M${x} ${y - r}A${r} ${r} 0 0 ${wax ? 1 : 0} ${x} ${y + r}A${k.toFixed(2)} ${r} 0 0 ${(lit > .5) === wax ? 1 : 0} ${x} ${y - r}Z`; }
+const skyIcon = (night, x, y, r, now) => (night ? `<circle class="ds-moon0" cx="${x}" cy="${y}" r="${r}"/><path class="ds-moon" d="${moonShape(x, y, r, moonFrac(now))}"/>`
+  : `<circle class="ds-sun" cx="${x}" cy="${y}" r="${r * .72}"/><path class="ds-rays" d="${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180); return `M${(x + s * r * 1.05).toFixed(2)} ${(y - c * r * 1.05).toFixed(2)}L${(x + s * r * 1.4).toFixed(2)} ${(y - c * r * 1.4).toFixed(2)}`; }).join('')}"/>`);
+function paintDialSky(now) { const g = $('dl-sky'); if (!g) return; const night = isNight(now.getHours()), k = `${night}|${now.toDateString()}`; if (g.dataset.k === k) return; g.dataset.k = k; g.innerHTML = skyIcon(night, 50, 70, 6, now); $('clock').classList.toggle('night', night); }
 function paintClock() {
   const now = new Date(), c = clockCfg();
   const h = now.getHours(), m = now.getMinutes(), sec = now.getSeconds();
   const rot = (id, d) => $(id).setAttribute('transform', `rotate(${d.toFixed(2)} 50 50)`);
   rot('dl-h', (h % 12) * 30 + m / 2); rot('dl-m', m * 6 + sec / 10); rot('dl-s', sec * 6);
+  paintDialSky(now);
   { const lbl = clockAway(c) ? tzCity(hereTz()) : c.home; if ($('dc-city').textContent !== lbl) $('dc-city').textContent = lbl; }
   $('clock-date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   paintZones(); paintDialTimer();

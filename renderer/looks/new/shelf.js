@@ -1,0 +1,112 @@
+/* NEW LOOK · behaviour. The wall and shelf at the top, five boxes on Today, the tabs when one is open, and Maria's list
+   and notes in their own panel on the right. It only shows what Today already worked out (same counts as the sidebar);
+   it never decides what needs doing. Drawings: art.js. Movement: motion.css, motion.js. */
+const SHELF_BOXES = [['calls', 'Calls', 'calls', 'plant'], ['texts', 'Messages', 'texts', 'mug'], ['faxes', 'Faxes', 'faxes', 'books'], ['emails', 'Emails', 'emails', 'vase'], ['rxnt', 'RxNT Tasks', 'rx', 'print']];
+const SHELF_PAGES = { visits: 'schedule', calendar: 'schedule', patients: 'contacts', tracking: 'tracking', chat: 'chat', history: 'log', settings: 'settings' };
+const TAB_OF = { calls: 'calls', texts: 'texts', portal: 'texts', faxes: 'faxes', emails: 'emails', rx: 'rxnt' };
+let shelf = { counts: null, unsure: {}, done: null, sig: '', sky: '', day: '' }, shelfClock = null;
+
+function shelfOn() {
+  const S = $('shelf');
+  S.innerHTML = `<div class="sh-scene"><div class="sh-beam">${ART.beam}</div><div class="sh-window" id="sh-window"></div>
+      <div class="sh-row">${SHELF_BOXES.map(([k, , , o]) => `<span class="sh-obj" data-k="${k}">${ART.objects[o]}</span>`).join('')}<span class="sh-obj sh-lamp">${ART.objects.lamp}</span><span class="sh-obj sh-cat" data-k="cat">${ART.objects.cat}</span></div></div>
+    <div class="sh-tabs" id="sh-tabs"><button type="button" class="btn sh-back" id="sh-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Today</button>${SHELF_BOXES.map(([k, l, v], i) => `<button type="button" class="shelf-tab" data-k="${k}" data-v="${v}" data-i="${i}">${ART.boxes[k]}<span>${l} <i></i></span></button>`).join('')}</div>
+    <div class="sh-art" id="sh-art"></div><div class="sh-plank" aria-hidden="true"></div>`;
+  S.hidden = false;
+  const T = $('view-today');
+  if (!$('shelf-boxes')) {
+    const b = document.createElement('div'); b.id = 'shelf-boxes'; b.className = 'shelf-boxes';
+    b.innerHTML = SHELF_BOXES.map(([k, l, v], i) => `<button type="button" class="shelf-box" data-k="${k}" data-v="${v}" data-i="${i}">${ART.boxes[k]}<b>${l}</b><span></span></button>`).join('');
+    const c = document.createElement('div'); c.id = 'shelf-covered'; c.className = 'shelf-covered';
+    c.innerHTML = '<span>Everything else is covered. Nothing is lost.</span><button type="button" class="btn">Show Everything</button>';
+    c.querySelector('button').onclick = () => $('today-focusmode').click();
+    $('today-lanes').before(b, c);
+    b.querySelectorAll('.shelf-box').forEach((x) => (x.onclick = () => openBox(x)));
+  }
+  S.querySelectorAll('.shelf-tab').forEach((x) => (x.onclick = () => openBox(x)));
+  $('sh-back').onclick = () => { const k = TAB_OF[view]; document.querySelectorAll('.shelf-box').forEach((x) => x.classList.toggle('back', x.dataset.k === k)); shelfMove(() => go('today'), S.querySelector('.shelf-tab.on')); };
+  // The list and notes keep their own elements (and what's typed in them); they only change place.
+  $('sidepad').append(T.querySelector('.panel.checklist') || '', T.querySelector('.panel.notes') || ''); $('sidepad').hidden = false;
+  $('sidepad').querySelectorAll('.fcover').forEach((x) => x.remove()); $('sidepad').querySelectorAll('.covered').forEach((x) => x.classList.remove('covered'));   // never covered here, also in Focus mode
+  shelf.sig = ''; shelf.done = null; shelf.sky = '';
+  shelfSky(); clearInterval(shelfClock); shelfClock = setInterval(shelfSky, 60000);
+  shelfRest(); shelfView(view); shelfBoxes(); applyFocus();
+}
+function shelfOff() {
+  clearInterval(shelfClock);
+  const col = document.querySelector('#view-today .board-col'); $('sidepad').querySelectorAll('.panel').forEach((p) => col.append(p)); $('sidepad').hidden = true;
+  $('shelf').hidden = true; $('shelf').innerHTML = ''; for (const id of ['shelf-boxes', 'shelf-covered']) if ($(id)) $(id).remove();
+  for (const k of ['sky', 'shelf', 'view']) delete document.documentElement.dataset[k];
+  applyFocus(); if (view === 'today') { laneForce = true; loadToday(); }
+}
+// Messages opens on the kind that's waiting (texts first).
+function openBox(b) {
+  const v = b.dataset.v === 'texts' && shelf.counts && !shelf.counts.textsOnly && shelf.counts.portal ? 'portal' : b.dataset.v;
+  shelfMove(() => goTodo(v), b);
+}
+// Every page change: which drawing, tabs or scene stands on the shelf.
+function shelfView(v) {
+  const H = document.documentElement, mode = v === 'today' ? 'scene' : TAB_OF[v] ? 'tabs' : 'page', was = H.dataset.shelf;
+  H.dataset.shelf = mode; H.dataset.view = v;
+  $('shelf').querySelectorAll('.shelf-tab').forEach((x) => { const on = x.dataset.k === TAB_OF[v]; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+  const p = SHELF_PAGES[v], a = $('sh-art'); if (a && a.dataset.p !== (p || '')) { a.dataset.p = p || ''; a.innerHTML = p ? ART.pages[p] : ''; }
+  if (mode === 'tabs' && was !== 'tabs') shelfPlay($('sh-tabs'), 'hop', 900);
+  if (mode === 'page' && p) shelfPlay(a, 'hop', 900);
+  if (mode === 'scene') { shelfLand(); if (was && was !== 'scene') shelfPlay($('shelf'), 'unfold', 900); }
+}
+// Today was read: the counts, and which boxes couldn't be checked (never shown as Done).
+function shelfToday(d, counts) {
+  shelf.counts = counts; shelf.unsure = {};
+  const A = ((typeof todaySync !== 'undefined' && todaySync) || {}).accounts || {};
+  for (const [k, src] of [['calls', 'ringrx'], ['texts', 'ringrx'], ['faxes', 'doximity'], ['emails', 'gmail'], ['rxnt', 'rxnt']]) { const a = A[src]; if (!counts[k] && a && !['ok', 'off'].includes(a.state)) shelf.unsure[k] = true; }
+  shelfBoxes();
+}
+function shelfBoxes() {
+  const c = shelf.counts; if (!c || !$('shelf-boxes')) return;
+  const state = Object.fromEntries(SHELF_BOXES.map(([k]) => [k, c[k] > 0 ? 'wait' : shelf.unsure[k] ? 'unsure' : 'done']));
+  for (const el of document.querySelectorAll('.shelf-box, .shelf-tab')) {
+    const k = el.dataset.k, n = c[k] || 0, s = state[k], num = el.querySelector('i'), txt = el.querySelector('span');
+    el.classList.toggle('done', s === 'done'); el.classList.toggle('unsure', s === 'unsure');
+    if (num) { const t = n ? String(n) : ''; if (num.textContent !== t) num.textContent = t; continue; }
+    const t = s === 'wait' ? `${n} waiting` : s === 'unsure' ? 'Not checked yet' : 'Done';
+    if (txt.textContent !== t) { const had = txt.textContent; txt.textContent = t; if (had) shelfPlay(txt, 'tick', 400); }
+  }
+  const done = new Set(Object.keys(state).filter((k) => state[k] === 'done')); if (done.size === SHELF_BOXES.length) done.add('cat');
+  shelf.next = done; if (view === 'today') shelfLand();
+}
+// A finished box puts its object on the shelf: it drops in when you're looking at Today, or as you come back to it.
+function shelfLand() {
+  const next = shelf.next; if (!next) return;
+  const first = !shelf.done;
+  $('shelf').querySelectorAll('.sh-obj[data-k]').forEach((o) => { const on = next.has(o.dataset.k); if (on && !first && !shelf.done.has(o.dataset.k)) shelfPlay(o, 'land', 1300); o.classList.toggle('on', on); });
+  shelf.done = new Set(next);
+}
+
+/* ---------- The window: the real time of day ---------- */
+// Sunrise and sunset for College Station (simple solar sum, a few minutes off at most), on this computer's clock.
+function sunTimes(d) {
+  const start = new Date(d.getFullYear(), 0, 0), n = Math.floor((d - start) / 864e5), rad = Math.PI / 180, lat = 30.6 * rad;
+  const dec = 23.44 * rad * Math.sin(2 * Math.PI * (284 + n) / 365), H = Math.acos((Math.sin(-.83 * rad) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec))) / rad / 15;
+  const B = 2 * Math.PI * (n - 81) / 364, eot = (9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B)) / 60;
+  const std = Math.max(new Date(d.getFullYear(), 0, 1).getTimezoneOffset(), new Date(d.getFullYear(), 6, 1).getTimezoneOffset()) / 60, dst = std - d.getTimezoneOffset() / 60;
+  const lon = std === 6 ? 96.3 : std * 15, noon = 12 + dst - eot + (lon - std * 15) / 15;
+  return { rise: noon - H, set: noon + H };
+}
+const moonPhase = (d) => { const p = ((d - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1; return p < 0 ? p + 1 : p; };
+function skyAt(d) {
+  const h = d.getHours() + d.getMinutes() / 60, { rise, set } = sunTimes(d);
+  const sky = h < rise - .5 || h > set + .6 ? 'night' : h < rise + .5 || h > set - 1 ? 'dusk' : 'day';
+  const part = sky === 'night' ? ((h > set ? h - set : h + 24 - set) / (24 - set + rise)) : (h - rise) / (set - rise), p = Math.max(0, Math.min(1, part));
+  return { sky, x: 34 + p * 202, y: 172 - Math.sin(p * Math.PI) * 108, moon: sky === 'night', phase: moonPhase(d) };
+}
+let skyFake = null; function shelfTime(k) { const { rise, set } = sunTimes(new Date()), d = new Date(), h = { morning: 9, evening: set - .3, night: 21 }[k]; if (h == null) skyFake = null; else { d.setHours(Math.floor(h), (h % 1) * 60); skyFake = d; } if (lookNew()) shelfSky(); }   // for looking at each time of day in tests
+function shelfSky() {
+  const now = skyFake || new Date(), s = skyAt(now), sig = [s.sky, Math.round(s.x), Math.round(s.y)].join('|');
+  document.documentElement.dataset.sky = s.sky;
+  if (sig !== shelf.sky) { shelf.sky = sig; $('sh-window').innerHTML = ART.window(s); }
+  // A new day while the app stayed open: the list and today's notes, wherever you are.
+  const day = ymd(); if (shelf.day && shelf.day !== day && view !== 'today') { loadChecklist(); loadNotes(); } shelf.day = day;
+}
+
+// Picking another conversation, email or fax slides it in (a refresh of the same one doesn't move).
+document.addEventListener('click', (e) => { if (!lookNew()) return; const r = e.target.closest('.trow-btn:not(.active), .prow:not(.active)'); if (!r) return; const p = r.closest('.split'); const c = p && p.querySelector('.convo, .compose'); if (c) shelfPlay(c, 'swap', 420); }, true);

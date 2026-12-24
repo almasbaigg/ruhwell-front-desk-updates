@@ -26,3 +26,10 @@ Files load in the order in `ORDER` (the four theme files first: tokens, base, io
 - Motion is the app's own: `--spring` for things arriving, `--glide` for things moving, short durations,
   transform and opacity only. The press, tab thumb, peek and section-entry springs come from `motion.css` and
   `renderer/js/feedback.js`.
+
+## The New look (3.14)
+
+`renderer/looks/new/` holds a second look, laid over these files only while it's on (`renderer/js/look.js` adds it):
+`colors.css` (colours, type, surfaces), `layout.css` (sizes and places), `motion.css` (movement), `art.js` (drawings),
+`motion.js` and `shelf.js` (behaviour). Every rule starts with `html[data-look="new"]`, so Classic can't change by accident.
+`test/v314.test.js` checks the split before every build.

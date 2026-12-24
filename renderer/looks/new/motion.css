@@ -1,0 +1,53 @@
+/* NEW LOOK · movement only (3.14). Every move is under half a second (an object landing on the shelf a little more),
+   never blocks a click, and uses transform and opacity. Quiet life rests when the window is hidden or the battery is
+   low (.shelf-rest), and everything is off with Reduce Motion. */
+html[data-look="new"] {
+  & .shelf { transition: height .5s cubic-bezier(.22, .8, .24, 1), background-color 1.6s ease; view-transition-name: shelf; }
+  & .sidebar { view-transition-name: side; transition: background-color 1.6s ease; } & .sidepad { view-transition-name: pad; } & .act-pill { view-transition-name: pill; }
+  & .vt-opener { view-transition-name: opener; }
+  & :is(.sky, .hill-a, .hill-b, .lamp-shade, .lamp-glow) { transition: fill 1.6s ease, opacity 1.6s ease; }
+  & .sh-obj { transition: opacity .6s ease; } & .sh-obj.land svg { animation: nl-land .75s cubic-bezier(.4, 0, .3, 1) .35s backwards; transform-origin: 50% 100%; }
+  & .shelf.unfold .sh-row { animation: nl-rise .5s cubic-bezier(.22, .8, .24, 1) backwards; } & .shelf.unfold .sh-window { animation: nl-drop .5s cubic-bezier(.22, .8, .24, 1) backwards; }
+  & .hop > * { animation: nl-hop .42s cubic-bezier(.22, .8, .24, 1) backwards; }
+  & .sh-tabs.hop > :nth-child(2) { animation-delay: .03s; } & .sh-tabs.hop > :nth-child(3) { animation-delay: .07s; } & .sh-tabs.hop > :nth-child(4) { animation-delay: .11s; } & .sh-tabs.hop > :nth-child(5) { animation-delay: .15s; } & .sh-tabs.hop > :nth-child(6) { animation-delay: .19s; }
+  & .shelf-box { transition: transform .2s cubic-bezier(.22, .8, .24, 1), background-color .4s ease; } & .shelf-box:hover { transform: translateY(-5px); } & .shelf-box:active { transform: scale(.97); }
+  & .shelf-box svg { transition: transform .3s cubic-bezier(.22, .8, .24, 1); } & .shelf-box:hover svg { transform: translateY(-2px) rotate(-2.5deg) scale(1.05); }
+  & .shelf-tab { transition: background-color .25s ease; } & .shelf-tab svg { transition: transform .25s cubic-bezier(.22, .8, .24, 1); } & .shelf-tab:hover svg { transform: translateY(-3px); }
+  & .tick { animation: nl-tick .35s cubic-bezier(.22, .8, .24, 1); }
+  & #view-today.entering :is(#today-next, .board, .shelf-box) { animation: nl-rise .45s cubic-bezier(.22, .8, .24, 1) backwards; }
+  & #view-today.entering .board { animation-delay: .04s; } & #view-today.entering .shelf-box:nth-child(1) { animation-delay: .06s; } & #view-today.entering .shelf-box:nth-child(2) { animation-delay: .1s; } & #view-today.entering .shelf-box:nth-child(3) { animation-delay: .14s; } & #view-today.entering .shelf-box:nth-child(4) { animation-delay: .18s; } & #view-today.entering .shelf-box:nth-child(5) { animation-delay: .22s; }
+  & .convo.swap > * { animation: nl-slide .32s cubic-bezier(.22, .8, .24, 1); }
+
+  /* Quiet life */
+  & .sway { transform-origin: 50% 100%; animation: nl-sway 3.4s ease-in-out infinite alternate; }
+  & .steam { animation: nl-steam 2.4s ease-in-out infinite alternate; }
+  & .breathe { transform-origin: 50% 100%; animation: nl-breathe 2.6s ease-in-out infinite alternate; }
+  & .cloud { animation: nl-drift 14s ease-in-out infinite alternate; } & .cloud.c2 { animation-duration: 19s; }
+  & .w-stars { animation: nl-twinkle 3.8s ease-in-out infinite alternate; }
+  & .sh-obj:not(.on):not(.sh-lamp) * { animation-play-state: paused; }
+}
+html[data-look="new"].shelf-rest .shelf * { animation-play-state: paused !important; }
+@keyframes nl-land { 0% { opacity: 0; transform: translateY(-170px) rotate(-5deg); } 68% { opacity: 1; transform: none; } 82% { transform: scale(1.04, .95); } 100% { transform: none; } }
+@keyframes nl-hop { from { opacity: 0; transform: translateY(30px); } }
+@keyframes nl-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes nl-drop { from { opacity: 0; transform: translateY(-18px); } }
+@keyframes nl-slide { from { opacity: 0; transform: translateX(22px); } }
+@keyframes nl-tick { from { opacity: 0; transform: translateY(8px); } }
+@keyframes nl-sway { from { transform: rotate(-1deg); } to { transform: rotate(1.6deg); } }
+@keyframes nl-steam { from { transform: translateY(3px); opacity: .35; } to { transform: translateY(-4px); opacity: .9; } }
+@keyframes nl-breathe { to { transform: scale(1.015, 1.04); } }
+@keyframes nl-drift { to { transform: translateX(18px); } }
+@keyframes nl-twinkle { to { opacity: .55; } }
+
+/* The box grows into its page and folds back. The page under it fades up; clicks always go through. */
+html[data-look="new"]::view-transition { pointer-events: none; }
+html[data-look="new"]::view-transition-group(*) { animation-duration: .4s; animation-timing-function: cubic-bezier(.22, .8, .24, 1); }
+html[data-look="new"]::view-transition-old(root) { animation: nl-out .16s ease both; }
+html[data-look="new"]::view-transition-new(root) { animation: nl-in .38s cubic-bezier(.22, .8, .24, 1) both; }
+@keyframes nl-out { to { opacity: 0; } }
+@keyframes nl-in { from { opacity: 0; transform: translateY(20px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-look="new"] :is(.shelf, .shelf *, .shelf-box, .shelf-box *, .sidebar, .convo.swap > *, #view-today.entering *) { animation: none !important; transition: none !important; }
+  html[data-look="new"]::view-transition-group(*), html[data-look="new"]::view-transition-old(*), html[data-look="new"]::view-transition-new(*) { animation: none !important; }
+}

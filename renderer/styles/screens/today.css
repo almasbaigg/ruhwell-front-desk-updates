@@ -296,3 +296,9 @@ body > .ln-item.lni-peek.measure { height: auto !important; interpolate-size: nu
 #view-today .fcover { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 6px; width: 100%; height: 100%; padding: 12px; }
 #view-today .fcover .fc-ic svg { width: 56px; height: 56px; }
 #view-today .covered .ln-switch, #view-today .covered .ln-more { visibility: hidden; }
+/* 3.14: Focus and Wrap Up sit side by side at any width (they overlapped at the top right). */
+#view-today .today-hero { flex-wrap: nowrap; gap: 14px; }
+#view-today .today-hero > :is(.btn, .focus-switch, .focus-meter) { flex: none; align-self: center; margin-bottom: 0; }
+#view-today .today-hero > .btn { display: inline-flex; align-items: center; justify-content: center; margin-left: 0; padding-top: 0; padding-bottom: 0; }
+#view-today .today-hero > .btn.hidden { display: none; }
+#view-today .today-hero > .focus-switch { margin-left: 0; }

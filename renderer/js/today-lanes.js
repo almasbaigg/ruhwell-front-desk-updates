@@ -48,6 +48,7 @@ function paintToday(d, doneN) {
   paintNext(d);
   paintLaterLine();
   paintDay(d, dayItems);
+  lookToday(d, counts);
 }
 lanesHoverInit();
 function lanesHoverInit() { const el = $('today-lanes'); if (el) el.addEventListener('mouseleave', () => { if (lanePending) { const f = lanePending; lanePending = null; clearTimeout(laneHold); setTimeout(f, 250); } }); }
@@ -229,7 +230,7 @@ function paintRxPanel(d, counts) {
 
 function mergeDups(list) {
   const seen = new Map(), out = [];
-  for (const it of list) { const k = `${it.lane}|${it.title}|${it.sub}|${it.tag || ''}`; const f = seen.get(k);
+  for (const it of list) { const k = `${it.lane}|${it.title}|${String(it.sub || '').replace(/waiting [^·]+/, '')}|${it.tag || ''}`;   /* how long each waited doesn't make them different (3.14) */ const f = seen.get(k);
     if (f && !it.info) { f.dup = (f.dup || 1) + 1; continue; } const c = { ...it }; seen.set(k, c); out.push(c); }
   return out;
 }

@@ -737,3 +737,12 @@ rw-thumb.seg-thumb { display: block; }
 /* 3.9.9: empty states read at a comfortable width */
 :is(#tx-pane, #em-pane, #fx-pane) .empty-state p { max-width: 36ch; margin-inline: auto; }
 :is(#tx-pane, #em-pane, #fx-pane) .empty-state svg { width: 26px; height: 26px; }
+
+/* Look choice (3.14): two pictures, in the start-up question and in Settings. */
+.look-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.look-opt { display: grid; gap: 3px; padding: 9px; text-align: left; }
+.look-opt img { display: block; width: 100%; height: auto; margin-bottom: 6px; }
+.look-ask { width: min(620px, 100%); }
+.look-ask .modal-actions { margin-top: 18px; }
+.shelf[hidden], .sidepad[hidden] { display: none; }
+.dc-zone small svg.dz-sky { width: 11px; height: 11px; margin-right: 3px; vertical-align: -1.5px; }
