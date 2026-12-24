@@ -26,9 +26,10 @@ function attNotice(e) {
 }
 function attWhy(e) {
   const v = new Date(e.kind === 'rescheduled' ? e.was : e.start), s = new Date(e.at), h = Math.round((v - s) / 36e5);
-  const what = e.kind === 'rescheduled' ? 'reschedule' : 'cancellation';
-  return isNaN(v) ? `The app didn’t keep the original time of this ${what}. Did they give ${ATT_HOURS} hours’ notice?`
-    : `The app saw this ${what} ${h > 0 ? `about ${h} hour${h === 1 ? '' : 's'} before the visit` : 'after the visit time'}. Did they tell you ${ATT_HOURS} hours ahead?`;
+  const moved = e.kind === 'rescheduled', did = moved ? 'moved' : 'cancelled';
+  const know = isNaN(v) ? `They moved a visit to ${fmtDateShort(e.start || e.at)}. The app doesn’t know when the first one was.`
+    : `They ${did} the ${fmtDateShort(v)} visit. The app saw it ${h > 0 ? `about ${h} hour${h === 1 ? '' : 's'} before` : 'only afterwards'}, but they may have told you sooner.`;
+  return `Did they tell you at least ${ATT_HOURS} hours ahead? ${know}`;
 }
 function attSummary(list0) {
   const list = list0.slice().sort((a, b) => String(a.was || a.start || a.at).localeCompare(String(b.was || b.start || b.at)));
@@ -62,7 +63,7 @@ function trkRow({ p, title, sub, tag, tagTone, acts }) {
 function renderTracking() {
   const q = ($('trk-q').value || '').trim().toLowerCase(), hit = (s) => !q || String(s).toLowerCase().includes(q);
   const L = $('trk-list'), sub = $('trk-sub');
-  let html = '', subHtml = '', foot = '', note = '', empty = ['Nothing here', ''];
+  let html = '', subHtml = '', foot = '', note = '', help = '', empty = ['Nothing here', ''];
   if (trkTab === 'reviews') {
     // Asked = a review request in the text log; Reviewed = marked by hand (Google doesn't tell the app).
     const asked = {};
@@ -93,20 +94,21 @@ if (!['ask', 'asked', 'done'].includes(trkSub)) trkSub = 'ask';
     const G = Object.values(groups).map((g) => ({ ...g, ...attSummary(g.list) })).sort((a, b) => String(b.last.start || b.last.at).localeCompare(String(a.last.start || a.last.at)));
     const inTab = { you: (g) => g.charge.length || g.check.length, used: (g) => g.counted.length && !g.charge.length && !g.check.length, ok: (g) => !g.counted.length && !g.check.length };
     if (!inTab[trkSub]) trkSub = 'you';
-    subHtml = segHTML('trk-ns', [['you', 'Needs You'], ['used', 'Courtesy Used'], ['ok', 'No Charge']].map(([v, l]) => [v, l, G.filter(inTab[v]).length]), trkSub) + `<button class="btn small" id="trk-ns-add">${I.plus}Add</button>`;
+    subHtml = segHTML('trk-ns', [['you', 'Needs You'], ['used', 'Free One Used'], ['ok', 'No Charge']].map(([v, l]) => [v, l, G.filter(inTab[v]).length]), trkSub) + `<button class="btn small" id="trk-ns-add">${I.plus}Add</button>`;
     html = G.filter(inTab[trkSub]).filter((g) => hit(fullName(g.r || g.x) + (g.x.phone || ''))).map((g) => {
-      const tag = g.check.length ? 'Was it late?' : g.charge.length ? `$${ATT_FEE * g.charge.length} to charge` : g.counted.length ? 'Courtesy used' : 'No charge';
+      const tag = g.check.length ? 'Needs an answer' : g.charge.length ? `$${ATT_FEE * g.charge.length} to charge` : g.counted.length ? 'Free one used' : 'No charge';
       const events = g.list.map((e) => { const isCharge = g.charge.includes(e), c = attNotice(e);
-        const st = e.corrected ? 'corrected in RxNT' : e.status === 'charged' ? 'charged' : e.status === 'waived' ? 'waived' : c === 'intime' ? 'enough notice' : c === 'check' ? 'check the notice' : e === g.counted[0] ? 'first one, waived' : `$${ATT_FEE} due`;
-        return `<span class="trk-ev ${isCharge || (c === 'check' && g.check.includes(e)) ? 'tone-gone' : ''}">${esc(TRK_KIND[e.kind] || e.kind)} ${esc(fmtDateShort(e.was || e.start || e.at))} · ${st}<button class="trk-ev-x" data-id="${esc(e.id)}" title="Not right? Remove">${I.x}</button></span>`; }).join('');
+        const st = e.corrected ? 'corrected in RxNT' : e.status === 'charged' ? 'charged' : e.status === 'waived' ? 'waived' : c === 'intime' ? 'enough notice' : c === 'check' ? 'notice?' : e === g.counted[0] ? 'late, first one free' : `$${ATT_FEE} due`;
+        return `<span class="trk-ev ${isCharge || (c === 'check' && g.check.includes(e)) ? 'tone-gone' : ''}">${esc(TRK_KIND[e.kind] || e.kind)} ${esc(fmtDateShort(e.was || e.start || e.at))} · ${st}<button class="trk-ev-x" data-id="${esc(e.id)}" title="This is wrong: remove it from the list">${I.x}</button></span>`; }).join('');
       const ids = (l) => esc(l.map((e) => e.id).join(','));
-      const acts = g.check.length ? `<button class="btn small trk-intime" data-ids="${ids(g.check.slice(0, 1))}">Enough Notice</button><button class="btn small trk-late" data-ids="${ids(g.check.slice(0, 1))}">Late</button>`
+      const acts = g.check.length ? `<button class="btn small trk-intime" data-ids="${ids(g.check.slice(0, 1))}" title="They told you in time. Nothing to charge.">Yes, No Charge</button><button class="btn small trk-late" data-ids="${ids(g.check.slice(0, 1))}" data-n="${g.counted.length}" title="${g.counted.length ? `They already used the free one, so this is $${ATT_FEE}.` : 'Their first one is free, so nothing to charge yet.'}">No, It Was Late</button>`
         : g.charge.length ? `<button class="btn small trk-waive" data-ids="${ids(g.charge)}">Waive</button><button class="btn small primary trk-charged" data-ids="${ids(g.charge)}">${I.check}Mark as Charged</button>` : '';
-      const ask = g.check.length ? `<div class="muted small">${esc(attWhy(g.check[0]))}</div>` : '';
+      const ask = g.check.length ? `<div class="muted small trk-line">${esc(attWhy(g.check[0]))}</div>` : '';
       return `<div class="trk-row tall"><div class="avatar">${esc(initials(g.r || g.x))}</div><div class="trk-main"><strong>${esc(fullName(g.r || g.x))}</strong><span class="trk-tag tone-${g.charge.length || g.check.length ? 'gone' : g.counted.length ? 'info' : 'done'}">${esc(tag)}</span>${ask}<div class="trk-evs">${events}</div></div><div class="trk-acts">${acts}</div></div>`;
     }).join('');
     empty = trkSub === 'you' ? ['Nobody to charge', 'No-shows and late changes that need a decision show up here.'] : ['Nobody here', ''];
-    foot = `Policy: under ${ATT_HOURS} hours' notice or a no-show is $${ATT_FEE}, and the first one is waived. The app never charges a card: charge it in RxNT, then mark it here.`;
+    note = `A no-show, or a change with less than ${ATT_HOURS} hours’ notice, costs $${ATT_FEE}. Everyone’s first one is free.`;
+    help = { you: `The app can’t tell when they told you, so it asks. Once you answer, it works out whether there’s a charge. The app never charges a card: charge it in RxNT, then press Mark as Charged.`, used: `They had one no-show or late change, and it was free. The next one costs $${ATT_FEE}.`, ok: `They told you at least ${ATT_HOURS} hours ahead, so nothing counts against them.` }[trkSub];
   } else if (trkTab === 'newaccts') {
     // New-account follow-ups (3.12): RxNT accounts that never booked. Sent and recorded only by the computer that sends
     // texts (Maria's Mac); anywhere else this is a preview with no buttons, because a Stop here wouldn't reach the Mac.
@@ -143,7 +145,9 @@ if (!['ask', 'asked', 'done'].includes(trkSub)) trkSub = 'ask';
     empty = trkBill === 'open' ? ['No open notes', 'Your own reminders about balances, refunds or insurance. They’re separate from RxNT billing: nothing here is read from it or sent to it.'] : ['Nothing resolved yet', ''];
     foot = 'Separate from RxNT billing. Notes stay on this computer, encrypted, and are never in reports or logs.';
   }
-  sub.innerHTML = subHtml;
+  // One (i) beside the tabs says what the chosen tab holds.
+  if (!help) { help = foot; foot = ''; }
+  sub.innerHTML = (help ? `<i class="info trk-help" tabindex="0" data-tip="${esc(help)}">i</i>` : '') + subHtml;
   L.innerHTML = html || `<div class="all-clear small-clear">${I.check}<b>${esc(q ? 'No matches' : empty[0])}</b>${!q && empty[1] ? `<span class="muted small">${esc(empty[1])}</span>` : ''}</div>`;
   $('trk-note').textContent = note; $('trk-note').classList.toggle('hidden', !note);
   $('trk-foot').textContent = foot;
@@ -169,8 +173,8 @@ function bindTracking() {
   L.querySelectorAll('.trk-charged').forEach((b) => (b.onclick = () => setAll(b.dataset.ids.split(','), 'charged', 'Marked charged')));
   L.querySelectorAll('.trk-waive').forEach((b) => (b.onclick = () => setAll(b.dataset.ids.split(','), 'waived', 'Waived')));
   const setNotice = async (ids, v, msg) => { let t; for (const id of ids) t = await window.api.trackUpdate('attendance', id, { notice: v }); re(t); toast(msg, async () => { let u; for (const id of ids) u = await window.api.trackUpdate('attendance', id, { notice: '' }); re(u); }); };
-  L.querySelectorAll('.trk-late').forEach((b) => (b.onclick = () => setNotice(b.dataset.ids.split(','), 'late', 'Counted as late')));
-  L.querySelectorAll('.trk-intime').forEach((b) => (b.onclick = () => setNotice(b.dataset.ids.split(','), 'intime', 'Doesn’t count')));
+  L.querySelectorAll('.trk-late').forEach((b) => (b.onclick = () => setNotice(b.dataset.ids.split(','), 'late', +b.dataset.n ? `Late. $${ATT_FEE} to charge.` : 'Late, but their first one is free')));
+  L.querySelectorAll('.trk-intime').forEach((b) => (b.onclick = () => setNotice(b.dataset.ids.split(','), 'intime', 'No charge')));
   L.querySelectorAll('.trk-ev-x').forEach((b) => (b.onclick = async () => { if (!(await askConfirm('Remove this from the list?', { ok: 'Remove' }))) return; re(await window.api.trackUpdate('attendance', b.dataset.id, null)); }));
   if ($('trk-ns-add')) $('trk-ns-add').onclick = () => trkPick('Add a no-show or reschedule', (p) => {
     openModal(`<h2>${esc(fullName(p))}</h2><div class="field"><span>What happened</span><div class="seg-toggle small" id="ns-k">${Object.entries(TRK_KIND).map(([k, l], i) => `<button data-v="${k}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div></div>

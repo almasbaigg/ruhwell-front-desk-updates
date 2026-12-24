@@ -23,3 +23,7 @@
 .trk-list .small-clear span { max-width: 460px; text-align: center; }
 .trk-foot { margin: 8px 2px 0; }
 .trk-pick { max-height: 300px; overflow: auto; }
+/* 3.14: the question is never cut off; the help opens downwards, clear of the status line. */
+.trk-main .trk-line { overflow: visible; }
+.trk-help { margin: 0 6px 0 0; }
+i.info.trk-help::after { bottom: auto; top: calc(100% + 8px); right: 0; }

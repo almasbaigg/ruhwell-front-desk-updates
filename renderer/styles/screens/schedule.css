@@ -92,7 +92,7 @@
 .send-split.quiet .send-btn, .send-split.quiet .send-btn:hover { height: 34px !important; padding: 0 12px !important; gap: 7px; max-width: 200px; }
 .send-split.quiet .send-btn svg { width: 15px; height: 15px; }
 .send-split.quiet .type-btn, .send-split.quiet .type-btn:hover { height: 34px !important; width: 30px; }
-.send-split.quiet { height: 36px; align-items: stretch; }
+.send-split.quiet { height: 36px; padding: 0; align-items: stretch; }
 .send-split.quiet .send-btn, .send-split.quiet .type-btn { height: 100%; min-height: 0; display: inline-flex; align-items: center; }
 .send-split.quiet svg { padding: 0; width: 15px; height: 15px; }
 .send-split.quiet .type-btn svg { width: 13px; height: 13px; }

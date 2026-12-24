@@ -246,17 +246,18 @@ function linkMoves(items, pool) {
 }
 const movedLabel = (to, from) => { const d = new Date(to), same = new Date(from).toDateString() === d.toDateString(); return `Cancelled · moved to ${same ? fmtTime(d) : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`; };
 function category(v) { const s = statusOf(v); return s === 'seen' ? 'seen' : (s === 'noshow' || s === 'cancelled' || s === 'moved') ? 'cancelled' : 'pending'; }
-// What a visit looks like right now: a booking whose time has passed without check-in is "Not Checked In".
+// What a visit looks like right now. Time passed and RxNT still says Booked: the app can't know if they came, so it says
+// exactly that (3.14; "Not Checked In" read as if they weren't seen).
 function stateOf(v) {
   const s = statusOf(v);
   if (s === 'booked' || s === 'confirmed') { const end = new Date(v.end || v.start); if (!isNaN(end) && end < new Date()) return 'notin'; }
   return s;
 }
 const STATE = {
-  seen: { label: 'Checked In', icon: 'okc' }, booked: { label: 'Booked', icon: 'clock' }, confirmed: { label: 'Confirmed', icon: 'chatok' },
-  notin: { label: 'Not Checked In', icon: 'clockd' }, cancelled: { label: 'Cancelled', icon: 'xc' }, noshow: { label: 'No-show', icon: 'noshow' }, moved: { label: 'Rescheduled', icon: 'move' },
+  seen: { label: 'Checked In', icon: 'okc' }, came: { label: 'Seen', icon: 'okc' },   /* came = seen, though RxNT still says Booked */ booked: { label: 'Booked', icon: 'clock' }, confirmed: { label: 'Confirmed', icon: 'chatok' },
+  notin: { label: 'Still Booked in RxNT', icon: 'clockd' }, cancelled: { label: 'Cancelled', icon: 'xc' }, noshow: { label: 'No-show', icon: 'noshow' }, moved: { label: 'Rescheduled', icon: 'move' },
 };
-const stateTag = (st, extra = '') => `<span class="st-tag st-${st}">${I[STATE[st].icon]}${STATE[st].label}${extra}</span>`;
+const stateTag = (st, extra = '') => `<span class="st-tag st-${st === 'came' ? 'seen' : st}">${I[STATE[st].icon]}${STATE[st].label}${extra}</span>`;
 const typeTag = (t) => !t ? '' : `<span class="type-tag">${/new/i.test(t) ? I.newp : I.follow}${esc(t)}</span>`;
 const blockIcon = (label) => /out of office|vacation|leave/i.test(label) ? I.suitcase : /closed/i.test(label) ? I.lock : I.moon;
 const CAT = { seen: 'Checked In', pending: 'Booked', cancelled: 'Cancelled / no-show' };
@@ -313,7 +314,7 @@ function missingFields(tplText, p, msg) {
 }
 function itemFor(p) {
   const warn = [], t = tplById(p.templateId) || {}, aud = audienceOf(t);
-  if (p.cat === 'pending' && aud === 'after') warn.push('Not Checked In');
+  if (p.cat === 'pending' && aud === 'after') warn.push('Still Booked in RxNT');
   if (p.cat === 'cancelled' && aud !== 'cancelled' && aud !== 'any') warn.push('Cancelled / no-show');
   if (p.templateId && aud === 'after') { const rv = lastReview(p.phone); if (rv) warn.push(`Review already asked ${rv.toLocaleDateString([], { month: 'short', day: 'numeric' })}`); }
   const rec = p.rec || (p.key ? p : null);

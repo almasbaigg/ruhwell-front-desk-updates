@@ -22,7 +22,7 @@ function buildVisit(it, prev) {
   const already = v.already.some((h) => h.templateId === v.templateId);
   // Nothing is ticked on its own; "Select All Who Need a Text" ticks these in one tap.
   v.eligible = !!t && canText && !already && (cat === 'seen' ? mode !== 'future' && !(v.review && audienceOf(t) === 'after') : cat === 'pending' && mode === 'future' && !v.confirmed);
-  v.why = !v.eligible ? '' : cat === 'seen' ? 'Seen today · no Google review asked yet' : `${currentDate === ymd(new Date(Date.now() + 864e5)) ? 'Tomorrow' : 'Upcoming'} · not confirmed`;
+  v.why = !v.eligible ? '' : cat === 'seen' ? `${currentDate === ymd() ? 'Seen today' : 'Seen'} · no Google review asked yet` : `${currentDate === ymd(new Date(Date.now() + 864e5)) ? 'Tomorrow' : 'Upcoming'} · not confirmed`;
   v.selected = !!(prev && prev.selected && canText && cat !== 'cancelled' && !moved);   // a visit that changed to cancelled is never left ticked
   if (prev) Object.assign(v, { open: prev.open, editing: prev.editing });
   return v;
@@ -110,6 +110,12 @@ function emptyReason(blocks, H) {
   if (cov >= span * 0.5) return `${first || 'The provider'} is ${ooo ? 'out' : 'unavailable'} most of the day`;
   return null;
 }
+const NOTIN_HELP = '<i class="info" tabindex="0" data-tip="The visit time has passed, but nobody pressed check-in in RxNT, so the app can’t tell if they came. Check them in there, or mark them as seen here (this app only).">i</i>';
+async function setSeen(v, on) {
+  const day = currentDate, r = await window.api.visitSeen(day, v.appointmentId, on); if (r && r.error) return toast(r.error);
+  const it = visits.find((x) => x.appointmentId === v.appointmentId); if (it && currentDate === day) loadDay(day, false);
+  toast(on ? 'Marked as seen in this app. RxNT isn’t changed.' : 'Back to Booked', on ? () => setSeen(v, false) : null);
+}
 function renderVisits() {
   const L = $('visit-list'), mode = dayMode(), H = inferHours();
   linkMoves(visits);
@@ -117,8 +123,8 @@ function renderVisits() {
   const elig = visits.filter((v) => v.eligible && !v.selected).length;
   $('summary').innerHTML = (visits.length ? [
     // Active visits only (cancelled and moved are counted on their own below), matching the day strip.
-    [n((v) => v.cat !== 'cancelled' && !v.movedTo) === 1 ? 'visit' : 'visits', n((v) => v.cat !== 'cancelled' && !v.movedTo), ''], ['checked in', n((v) => v.cat === 'seen'), 'seen'], ['booked', n((v) => stateOf(v) === 'booked' || stateOf(v) === 'confirmed'), 'pending'],
-    ['not checked in', n((v) => stateOf(v) === 'notin'), 'notin'], ['cancelled', n((v) => v.cat === 'cancelled' && !v.movedTo), 'cancelled'], ['cancelled & moved', n((v) => !!v.movedTo), 'moved'], ['messaged', n((v) => v.already.length), 'sent'],
+    [n((v) => v.cat !== 'cancelled' && !v.movedTo) === 1 ? 'visit' : 'visits', n((v) => v.cat !== 'cancelled' && !v.movedTo), ''], ['seen', n((v) => v.cat === 'seen'), 'seen'], ['booked', n((v) => stateOf(v) === 'booked' || stateOf(v) === 'confirmed'), 'pending'],
+    ['still booked in RxNT', n((v) => stateOf(v) === 'notin'), 'notin'], ['cancelled', n((v) => v.cat === 'cancelled' && !v.movedTo), 'cancelled'], ['cancelled & moved', n((v) => !!v.movedTo), 'moved'], ['messaged', n((v) => v.already.length), 'sent'],
   ].filter(([, c], i) => i < 2 || c).map(([l, c, k]) => `<span class="sum ${k}">${k ? '<i></i>' : ''}<b>${c}</b>${l}</span>`).join('') : '') + (elig ? `<button class="btn small" id="sel-elig">${I.check}Select All Who Need a Text (${elig})</button>` : '');
   if ($('sel-elig')) $('sel-elig').onclick = () => { visits.forEach((v) => { if (v.eligible) v.selected = true; }); renderVisits(); };
   const blocks = mergedBlocks(visits.blocks);
@@ -154,8 +160,8 @@ function renderVisits() {
         <div class="avatar">${esc(initials(v))}</div>
         <div class="main">
           <p class="name">${esc(fullName(v))} ${typeTag(v.visitType)}</p>
-          <p class="sub-line">${hasPhone ? `<span class="phone">${esc(fmtPhone(v.phone))}</span>` : `<span class="phone"><input placeholder="Add a phone number" value="${esc(v.phone)}"></span>`}${stateTag(v.confirmed && st === 'booked' ? 'confirmed' : st)}</p>
-          ${v.movedFrom ? `<div class="why-line">Moved from ${esc(new Date(v.movedFrom).toDateString() === new Date(v.start).toDateString() ? fmtTime(v.movedFrom) : fmtDateShort(v.movedFrom))}</div>` : ''}${v.why ? `<div class="why-line">${esc(v.why)}</div>` : ''}<div class="meta">${v.encounter && !v.encounter.started && /check-?in completed/i.test(v.statusText || '') ? '<span class="pill red">Chart not started</span>' : ''}${phoneBadge(v, v.rec)}${minorBadge(v, v.rec)}${dnt ? '<span class="pill red">Do Not Text</span>' : ''}${(() => { const c = lastCall(v.phone); return c && new Date(c.at) >= parseYmd(currentDate) ? `<span class="pill">${I.phone}${c.missed ? 'Missed call' : c.inbound ? 'Called in' : 'Called'} ${esc(fmtTime(c.at))}</span>` : ''; })()}${v.review ? `<span class="pill teal">Google review asked ${esc(v.review.toLocaleDateString([], { month: 'short', day: 'numeric' }))}</span>` : ''}</div>
+          <p class="sub-line">${hasPhone ? `<span class="phone">${esc(fmtPhone(v.phone))}</span>` : `<span class="phone"><input placeholder="Add a phone number" value="${esc(v.phone)}"></span>`}${stateTag(v.confirmed && st === 'booked' ? 'confirmed' : st === 'seen' && VisitStatus.rxntStatus(v) !== 'seen' ? 'came' : st)}${st === 'notin' ? NOTIN_HELP + `<button class="link-btn act-seen">Mark as Seen</button>` : v.seenHere && VisitStatus.rxntStatus(v) !== 'seen' ? `<i class="info" tabindex="0" data-tip="${v.seenHere === 'signed' ? 'RxNT still says Booked, but the visit note is signed.' : 'Marked as seen here. RxNT still says Booked.'}">i</i>${v.seenHere === 'staff' ? '<button class="link-btn act-unseen">Undo</button>' : ''}` : ''}</p>
+          ${v.movedFrom ? `<div class="why-line">Moved from ${esc(new Date(v.movedFrom).toDateString() === new Date(v.start).toDateString() ? fmtTime(v.movedFrom) : fmtDateShort(v.movedFrom))}</div>` : ''}${v.why ? `<div class="why-line">${esc(v.why)}</div>` : ''}<div class="meta">${v.encounter && !v.encounter.started && /check-?in completed/i.test(v.statusText || '') ? '<span class="pill red">Chart not started</span>' : ''}${st === 'notin' && v.noteOpen ? '<span class="pill">Note started</span>' : ''}${phoneBadge(v, v.rec)}${minorBadge(v, v.rec)}${dnt ? '<span class="pill red">Do Not Text</span>' : ''}${(() => { const c = lastCall(v.phone); return c && new Date(c.at) >= parseYmd(currentDate) ? `<span class="pill">${I.phone}${c.missed ? 'Missed call' : c.inbound ? 'Called in' : 'Called'} ${esc(fmtTime(c.at))}</span>` : ''; })()}${v.review ? `<span class="pill teal">Google review asked ${esc(v.review.toLocaleDateString([], { month: 'short', day: 'numeric' }))}</span>` : ''}</div>
           ${v.editing ? composerHTML(v) : v.open ? `<div class="preview">${esc(finalMessage(v)) || '<span class="muted">No message</span>'}</div>` : ''}
           ${v.editing ? '<div class="row-actions"><button class="link-btn act-done">Done</button></div>' : ''}
         </div>
@@ -173,6 +179,8 @@ function renderVisits() {
     if (q('.act-parent')) q('.act-parent').onclick = () => parentModal(v.rec, () => { v.greet = greetName(v, v.rec); if (v.templateId && !v.editing) v.text = fill(tplById(v.templateId).text, v); renderVisits(); });
     if (q('.act-done')) q('.act-done').onclick = () => { v.editing = false; v.open = true; renderVisits(); };
     if (v.editing && q('.composer')) bindComposer(wrap, v, renderVisits);
+    if (q('.act-seen')) q('.act-seen').onclick = () => setSeen(v, true);
+    if (q('.act-unseen')) q('.act-unseen').onclick = () => setSeen(v, false);
     if (q('.act-type')) q('.act-type').onclick = (e) => typeMenu(e.currentTarget, v);
     if (q('.act-send')) q('.act-send').onclick = async () => {
       if (!hasPhone) return toast('Add a phone number for this visit first.');
@@ -288,7 +296,7 @@ function renderWeek() {
     const v = (weekData[x.dataset.d].items || []).find((i) => String(i.appointmentId) === x.dataset.id); if (!v) return;
     const rec = recordFor(v), cat = category(v);
     openModal(`<div class="compose-top"><div class="avatar">${esc(initials(v))}</div><div><h2>${esc(fullName(v))}</h2><p class="muted small">${esc(parseYmd(x.dataset.d).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }))} · ${esc(fmtTime(v.start))}–${esc(fmtTime(v.end))}</p></div></div>
-      <div class="meta">${stateTag(stateOf(v))}${v.encounter && !v.encounter.started && /check-?in completed/i.test(v.statusText || '') ? '<span class="pill red">Chart not started</span>' : ''}${stateOf(v) === 'notin' ? '<span class="pill">Still Pending in RxNT</span>' : ''}${v.visitType ? `<span class="pill">${esc(v.visitType)}</span>` : ''}${phoneBadge(v, rec)}${minorBadge(v, rec, false)}${rec && rec.dnt ? '<span class="pill red">Do Not Text</span>' : ''}${isConfirmed(v.phone, `${v.first || ''} ${v.last || ''}`.trim()) ? `<span class="pill green">${I.check}Confirmed</span>` : ''}</div>
+      <div class="meta">${stateTag(stateOf(v))}${v.encounter && !v.encounter.started && /check-?in completed/i.test(v.statusText || '') ? '<span class="pill red">Chart not started</span>' : ''}${v.visitType ? `<span class="pill">${esc(v.visitType)}</span>` : ''}${phoneBadge(v, rec)}${minorBadge(v, rec, false)}${rec && rec.dnt ? '<span class="pill red">Do Not Text</span>' : ''}${isConfirmed(v.phone, `${v.first || ''} ${v.last || ''}`.trim()) ? `<span class="pill green">${I.check}Confirmed</span>` : ''}</div>
       <p>${esc(fmtPhone(v.phone) || 'No phone in RxNT')}</p>
       <div class="actions"><button class="btn" id="ev-day">Open day</button>${rec && rec.dnt ? '' : `<button class="btn primary" id="ev-msg">${I.msg}Message</button>`}</div>`);
     $('ev-day').onclick = () => { closeModal(); go('visits'); loadDay(x.dataset.d); };

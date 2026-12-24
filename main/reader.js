@@ -91,6 +91,7 @@ module.exports = function setup($) {
       delete dropSeen[date];
     }
     if (r.items) {
+      markSeenHere(r.items);
       if (!userOut('rxnt')) setRxntFlag(id, true);   // a read that finishes after a sign-out doesn't sign back in
       dayCache[date] = { ...r, at: Date.now() }; saveDayCache();
       store.patients.upsert(r.items.filter((i) => i.patientId).map((i) => ({
@@ -105,6 +106,30 @@ module.exports = function setup($) {
     }
     return r;
   }
+  // Visits that happened though RxNT still says Booked: ids only (no names), kept 120 days on this computer.
+  const seenMap = () => (store.syncState.get() || {}).seenHere || {};
+  function keepSeen(apptId, how) {
+    const id = String(apptId || ''), m = seenMap(); if (!id || !how || (m[id] && m[id].how === how)) return;
+    if (m[id] && m[id].how === 'staff') return;
+    const cut = Date.now() - 120 * 864e5; store.syncState.set({ seenHere: { ...Object.fromEntries(Object.entries(m).filter(([, x]) => x && x.at > cut)), [id]: { how, at: Date.now() } } });
+  }
+  function markSeenHere(items) {
+    const notes = rxtasks.extras().unsigned || [];
+    for (const i of items || []) if (i.encounter && i.encounter.signed) keepSeen(i.appointmentId, 'signed');
+    const m = seenMap();
+    for (const i of items || []) {
+      const x = m[String(i.appointmentId)]; if (x && new Date(i.start) < new Date()) i.seenHere = x.how; else delete i.seenHere;
+      // A note started for that person on that day (not signed yet) is shown, but isn't proof they came (it can be started ahead).
+      i.noteOpen = !!((i.encounter && i.encounter.started && !i.encounter.signed) || notes.some((n) => n.chart && String(n.chart) === String(i.chart || '') && n.at && ymd(new Date(n.at)) === ymd(new Date(i.start))));
+    }
+  }
+  // "Mark as Seen" (this app only; nothing is written to RxNT).
+  ipcMain.handle('visit:seen', (_e, date, apptId, on) => {
+    const id = String(apptId || ''), c = dayCache[date], v = c && (c.items || []).find((i) => String(i.appointmentId) === id); if (!v) return { error: 'That visit is no longer on this day.' };
+    if (on) keepSeen(id, 'staff'); else { const m = { ...seenMap() }; delete m[id]; store.syncState.set({ seenHere: m }); }
+    markSeenHere(c.items); saveDayCache(); diag('schedule', on ? 'marked seen' : 'unmarked seen', {}); send('day', { date, ...c });
+    return { ok: true };
+  });
   // Third source for today: the EHR's "Today's Appointments" (read with prescriptions). A visit any source lists
   // is real; one only the EHR has is added, so a portal-confirmed visit never looks cancelled.
   function mergeEhrToday(r) {
@@ -113,7 +138,7 @@ module.exports = function setup($) {
     const have = new Map(r.items.map((i) => [String(i.appointmentId), i]));
     for (const e of t.items) {
       const x = have.get(String(e.appointmentId));
-      if (x) { x.seenIn = [...new Set([...(x.seenIn || []), 'ehr'])]; if (!x.statusText && e.statusText) x.statusText = e.statusText; if (e.encounter) x.encounter = e.encounter; continue; }
+      if (x) { x.seenIn = [...new Set([...(x.seenIn || []), 'ehr'])]; if (!x.statusText && e.statusText) x.statusText = e.statusText; if (e.encounter) { x.encounter = e.encounter; keepSeen(e.appointmentId, e.encounter.signed ? 'signed' : ''); } continue; }
       const rec = Object.values(store.patients.all()).find((p) => String(p.patientId) === String(e.patientId));
       const phone = String(e.preferred || (rec && (rec.cell || rec.preferred || rec.home)) || '').replace(/\D/g, '').slice(-10);
       r.items.push({ ...e, chart: (rec && rec.chart) || '', cell: (rec && rec.cell) || '', home: (rec && rec.home) || '', phone, phoneSource: phone ? 'Preferred' : '' });

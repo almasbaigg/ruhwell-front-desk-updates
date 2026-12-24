@@ -27,7 +27,7 @@ async function paintDay(d, dayItems) {
     : `<div class="pt-send quiet"><span class="pt-sl">${I.check}<b>Nothing to send</b></span></div>`;
   // (2) Visits with at most two tags
   const fixFor = {}; for (const it of dayItems.filter((x) => x.sec === 'fix')) fixFor[(it.key || '').slice(4)] = /phone/i.test(it.sub) ? 'no phone on file' : 'parent not set';
-  const STATE_TAG = { notin: 'not checked in', seen: 'checked in', confirmed: 'confirmed', booked: '' };
+  const STATE_TAG = { notin: 'still booked', seen: 'seen', confirmed: 'confirmed', booked: '' };
   const active = vs.filter((v) => category(v) !== 'cancelled' && !v.movedTo), gone = vs.filter((v) => category(v) === 'cancelled' || v.movedTo);
   const seen = isT ? active.filter((v) => v.cat === 'seen' || stateOf(v) === 'seen') : [], upcoming = active.filter((v) => !seen.includes(v));
   const nextUp = isT ? active.find((v) => new Date(v.start) > Date.now()) : null;

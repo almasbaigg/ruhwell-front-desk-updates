@@ -47,4 +47,15 @@ assert.ok(!/\.dc-zone\.late b/.test(R('renderer/styles/theme/base.css')) && /lat
   const rx = (sub) => ({ lane: 'rxnt', title: 'A B', tag: 'Pending Rx', sub }); assert.strictEqual(f([rx('waiting 2 h · X'), rx('waiting 125 min · X')]).length, 1); assert.strictEqual(f([rx('waiting 2 h · X'), rx('waiting 2 h · Y')]).length, 2); }
 // The RxNT/Doximity window's bar: its buttons reach the app (a data: page can't change its own address).
 { const w = R('inapp.js'); assert.ok(/document\.title='do:'/.test(w) && /page-title-updated/.test(w) && !/location\.hash/.test(w) && /will-prevent-unload/.test(w)); }
+// A visit that happened counts as seen though RxNT still says Booked; a cancel or no-show in RxNT always wins.
+{ const V = require('../renderer/js/visit-status.js');
+  assert.strictEqual(V.statusOf({ statusText: 'Booked' }), 'booked'); assert.strictEqual(V.statusOf({ statusText: 'Booked', seenHere: 'signed' }), 'seen'); assert.ok(V.attended({ statusCode: 'PNF', seenHere: 'staff' }));
+  for (const s of ['No Show', 'Canceled', 'Late Cancellation', 'Rescheduled']) assert.notStrictEqual(V.statusOf({ statusText: s, seenHere: 'staff' }), 'seen'); assert.strictEqual(V.rxntStatus({ statusText: 'Booked', seenHere: 'staff' }), 'booked');
+  const c = R('main/reader.js'); const f = c.slice(c.indexOf('  const seenMap ='), c.indexOf('  // "Mark as Seen"')); let st = {};
+  const { mark, keep } = new Function('store', 'rxtasks', 'ymd', f + ' return { mark: markSeenHere, keep: keepSeen };')({ syncState: { get: () => st, set: (x) => { st = { ...st, ...x }; } } }, { extras: () => ({ unsigned: [{ chart: '7', at: new Date(Date.now() - 864e5).toISOString() }] }) }, (d) => d.toISOString().slice(0, 10));
+  const y = new Date(Date.now() - 864e5).toISOString(), n = new Date(Date.now() + 864e5).toISOString();
+  const L = [{ appointmentId: 1, start: y, encounter: { started: true, signed: true } }, { appointmentId: 2, start: y, chart: '7' }, { appointmentId: 3, start: n }]; keep(3, 'staff'); mark(L);
+  assert.strictEqual(L[0].seenHere, 'signed'); assert.ok(!L[1].seenHere && L[1].noteOpen, 'a note only started is shown, not taken as proof'); assert.ok(!L[2].seenHere, 'never before the visit time');
+  const later = [{ appointmentId: 1, start: y }]; mark(later); assert.strictEqual(later[0].seenHere, 'signed', 'kept for later days'); assert.ok(!/first|last|name/.test(JSON.stringify(st)), 'ids only'); }
+assert.ok(!/Not Checked In/i.test(R('renderer/js/core.js').replace(/\/\/.*$/gm, '') + R('renderer/index.html')), 'never says "Not Checked In"');
 console.log('v314 ok');

@@ -8,6 +8,7 @@ const API = {
   rxntSignIn: () => ipcRenderer.invoke('rxnt:signin'),
   rxntLogout: () => ipcRenderer.invoke('rxnt:logout'),
   rxntDay: (date, force) => ipcRenderer.invoke('rxnt:day', date, force),
+  visitSeen: (date, id, on) => ipcRenderer.invoke('visit:seen', date, id, on),
   rxntRange: (from, days) => ipcRenderer.invoke('rxnt:range', from, days),
   onDay: (cb) => ipcRenderer.on('day', (_e, d) => cb(d)),
   ringrxLogin: (c) => ipcRenderer.invoke('ringrx:login', c),

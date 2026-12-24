@@ -2,7 +2,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const src = R('renderer/js/tracking.js'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b));
-const c = {}; vm.runInNewContext(cut('function rvMatch', '\nconst ATT_HOURS').replace(/\/\/ The practice's policy[\s\S]*/, '') + cut('const ATT_HOURS', 'const TRK_KIND') + ';this.f={attNotice,attSummary,attWhy,segHTML,rvMatch};', c);
+const c = { fmtDateShort: (d) => String(d) }; vm.runInNewContext(cut('function rvMatch', '\nconst ATT_HOURS').replace(/\/\/ The practice's policy[\s\S]*/, '') + cut('const ATT_HOURS', 'const TRK_KIND') + ';this.f={attNotice,attSummary,attWhy,segHTML,rvMatch};', c);
 const { attNotice, attSummary, attWhy, segHTML, rvMatch } = c.f;
 const ev = (o) => ({ id: 'x', apptId: '1', kind: 'cancelled', status: 'open', start: '2026-11-24T16:00:00Z', at: '2026-11-20T16:00:00Z', ...o });
 assert.strictEqual(attNotice(ev()), 'intime', '4 days ahead never counts');
@@ -18,7 +18,7 @@ assert.deepStrictEqual([s.counted.length, s.charge.length, s.check.length], [0, 
 // First no-show is the courtesy, the second is a charge, an early cancellation in between doesn't use it up.
 s = attSummary([ev({ id: 'a' }), ev({ id: 'b', kind: 'noshow', start: '2026-12-01T16:00:00Z' }), ev({ id: 'c', kind: 'noshow', start: '2026-12-08T16:00:00Z' })]);
 assert.strictEqual(s.charge.map((e) => e.id).join(), 'c'); assert.strictEqual(s.counted[0].id, 'b');
-assert.ok(/didn’t keep/.test(attWhy(ev({ kind: 'rescheduled' }))));
+assert.ok(/doesn’t know when/.test(attWhy(ev({ kind: 'rescheduled' }))));
 assert.ok(!segHTML('i', [['a', 'Open', 0]], 'a').includes('<i>'), 'no empty count, so the tab is even on both sides');
 // Reviewer names: full name, one person only; a parent counts.
 const L = [{ first: 'Jane', last: 'Doe', key: 1 }, { first: 'Kid', last: 'Roe', guardianFirst: 'Ann', guardianLast: 'Roe', key: 2 }, { first: 'Sam', last: 'Lee', key: 3 }, { first: 'Sam', last: 'Lee', key: 4 }];
