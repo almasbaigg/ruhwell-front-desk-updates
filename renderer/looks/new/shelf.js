@@ -8,9 +8,9 @@ let shelf = { counts: null, unsure: {}, done: null, sig: '', sky: '', day: '' },
 
 function shelfOn() {
   const S = $('shelf');
-  S.innerHTML = `<div class="sh-scene"><div class="sh-window" id="sh-window"></div>
+  S.innerHTML = `<div class="sh-bokeh">${ART.bokeh}</div><div class="sh-scene"><div class="sh-window" id="sh-window"></div>
       <div class="sh-row">${SHELF_BOXES.map(([k, , , o]) => `<span class="sh-obj" data-k="${k}">${ART.objects[o]}</span>`).join('')}<span class="sh-obj sh-cat" data-k="cat">${ART.objects.cat}</span></div></div>
-    <div class="sh-tabs" id="sh-tabs"><button type="button" class="btn sh-back" id="sh-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Today</button>${SHELF_BOXES.map(([k, l, v], i) => `<button type="button" class="shelf-tab" data-k="${k}" data-v="${v}" data-i="${i}">${ART.boxes[k]}<span>${l} <i></i></span></button>`).join('')}</div>
+    <div class="sh-tabs" id="sh-tabs"><button type="button" class="btn sh-back" id="sh-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Today</button>${SHELF_BOXES.map(([k, l, v], i) => `<button type="button" class="shelf-tab" data-k="${k}" data-v="${v}" data-i="${i}">${ART.boxes[k]}<span>${l}</span><i></i></button>`).join('')}</div>
     <div class="sh-art" id="sh-art"></div><div class="sh-plank" aria-hidden="true"></div>`;
   S.hidden = false;
   const T = $('view-today');
@@ -68,7 +68,7 @@ function shelfBoxes() {
   for (const el of document.querySelectorAll('.shelf-box, .shelf-tab')) {
     const k = el.dataset.k, n = c[k] || 0, s = state[k], num = el.querySelector('i'), txt = el.querySelector('span');
     el.classList.toggle('done', s === 'done'); el.classList.toggle('unsure', s === 'unsure');
-    if (num) { const t = n ? String(n) : ''; if (num.textContent !== t) num.textContent = t; continue; }
+    if (num) { const t = n ? String(n) : ''; if (num.textContent !== t) num.textContent = t; num.hidden = !t; continue; }
     const t = s === 'wait' ? `${n} waiting` : s === 'unsure' ? 'Not checked yet' : 'Done';
     if (txt.textContent !== t) { const had = txt.textContent; txt.textContent = t; if (had) shelfPlay(txt, 'tick', 400); }
   }

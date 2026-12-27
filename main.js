@@ -113,7 +113,7 @@ function createWindow() {
     backgroundColor: isMac ? '#00000000' : '#f1eae1', title: 'Ruhwell Front Desk', icon: icon(),
     ...(isMac ? { vibrancy: 'sidebar', visualEffectState: 'active' } : {}),
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
-    titleBarOverlay: isMac ? undefined : { color: '#f1eae1', symbolColor: '#00444a', height: 40 },   // same colour as the page, so the window buttons sit on it seamlessly
+    titleBarOverlay: isMac ? undefined : { color: '#00000000', symbolColor: '#00444a', height: 40 },   // see-through, so the window buttons sit on whatever is behind them in either look
     trafficLightPosition: { x: 18, y: 16 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, plugins: true },   // plugins: the built-in PDF viewer for fax previews
   });

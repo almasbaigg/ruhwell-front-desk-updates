@@ -12,8 +12,8 @@ html[data-look="new"] {
   --r-sm: 10px; --r-md: 14px; --r-lg: 20px;
   /* 3.14.1 (Almas: too many colours): one quiet wall all day, white cards, one accent (teal) and terracotta only for what
      is urgent. Other colour lives in the small drawings. The time of day shows in the window only. */
-  --wall: #edf0e7; --wall-ink: #173434; --sky: #bfe0e2; --hill-a: #8fa878; --hill-b: #66855a;
-  --side-bg: #f6f2eb; --on: #e6ebe2; --tint: #edf2ee; --soft: #f3eee6; --paper: #fffcf3; --paper-line: #efe7d5;
+  --wall: #dfe6d5; --wall-ink: #173434; --sky: #bfe0e2; --hill-a: #8fa878; --hill-b: #66855a;
+  --side-bg: #0f4a4b; --side-ink: #f3efe6; --side-soft: #b9cfc9; --side-line: rgba(255, 255, 255, .16); --pad-bg: #e4eadb; --on: #faf7f2; --tint: #edf2ee; --soft: #f3eee6; --paper: #fffcf3; --paper-line: #efe7d5;
   /* Quiet surfaces (Almas: "not elegant"): white cards with a hairline, no boxes inside boxes, lighter text. */
   --hair: 1px solid var(--line);
 }
@@ -32,25 +32,27 @@ html[data-look="new"] {
   & :is(.shelf, .shelf-boxes) svg { stroke: none; fill: none; }
   & .sh-back svg { stroke: currentColor; stroke-width: 2.6; }
   & .shelf { background: var(--wall); color: var(--wall-ink); }
-  & .sh-plank { background: #c98a62; }
+  & .sh-plank { background: linear-gradient(#dba67f 0 3px, #c58860 3px); }
+  & .sh-bokeh { filter: blur(5px); opacity: .5; } & .sh-bokeh svg { fill: #fffaf0; }   /* soft lights: this is background */
   & .wood { fill: #a96a45; } & .wood-lit { fill: #c98a62; }
   & .sky { fill: var(--sky); } & .hill-a { fill: var(--hill-a); } & .hill-b { fill: var(--hill-b); }
   & .sun-halo { fill: #fff3cf; } & .sun-disc { fill: #f7c66a; } & .moon-lit { fill: #fff3cf; } & .moon-dark { fill: #173d4c; }
   & .cloud { fill: #fffaf2; } & .w-stars { fill: #fff3cf; }
-  & .sh-obj { opacity: 0; } & .sh-obj.on { opacity: 1; }   /* only finished work stands on the shelf */
+  & .sh-obj { opacity: .6; filter: blur(1.8px) saturate(.75); } & .sh-obj.on { opacity: 1; filter: none; }   /* out of focus until its box is finished, then sharp */
+  & .sh-window { opacity: .94; } & .sh-art { opacity: .8; filter: blur(.7px) saturate(.85); }
   &[data-shelf="scene"] .today-hero, &[data-shelf="page"] .view > header > div:first-child, &[data-shelf="scene"] #today-hello, &[data-shelf="page"] .view > header h1 { color: var(--wall-ink) !important; }
   &[data-shelf="scene"] :is(.today-hero .eyebrow, #today-ready), &[data-shelf="page"] .view > header > div:first-child .eyebrow { color: var(--wall-ink) !important; font-weight: 500 !important; text-transform: none !important; letter-spacing: 0 !important; opacity: 1; }
   &[data-shelf="scene"] .today-hero .switch > span { background: #8d998f; } &[data-shelf="scene"] .today-hero .switch input:checked + span { background: #5f7d57; }
   &[data-shelf="scene"] .today-hero :is(.focus-meter, .focus-switch) :is(b, small) { color: var(--wall-ink) !important; }
   & .shelf-tab { background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: #55645f; cursor: pointer; }
-  & .shelf-tab i { font-style: normal; font-variant-numeric: tabular-nums; }
+  & .shelf-tab i { border-radius: 10px; background: rgba(255, 253, 249, .75); color: #173434; font-weight: 600; font-style: normal; font-variant-numeric: tabular-nums; }
   & .shelf-tab:hover { color: #173434; } & .shelf-tab svg { opacity: .7; } & .shelf-tab:is(.on, :hover) svg { opacity: 1; }
   & .shelf-tab.on { color: #173434; }
-  & .shelf-tab.on { border-bottom-color: #005758; font-weight: 600; }
+  & .shelf-tab.on { border-bottom-color: #005758; font-weight: 600; } & .shelf-tab.on i { background: #005758; color: #fff; }
   & .sh-back { background: transparent !important; border-color: transparent !important; color: #173434 !important; font-weight: 600; }
 
   /* The five boxes */
-  & .shelf-boxes { background: var(--wall); border-radius: 16px; }
+  & .shelf-boxes { background: #edf1e7; border-radius: 16px; }
   & .shelf-box { border: 0; border-left: 1px solid #dde3d4; border-radius: 0; background: transparent; color: #173434; cursor: pointer; } & .shelf-box:first-child { border-left-color: transparent; }
   & .shelf-box:hover b { color: #005758; }
   & .shelf-box b { font-weight: 600; } & .shelf-box span { font-variant-numeric: tabular-nums; }
@@ -67,24 +69,25 @@ html[data-look="new"] {
 
   /* Sidebar */
   & .sidebar, & body.mac .sidebar, &:has(body.mac) .sidebar { background: var(--side-bg) !important; border-right: var(--hair) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-  & .sidebar .nav { border-radius: 12px !important; color: var(--ink) !important; font-weight: 500 !important; }
-  & .sidebar .nav:hover:not(.active) { background: rgba(255, 253, 249, .5) !important; }
+  & .sidebar .nav { border-radius: 12px !important; color: var(--side-ink) !important; font-weight: 500 !important; }
+  & .sidebar .nav:hover:not(.active) { background: rgba(255, 255, 255, .09) !important; }
   & .sidebar .nav.active { background: var(--on) !important; color: var(--ink) !important; font-weight: 600 !important; }
-  & .sidebar .nav svg { background: transparent !important; color: #005758 !important; }
-  & .sidebar .nav .badge { background: transparent !important; color: var(--ink) !important; font-variant-numeric: tabular-nums; }
-  & .sidebar .nav-label { color: var(--muted) !important; text-transform: none !important; letter-spacing: 0 !important; }
+  & .sidebar .nav svg { background: transparent !important; color: #a9cbb8 !important; } & .sidebar .nav.active svg { color: #005758 !important; }
+  & .sidebar .nav.active .badge { color: var(--ink) !important; } & .sidebar .nav:not(.active) .badge { color: var(--side-ink) !important; } & .sidebar .nav .badge { background: transparent !important; font-variant-numeric: tabular-nums; }
+  & .sidebar .nav-label { color: var(--side-soft) !important; text-transform: none !important; letter-spacing: 0 !important; }
   & .dial-clock { background: transparent !important; border: 0 !important; box-shadow: none !important; }
   & .dial .dl-face { fill: #fffaf2; stroke: #a96a45; stroke-width: 2.2; } & .dial-clock.night .dl-face { fill: #dfe9e6; }
   & .dial .dl-h, & .dial .dl-m { stroke: #0c3b3b; }
-  & .dc-city { text-transform: none !important; letter-spacing: 0 !important; color: var(--ink) !important; }
-  & .dc-date { color: var(--ink-2) !important; }
-  & :is(.dc-zone, .dc-timer, .dc-btn) { background: transparent !important; border: var(--hair) !important; border-radius: 10px !important; color: var(--ink) !important; }
-  & .dc-zone small { color: var(--ink-2) !important; } & .dc-zone b { color: var(--ink) !important; }
+  & .dc-city { text-transform: none !important; letter-spacing: 0 !important; color: var(--side-ink) !important; }
+  & .sidebar .dial-clock .dc-date, & .sidebar .dial-clock #clock-date { color: var(--side-soft) !important; } & .sidebar .dc-timer :is(svg, svg *) { stroke: #a9cbb8 !important; color: #a9cbb8 !important; }
+  & .sidebar .version { color: var(--side-soft) !important; } & .sidebar .brand-foot img { filter: brightness(0) invert(.95); }
+  & :is(.dc-zone, .dc-timer, .dc-btn) { background: rgba(255, 255, 255, .07) !important; border: 1px solid var(--side-line) !important; border-radius: 10px !important; color: var(--side-ink) !important; }
+  & .dc-zone small { color: var(--side-soft) !important; } & .dc-zone b, & .dc-timer .lbl { color: var(--side-ink) !important; }
 
   /* The panel on the right: its own column in the sidebar's tone, with two different things in it: the checklist is a
      white card, the notes are a sheet of lined paper. */
-  & .sidepad { background: var(--side-bg); border-left: var(--hair); }
-  & .sidepad .panel { border: var(--hair) !important; border-radius: 16px !important; box-shadow: none !important; }
+  & .sidepad { background: var(--pad-bg); border-left: 0; }
+  & .sidepad .panel { border: 0 !important; border-radius: 16px !important; box-shadow: none !important; }
   & .sidepad .panel.checklist { background: var(--card) !important; } & .sidepad .panel.notes { background: var(--paper) !important; }
   & .sidepad .panel-head .ph { color: var(--ink) !important; }
   & .sidepad .cl-item { background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important; }

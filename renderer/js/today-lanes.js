@@ -96,7 +96,7 @@ function paintNext(d) {
   const waited = top.at && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
   const sig = [top.key, top.title, top.sub, waited || quick, !!top.action, !!top.done, !!top.doneHere].join('|');
   if (el.dataset.sig === sig && el.firstElementChild) return; el.dataset.sig = sig;
-  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(top.sub.replace(/ · \d+\s?\w+ ago$/, ''))}</span></div>
+  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(nextSub(top.sub, waited))}</span></div>
     <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key && !top.unsure ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}${top.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
   if (top.action) el.querySelector('.act').onclick = top.action[1];
   if (top.key && !top.unsure) el.querySelector('.later').onclick = (e) => laterMenu(e.currentTarget, top);
@@ -317,3 +317,6 @@ function laterMenu(anchor, it) {
     (laneForce = true, loadToday());
   }));
 }
+
+// "waiting 3 d" already stands beside the name: the line under it says only what's left.
+function nextSub(sub, waited) { const t = String(sub || '').replace(/ · \d+\s?\w+ ago$/, ''); return waited && t.startsWith(waited) ? t.slice(waited.length).replace(/^ · /, '') : t; }

@@ -26,15 +26,21 @@ Still to build:
   18. Read receipts in Team Chat (Almas, Dec 23): Google Chat doesn't let one person see another's read status. Option: the app marks the newest message it has shown with a small "seen" reaction (also visible in the Google Chat app) and shows "Read 12:40" under your last message. Waiting for Almas's OK. Also: mark the space read in Google when read in the app.
   21. Shelf art, still to do: small scenes on empty screens and on the welcome screen (New look only).
   22. New look: built in 3.14 as a choice. Next: Maria's opinion; watch smoothness and memory on her MacBook in the daily checks; when she approves, Classic can go in a later build (Almas, Dec 23). At night only the wall goes dark in the app (the preview darkened the whole page).
-  23. Tabs at the top of the Inbox pages (New look; Almas, Dec 26, screenshot): "can't there be some bubbles around". Read as: put each count (Calls 3, Messages 2…) in a small round bubble instead of plain text after the name. Keep it quiet: one soft tone, teal on the open tab, no bubble at zero. Ask him first if he meant a bubble around the whole tab.
-  24. Side panels need some colour (New look; Almas, Dec 26, screenshot of 3.14.1): left sidebar, right panel and page are nearly the same ivory. Proposed: left, right and the top strip in one soft sage, a step deeper than today's strip, so they read as one frame around the ivory work area; checklist stays white, notes stay cream paper. One colour only, not a new one per panel. Show him a picture before release.
-  25. Seen in the same screenshot: "waiting 3 d" is said twice in Next up when there's no drug or detail to show; Next up is mostly empty space; about a third of Today is blank below the five boxes on a large window.
+  25. Next up is mostly empty space when there's only one thing in it; maybe show the next two or three under it (ask Almas).
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.14.2 (not released): the shelf comes back, softly; colour on the left (Almas, Dec 26)
+- Left panel is teal with light text and the open page in ivory, so it no longer blends into the page. The right panel and the top strip are one soft sage; the work area in the middle is the lightest.
+- The shelf, window and objects are back in a short strip. They're out of focus with soft lights behind them, so they read as background. An object turns sharp when its box is finished; the cat comes when all are.
+- Counts on the Inbox tabs are in small round bubbles (teal on the open tab, none at zero).
+- Today: the five boxes are larger in a tall window (less blank space below). Next up no longer says "waiting" twice.
+- Windows: the minimize and close buttons no longer sit in their own beige box. Check on Almas's PC.
+- The small picture of the New look in Settings matches it again.
 
 ## 3.14.1 (released Dec 26): a calmer New look and five small touches (Almas, Dec 26)
 - Colours: one quiet wall all day (the time of day shows only in the window), white cards with a thin line, teal for actions, terracotta only for urgent. The peach, yellow, blue and green boxes are gone.
