@@ -95,6 +95,8 @@ html[data-look="new"] {
 
   & .list-tools select { appearance: none; background: var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23005758' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center !important; }
   /* Pages */
+  & .sk.btn.btn:not(.primary):not(.danger) { background: #f1ece3 !important; border-color: transparent !important; }
+  & .sk { background: linear-gradient(90deg, #f1ece3 0%, #f8f5ef 50%, #f1ece3 100%); background-size: 200% 100%; } & .sk-row { background: transparent; border-color: var(--line-2); }
   & .btn { border-radius: 10px !important; font-weight: 600; box-shadow: none !important; } & .btn:not(.primary):not(.danger) { background: var(--card) !important; border: 1px solid #ddd5c8 !important; color: var(--ink) !important; } & .btn:not(.primary):not(.danger):hover { background: var(--hover) !important; }
   & .btn.sh-back { background: transparent !important; border-color: transparent !important; }
   & .icon-btn { background: transparent !important; border-radius: 10px !important; } & .icon-btn.ghost { background: transparent !important; }

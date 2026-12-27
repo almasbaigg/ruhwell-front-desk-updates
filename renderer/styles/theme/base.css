@@ -1579,3 +1579,9 @@ details.history > summary { cursor: pointer; }
 .look-opt { border: 3px solid transparent; border-radius: 18px; background: rgba(70, 52, 30, .05); color: var(--ink); font: inherit; cursor: pointer; }
 .look-opt:hover { background: rgba(70, 52, 30, .09); } .look-opt.on { border-color: var(--teal); background: var(--teal-50); }
 .look-opt img { border-radius: 10px; } .look-opt b { font-size: 15px; } .look-opt span { font-size: 13px; color: var(--muted); }
+
+/* Small touches (3.14.1) */
+.btn.hold::before { background: currentColor; opacity: .18; }
+html button.btn.prog.prog.prog { background: var(--teal-50) !important; color: var(--teal) !important; border-color: transparent !important; opacity: 1 !important; box-shadow: none !important; cursor: progress; font-variant-numeric: tabular-nums; }
+.prog-fill { background: var(--teal); opacity: .22; }
+html button.btn.prog.prog.prog.prog-ok { color: #fff !important; } .btn.prog-ok .prog-fill { opacity: 1; }

@@ -202,12 +202,12 @@ function billNote(x) {
     openModal(`<h2>${x ? 'Edit Billing Note' : 'New Billing Note'}</h2>
       <div class="field"><span>Patient</span><div class="row-gap"><span id="bn-who">${who ? esc(who.name) : '<span class="muted">General (no patient)</span>'}</span><button class="btn small" id="bn-pick">${who ? 'Change' : 'Choose Patient'}</button>${who ? '<button class="btn small" id="bn-clear">None</button>' : ''}</div></div>
       <textarea id="bn-t" rows="6" maxlength="4000" placeholder="Balance, payment plan, insurance issue, refund…">${esc(draft)}</textarea>
-      <div class="actions">${x ? '<button class="btn danger" id="bn-del">Delete</button><span style="flex:1"></span>' : ''}<button class="btn" id="bn-c">Cancel</button><button class="btn primary" id="bn-ok">${I.check}Save</button></div>`);
+      <div class="actions">${x ? '<button class="btn danger" id="bn-del">Hold to Delete</button><span style="flex:1"></span>' : ''}<button class="btn" id="bn-c">Cancel</button><button class="btn primary" id="bn-ok">${I.check}Save</button></div>`);
     const keep = () => { draft = $('bn-t').value; if (!x) billNote.draft = draft; };
     $('bn-c').onclick = () => { billNote.draft = ''; closeModal(); };
     $('bn-pick').onclick = () => { keep(); trkPick('Billing note for', (p) => { who = { key: p.key, name: fullName(p) }; show(); }); };
     if ($('bn-clear')) $('bn-clear').onclick = () => { keep(); who = null; show(); };
-    if ($('bn-del')) $('bn-del').onclick = async () => { if (!(await askConfirm('Delete this billing note?', { ok: 'Delete', danger: true }))) return; closeModal(); trk = await window.api.trackUpdate('billing', x.id, null); renderTracking(); };
+    if ($('bn-del')) holdConfirm($('bn-del'), async () => { closeModal(); trk = await window.api.trackUpdate('billing', x.id, null); renderTracking(); }, { ask: 'Delete this billing note?', ok: 'Delete', danger: true });
     $('bn-ok').onclick = async () => { const text = $('bn-t').value.trim(); if (!text) return toast('Write the note first.'); billNote.draft = ''; closeModal();
       trk = await window.api.trackUpdate('billing', x ? x.id : null, { text, key: who ? who.key : '', name: who ? who.name : '', by: (settings || {}).userName || '' }); renderTracking(); toast('Saved'); };
     setTimeout(() => $('bn-t').focus(), 50);

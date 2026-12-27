@@ -77,9 +77,9 @@ async function quietCheck() {
     let w = null; const done = (v) => { w.remove(); resolve(v); };
     w = subDialog(`<div class="center-text"><div class="quiet-ic">${I.moon}</div><h2>It's outside sending hours</h2>
       <p class="muted">It's ${esc(fmtTime(new Date()))}. Patients won't be messaged at odd hours unless you choose to.</p></div>
-      <div class="actions col"><button class="btn primary" id="qt-wait">${I.clock}Send ${esc(fmtWhen(q.next))}</button><button class="btn" id="qt-now">Send now anyway</button><button class="btn ghost" id="qt-back">Back</button></div>`);
+      <div class="actions col"><button class="btn primary" id="qt-wait">${I.clock}Send ${esc(fmtWhen(q.next))}</button><button class="btn" id="qt-now">Hold to Send Now Anyway</button><button class="btn ghost" id="qt-back">Back</button></div>`);
     $('qt-wait').onclick = () => done({ when: new Date(q.next), respectQuiet: true });
-    $('qt-now').onclick = () => done({ when: null, respectQuiet: false });
+    holdConfirm($('qt-now'), () => done({ when: null, respectQuiet: false }), { ask: "Send it now, outside sending hours?", ok: 'Send Now', did: 'Send' });
     $('qt-back').onclick = () => done(null);
   });
 }

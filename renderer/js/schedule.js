@@ -57,7 +57,7 @@ async function loadDay(date, force) {
   indexPatients(patients);
   if (!force) {
     visits = []; $('summary').innerHTML = '';
-    $('visit-list').innerHTML = '<div class="loading-line"><span class="spinner"></span>Loading visits from RxNT…</div>' + '<div class="sk-row"><div class="sk circle"></div><div><div class="sk l1"></div><div class="sk l2"></div></div><div class="sk btn"></div></div>'.repeat(3);
+    $('visit-list').innerHTML = '<div class="loading-line"><span class="spinner"></span>Loading visits from RxNT…</div>' + skeletonRows(4);
     updateBar();
   }
   $('refresh').classList.add('spin');

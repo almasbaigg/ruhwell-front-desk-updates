@@ -33,14 +33,22 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.14.1 (not released): a calmer New look (Almas, Dec 26)
+## 3.14.1 (released Dec 26): a calmer New look and five small touches (Almas, Dec 26)
 - Colours: one quiet wall all day (the time of day shows only in the window), white cards with a thin line, teal for actions, terracotta only for urgent. The peach, yellow, blue and green boxes are gone.
 - Text: 27 sizes cut to four (25, 16, 14, 12.5), one font; the serif is used only for the page title. All in one new file, `type.css`, with a test that keeps other files from setting text.
 - Top: about half as tall on Today and the Inbox pages. No light beams, no lamp, no faded objects; an object appears on the shelf only when that box is finished. The date shows once. Tabs are a small icon and a name with a line under the open one.
 - Right panel: only on Today, Calls, Messages, Faxes, Emails, Team Chat and RxNT Tasks. Hidden on Schedule, Contacts, Tracking, Activity Log and Settings. The checklist is a white card and the notes a sheet of lined paper, so it no longer blends into the page.
 - Buttons: white with a thin line instead of beige pills. RxNT Tasks cards: no icon box, buttons side by side.
 - Fixed: the clock's edges were cut off; the search button in Notes was cut off; the "7 days" menu had no arrow; "1 cancelled" was cut off in Visits & Follow-ups; the sun stayed above the hills after sunset.
-- Classic look unchanged.
+- Classic keeps its look (it gets the touches below too).
+- Five touches from a video Almas liked, in both looks. Behaviour in `js/touches.js`, movement in `motion.css`, colours in the theme:
+  1. Switches stretch a little as they slide.
+  2. Hold to confirm: delete a template (with Undo), delete a billing note, "Hold to Send Now Anyway" outside sending hours. A quick click does nothing. Works with Space or Enter held; a screen reader gets a question instead.
+  3. Grey placeholder rows while a page loads, which hand over softly to the real rows.
+  4. A button becomes its own progress bar: sending several texts, saving a fax to a chart. It says done only after the sender or RxNT confirmed. "Keep Working" closes the window and the sending goes on.
+  5. Menus grow from the button that opened them. The white pill on tabs glides a little smoother.
+- Not taken from the video: magnetic buttons, a search box that hides, tilting sliders, the heart.
+- Daily checks Dec 23–26 read: Patient Portal and schedule reads failed after the Mac slept and recovered by themselves; website files stay under their limit. Keep watching: app memory on Maria's Mac (typical 1.3 GB, highest 3 GB) and slow reads (faxes 98 s, contacts 104 s).
 
 ## 3.14.0 (released Dec 23)
 Almas, Dec 23: "you can go ahead with the build ... on the start up give option to change look ... better animations ... keep the animations, styling, vectors, layout in separate files".

@@ -107,7 +107,7 @@ async function confirmAndSend(items, after) {
     ${items.some((i) => i.welcomeEmail) ? `<div class="quiet-line">${I.mail}<span>Also emails the welcome packet${single ? ` to ${esc(items[0].welcomeEmail.to)}` : ''}.</span></div>` : ''}
     ${quietNow ? `<div class="quiet-line">${I.moon}<span>It's ${esc(fmtTime(new Date()))}, outside sending hours. ${canWait ? `It can wait until ${esc(fmtWhen(q.next))}.` : "Texts that wait go from Maria's Mac."}</span></div>` : ''}
     <div class="send-foot"><button class="btn ghost" id="m-cancel">Cancel</button><span style="flex:1"></span>
-      ${quietNow ? `<button class="btn" id="m-now">Send Now Anyway</button>${canWait ? `<button class="btn primary" id="m-wait">${I.clock}Schedule for ${esc(fmtWhen(q.next))}</button>` : ''}`
+      ${quietNow ? `<button class="btn" id="m-now">Hold to Send Now Anyway</button>${canWait ? `<button class="btn primary" id="m-wait">${I.clock}Schedule for ${esc(fmtWhen(q.next))}</button>` : ''}`
         : `${canWait ? `<button class="btn" id="m-later">${I.clock}Send Later</button>` : ''}<button class="btn primary" id="m-now">${I.send}${flagged.length ? 'Send Anyway' : single ? 'Send Now' : `Send ${items.length} Texts`}</button>`}</div>`);
   // One choice per window (3.9.6): the first of Send / Schedule / Cancel wins and every other button is switched off at
   // once (mouse or keyboard), so a text can't be both sent and scheduled, and "Nothing was sent" is only said when true.
@@ -115,8 +115,9 @@ async function confirmAndSend(items, after) {
   const cancel = () => { if (stop) return; stop = true; closeModal(); toast('Cancelled. Nothing was sent.'); };
   if ($('m-follow')) $('m-follow').onchange = (e) => { items[0].follow = e.target.value; };
   $('m-x').onclick = $('m-cancel').onclick = cancel;
-  $('m-now').onclick = () => { if (stop) return; if (doSend.busy) { toast('Another send is still going. Try again in a moment.'); return; }   // this window stays usable (3.9.7)
+  const sendNow = () => { if (stop) return; if (doSend.busy) { toast('Another send is still going. Try again in a moment.'); return; }   // this window stays usable (3.9.7)
     lock(); doSend.anyway = quietNow; doSend(items, after); };
+  if (quietNow) holdConfirm($('m-now'), sendNow, { ask: 'Send now, outside sending hours?', ok: 'Send Now', did: 'Send' }); else $('m-now').onclick = sendNow;
   const subId = `ob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;   // the same for every click on this window
   const unlock = () => { stop = false; ['m-now', 'm-wait', 'm-later', 'm-cancel', 'm-x'].forEach((id) => { const b = $(id); if (b) b.disabled = false; }); };
   const later = async (when, rq) => { if (stop) return; lock(); let r; try { r = await scheduleTexts(items, when, rq, subId); } catch { unlock(); return; }   // not scheduled: says why, the window stays usable
@@ -135,8 +136,13 @@ async function doSendNow(items, after) {
   const inPlace = items.length === 1 && $('m-bubble');
   if (inPlace) { $('modal').classList.add('sending'); const b = $('m-now'); if (b) b.innerHTML = '<span class="spinner"></span>Sending…'; }
   // A batch sends in the background: the window closes, progress shows in the corner (Activity), the result comes back there.
-  let job = null;
-  if (!inPlace) { closeModal(); job = jobStart('send', `Sending ${items.length} text${items.length > 1 ? 's' : ''}`, null); jobStep(job, `0 of ${items.length} sent`); sendJob = { job, total: items.length, ok: 0 }; }
+  // The Send button turns into the progress bar (3.14.1); closing the window ("Keep Working") changes nothing about the sending.
+  let job = null, bar = null;
+  if (!inPlace) {
+    const b = $('m-now');
+    if (b && b.getClientRects().length) { bar = progressButton(b, `Sending 0 of ${items.length}`); for (const id of ['m-cancel', 'm-x']) { const c = $(id); if (c) { c.disabled = false; c.onclick = closeModal; } } if ($('m-cancel')) $('m-cancel').textContent = 'Keep Working'; }
+    else closeModal();
+    job = jobStart('send', `Sending ${items.length} text${items.length > 1 ? 's' : ''}`, null); jobStep(job, `0 of ${items.length} sent`); sendJob = { job, total: items.length, ok: 0, bar }; }
   sendBar.start(items.length > 1 ? `Sending 0 of ${items.length} texts` : 'Sending text…', items.length); sendBar.total = items.length;
   const anyway = !!doSend.anyway;
   const results = await window.api.sendBatch(items, opId, { respectQuiet: !anyway, opId });
@@ -167,11 +173,12 @@ async function doSendNow(items, after) {
   sendJob = null;
   if (job) { jobEnd(job, all ? 'ok' : 'failed', all ? `${ok} sent` : `${ok} of ${items.length} sent${out ? ' · RingRx needs sign-in' : ''}`, ['See Results', showResults]); toast(all ? `${ok} text${ok > 1 ? 's' : ''} sent` : `${ok} of ${items.length} sent. Details in Activity (bottom right).`); }
   else showResults();
+  if (bar && bar.here()) { if (all) { bar.done(`${ok} sent`); setTimeout(() => { if (bar.here()) closeModal(); }, 1100); } else showResults(); }
   if (after) after(results);
 }
 let sendJob = null;
 window.api.onSendProgress((d) => {
-  if (sendJob) { if (d.last && d.last.ok) sendJob.ok++; jobStep(sendJob.job, `${sendJob.ok} of ${sendJob.total} sent${d.done < d.total ? ' · sending…' : ''}`); }
+  if (sendJob) { if (d.last && d.last.ok) sendJob.ok++; if (sendJob.bar) sendJob.bar.set(d.done / d.total * .96, `Sending ${d.done} of ${d.total}`); jobStep(sendJob.job, `${sendJob.ok} of ${sendJob.total} sent${d.done < d.total ? ' · sending…' : ''}`); }
   if ($('m-bar')) $('m-bar').style.width = `${(d.done / d.total) * 100}%`;
   if (d.total > 1) sendBar.step(d.done, d.total, `Sending ${d.done} of ${d.total} texts`);
   const done = $('si-' + (d.done - 1)); if (done) done.querySelector('.st').outerHTML = d.last.ok ? `<span class="st ok">${I.check}Sent</span>` : `<span class="st bad">${esc(d.last.error || 'Failed')}</span>`;

@@ -287,7 +287,7 @@ async function loadToday() {
   $('today-hello').textContent = hello();
   $('today-date').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   loadChecklist(); loadNotes();
-  if (!$('today-lanes').children.length) $('today-lanes').innerHTML = '<div class="loading-line"><span class="spinner"></span>Getting your day ready…</div>';
+  if (!$('today-lanes').children.length) $('today-lanes').innerHTML = '<div class="loading-line"><span class="spinner"></span>Getting your day ready…</div>' + skeletonRows(4);
   // Two refreshes at once (a timer and a click): only the newest one paints (3.9.8).
   const seq = loadToday.seq = (loadToday.seq || 0) + 1;
   const d = await loading(() => gatherToday(seq));

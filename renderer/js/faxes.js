@@ -45,7 +45,8 @@ async function loadFaxes() {
   // A background refresh only redraws the open fax if it actually changed, so a patient pick or
   // confirmation in progress isn't thrown away.
   const cur = fxOpen && fxData.find((f) => f.id === fxOpen);
-  if (cur) { if (!fxShown || fxShown.id !== cur.id || fxShown.status !== cur.status || fxShown.download !== cur.download) openFax(fxOpen, true); }
+  if (cur) { if (fxBusy.has(cur.id) && fxShown && fxShown.id === cur.id) return;   // its progress is on screen
+    if (!fxShown || fxShown.id !== cur.id || fxShown.status !== cur.status || fxShown.download !== cur.download) openFax(fxOpen, true); }
   else if (!fxOpen) fxEmpty();
 }
 function fxEmpty() {
@@ -249,12 +250,16 @@ async function confirmStep(f, p, pane = fxPane) {
     // (Activity); the result comes back as a pop-up and in the list.
     const job = jobStart('fax', `Filing fax to ${who}'s chart`, () => { go('faxes'); openFax(f.id); });
     fxBusy.add(f.id);
-    $('fx-side').innerHTML = `<div class="fx-bg">${I.check}<b>Filing in the background</b><span>You can keep working. Progress is in the corner (bottom right); you'll get a pop-up when it's done.</span><button class="btn" id="fx-bg-ok">OK</button></div>`;
-    $('fx-bg-ok').onclick = () => { if (live()) openFax(f.id); };
-    const stepOff = (d) => { if (d && d.id === f.id) jobStep(job, d.step); };
+    // The button turns into the progress bar (3.14.1): each step RxNT really reached. Everything else on the sheet is locked.
+    const bar = progressButton($('fx-yes'), 'Starting…');
+    ['fx-no', 'fx-cat', 'fx-title', 'fx-desc', 'fx-ack'].forEach((x) => { if ($(x)) $(x).disabled = true; });
+    $('fx-yes').closest('.row-gap').insertAdjacentHTML('afterend', '<p class="muted small">You can keep working. You\'ll get a pop-up when it\'s done.</p>');
+    const stepOff = (d) => { if (d && d.id === f.id) { jobStep(job, d.step); bar.set(FX_STEPS[d.step], `${d.step}…`); } };
     fxStepWatch.add(stepOff);
     let res = await window.api.faxFile({ id: f.id, internalId: c.internalId, chart: c.chart, category: cat, confirmed: true, title, description }).catch(() => ({ error: 'uncertain' }));   // a lost reply is never treated as "nothing happened"
-    fxStepWatch.delete(stepOff); fxBusy.delete(f.id);
+    fxStepWatch.delete(stepOff);
+    if (res && res.ok && live() && bar.here()) { bar.done(res.already ? 'Already in the chart' : 'Saved to the chart'); await new Promise((r) => setTimeout(r, 1100)); }   // only after RxNT showed it in the chart
+    fxBusy.delete(f.id);
     if (res && res.ok) { jobEnd(job, 'ok', res.already ? 'Already in the chart (not uploaded again)' : "Filed and checked it's in the chart"); toast(`Fax saved to the chart · ${fmtTime(new Date())}`, null, 'ok'); loadFaxes(); return; }
     const reopen = () => { go('faxes'); openFax(f.id).then(() => { $('fx-add') && $('fx-add').click(); }); };
     if (res && res.error === 'notfound-after') { jobEnd(job, 'needs', res.unknownPrecheck ? "Couldn't check whether it's already in the chart. Look in RxNT first." : "An earlier try isn't in the chart. Look in RxNT first.", ['Open', reopen]); if (!live()) return; }
@@ -278,6 +283,7 @@ async function confirmStep(f, p, pane = fxPane) {
     $('fx-rx').onclick = () => window.api.openRxnt('todo');
   };
 }
+const FX_STEPS = { 'Opening the chart': .2, 'Attaching the fax': .45, 'Saving in RxNT': .7, "Checking it's in the chart": .9 };
 const FX_WHY = { signin: 'RxNT needs you to sign in.', uncertain: "RxNT didn't confirm it yet. Pressing the button again will only check the chart, not upload a second copy.", chart: 'RxNT opened a different chart, so nothing was uploaded.', already: 'This fax is already filed.', 'previous-chart': "An earlier try for this fax went to a different chart and isn't confirmed yet. Check that chart in RxNT first.", busy: 'Another fax is being filed. Try again in a moment.', confirm: 'Please pick the patient and confirm again.', nochart: "RxNT didn't return a chart number, so nothing was filed.", notready: "RxNT's form didn't take the file, so nothing was saved." };
 const fxBusy = new Set(), fxStepWatch = new Set();
 window.api.onFaxStep((d) => fxStepWatch.forEach((fn) => fn(d)));

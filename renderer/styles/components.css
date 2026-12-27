@@ -746,3 +746,11 @@ rw-thumb.seg-thumb { display: block; }
 .look-ask .modal-actions { margin-top: 18px; }
 .shelf[hidden], .sidepad[hidden] { display: none; }
 .dc-zone small svg.dz-sky { width: 11px; height: 11px; margin-right: 3px; vertical-align: -1.5px; }
+
+/* Small touches (3.14.1): hold to confirm, a button that becomes its progress bar. Behaviour: js/touches.js. */
+.btn.hold, .btn.prog { position: relative; overflow: hidden; }
+.btn.hold { touch-action: none; user-select: none; }
+.btn.hold::before { content: ""; position: absolute; inset: 0; transform: scaleX(0); pointer-events: none; }
+.btn.hold.holding::before { transform: scaleX(1); }
+.prog-fill { position: absolute; inset: 0; transform: scaleX(var(--done, 0)); }
+.prog-l { position: relative; white-space: nowrap; }

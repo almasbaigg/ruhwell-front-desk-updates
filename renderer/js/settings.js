@@ -137,7 +137,7 @@ function renderTemplates() {
         <div class="msg-preview"><div class="mp-bubble">${esc(withSig(fill(t.text, SAMPLE())))}</div><div class="mp-meta">Example for Jordan · ${esc(AUD_LABEL[audienceOf(t)] || '')}</div></div>
         <div class="tpl-acts"><button class="btn primary t-edit" type="button">Edit</button>${isDef ? '' : '<button class="btn t-def" type="button">Make Default</button>'}<button class="btn t-dup" type="button">Duplicate</button>
           <button class="icon-btn t-up" type="button" title="Move up" ${i === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="icon-btn t-down" type="button" title="Move down" ${i === draft.templates.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-          <button class="btn t-del" type="button">Delete</button></div></div>` : ''}
+          <button class="btn t-del" type="button">Hold to Delete</button></div></div>` : ''}
       ${editing ? `<div class="tpl-edit">
         <div class="tpl-top"><label class="tf">Name<input type="text" class="t-name" value="${esc(t.name)}" placeholder="Template name"></label>
           <label class="tf">Type<select class="t-aud" title="Where this template is offered">${AUD.map(([k, l]) => `<option value="${k}" ${audienceOf(t) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
@@ -158,11 +158,11 @@ function renderTemplates() {
       q('.t-dup').onclick = () => { const c = { ...t, id: 't' + Date.now(), name: t.name + ' (copy)' }; draft.templates.splice(i + 1, 0, c); tplOpen = c.id; tplEditing = c.id; renderTemplates(); };
       q('.t-up').onclick = () => { if (i > 0) { draft.templates.splice(i - 1, 0, draft.templates.splice(i, 1)[0]); renderTemplates(); } };
       q('.t-down').onclick = () => { if (i < draft.templates.length - 1) { draft.templates.splice(i + 1, 0, draft.templates.splice(i, 1)[0]); renderTemplates(); } };
-      q('.t-del').onclick = () => {
-        openModal(`<h2>Delete “${esc(t.name)}”?</h2><p class="muted">This takes effect when you press Save.</p><div class="actions"><button class="btn" id="td-no">Keep It</button><button class="btn danger" id="td-yes">Delete</button></div>`);
-        $('td-no').onclick = closeModal;
-        $('td-yes').onclick = () => { closeModal(); draft.templates.splice(i, 1); if (draft.defaultTemplate === t.id) draft.defaultTemplate = draft.templates.find((x) => audienceOf(x) === 'after')?.id || null; for (const [k, v] of Object.entries(draft.defaultByType || {})) if (v === t.id) delete draft.defaultByType[k]; tplOpen = null; renderTemplates(); };
-      };
+      holdConfirm(q('.t-del'), () => {
+        const was = JSON.stringify([draft.templates, draft.defaultTemplate, draft.defaultByType]);
+        draft.templates.splice(i, 1); if (draft.defaultTemplate === t.id) draft.defaultTemplate = draft.templates.find((x) => audienceOf(x) === 'after')?.id || null; for (const [k, v] of Object.entries(draft.defaultByType || {})) if (v === t.id) delete draft.defaultByType[k]; tplOpen = null; renderTemplates();
+        toast('Template removed. Press Save Changes to keep it that way.', () => { [draft.templates, draft.defaultTemplate, draft.defaultByType] = JSON.parse(was); renderTemplates(); });
+      }, { ask: `Delete “${t.name}”?`, ok: 'Delete', danger: true });
       return;
     }
     const ta = q('.t-text'), live = q('.t-live'), meta = q('.mp-meta');

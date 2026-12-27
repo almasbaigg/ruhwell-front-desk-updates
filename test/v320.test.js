@@ -5,7 +5,7 @@ const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
 const main = require('./main-src')(), st = read('store.js') + read('defaults.js'), core = read('renderer/js/core.js'), shell = read('renderer/js/shell.js');
 const faxes = read('renderer/js/faxes.js'), settings = read('renderer/js/settings.js'), html = read('renderer/index.html'), today = require('./today-src')();
 // Fax filing runs in the background and takes a title and description; the pre-check looks for both titles.
-assert.ok(/fx-title/.test(faxes) && /fx-desc/.test(faxes) && /Filing in the background/.test(faxes));
+assert.ok(/fx-title/.test(faxes) && /fx-desc/.test(faxes) && /You can keep working/.test(faxes));
 assert.ok(/description/.test(main) && /fax:titleFor/.test(main));
 // Background jobs with an indicator.
 assert.ok(/function jobStart/.test(core) && /function bg\(/.test(core) && /jobs-dot/.test(core));

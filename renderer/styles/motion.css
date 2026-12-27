@@ -378,3 +378,18 @@ details.history { transition: height .3s var(--glide); }
   .bubble-row.ch-fly { transform-origin: right bottom; animation: ch-fly 340ms cubic-bezier(.22, .9, .3, 1) both; }
   .bubble-row.ch-pop { transform-origin: left bottom; animation: ch-pop 300ms cubic-bezier(.22, .9, .3, 1) both; }
 }
+
+/* Small touches (3.14.1). Behaviour: js/touches.js. */
+@keyframes knob-squash { 45% { scale: 1.26 .9; } }
+.switch.squash > span::after { animation: knob-squash 260ms cubic-bezier(.3, .7, .3, 1); }
+.btn.hold::before { transform-origin: left center; transition: transform 200ms var(--glide); } .btn.hold.holding::before { transition: transform 900ms linear; }
+@keyframes hold-hint { 40% { translate: 0 1.5px; } } .btn.hold-hint { animation: hold-hint 260ms ease-in-out; }
+@keyframes handoff { from { opacity: 0; translate: 0 5px; } }
+.handoff > * { animation: handoff 320ms cubic-bezier(.22, .8, .24, 1) backwards; }
+.handoff > :nth-child(2) { animation-delay: 30ms; } .handoff > :nth-child(3) { animation-delay: 60ms; } .handoff > :nth-child(n+4) { animation-delay: 90ms; }
+.prog-fill { transform-origin: left center; transition: transform 380ms var(--glide), opacity 220ms ease; }
+@keyframes menu-from { from { opacity: 0; scale: .88; } }
+.popover:not(.hidden), .popover:not(.hidden):not(.cal-pop), .more-menu:not(.hidden) { animation: menu-from 180ms cubic-bezier(.22, .8, .24, 1) both !important; transform-origin: var(--from, 100% 0) !important; }
+.later-pop { transform-origin: var(--from, 100% 0) !important; }
+.seg-thumb { transition: transform 230ms cubic-bezier(.22, .8, .24, 1), width 230ms cubic-bezier(.22, .8, .24, 1); }
+@media (prefers-reduced-motion: reduce) { .switch.squash > span::after, .handoff > *, .btn.hold-hint, .popover:not(.hidden), .popover:not(.hidden):not(.cal-pop), .more-menu:not(.hidden) { animation: none !important; } .prog-fill, .seg-thumb { transition: none !important; } }
