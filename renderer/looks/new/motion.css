@@ -5,7 +5,7 @@ html[data-look="new"] {
   & .shelf { transition: height .5s cubic-bezier(.22, .8, .24, 1), background-color 1.6s ease; view-transition-name: shelf; }
   & .sidebar { view-transition-name: side; transition: background-color 1.6s ease; } & .sidepad { view-transition-name: pad; } & .act-pill { view-transition-name: pill; }
   & .vt-opener { view-transition-name: opener; }
-  & :is(.sky, .hill-a, .hill-b, .lamp-shade, .lamp-glow) { transition: fill 1.6s ease, opacity 1.6s ease; }
+  & :is(.sky, .hill-a, .hill-b) { transition: fill 1.6s ease, opacity 1.6s ease; }
   & .sh-obj { transition: opacity .6s ease; } & .sh-obj.land svg { animation: nl-land .75s cubic-bezier(.4, 0, .3, 1) .35s backwards; transform-origin: 50% 100%; }
   & .shelf.unfold .sh-row { animation: nl-rise .5s cubic-bezier(.22, .8, .24, 1) backwards; } & .shelf.unfold .sh-window { animation: nl-drop .5s cubic-bezier(.22, .8, .24, 1) backwards; }
   & .hop > * { animation: nl-hop .42s cubic-bezier(.22, .8, .24, 1) backwards; }
@@ -24,7 +24,7 @@ html[data-look="new"] {
   & .breathe { transform-origin: 50% 100%; animation: nl-breathe 2.6s ease-in-out infinite alternate; }
   & .cloud { animation: nl-drift 14s ease-in-out infinite alternate; } & .cloud.c2 { animation-duration: 19s; }
   & .w-stars { animation: nl-twinkle 3.8s ease-in-out infinite alternate; }
-  & .sh-obj:not(.on):not(.sh-lamp) * { animation-play-state: paused; }
+  & .sh-obj:not(.on) * { animation-play-state: paused; }
 }
 html[data-look="new"].shelf-rest .shelf * { animation-play-state: paused !important; }
 @keyframes nl-land { 0% { opacity: 0; transform: translateY(-170px) rotate(-5deg); } 68% { opacity: 1; transform: none; } 82% { transform: scale(1.04, .95); } 100% { transform: none; } }

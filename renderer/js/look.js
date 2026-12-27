@@ -2,7 +2,7 @@
    changeable in Settings → You & Alerts → Look. Classic loads nothing extra: the New look's files (renderer/looks/new:
    colors, layout, motion, drawings, behaviour) are added only when it's on, and switched off again when it isn't.
    Features don't know which look is on; they only call the small hooks at the bottom. */
-const LOOK_DIR = 'looks/new/', LOOK_CSS = ['colors.css', 'layout.css', 'motion.css'], LOOK_JS = ['art.js', 'motion.js', 'shelf.js'];
+const LOOK_DIR = 'looks/new/', LOOK_CSS = ['type.css', 'colors.css', 'layout.css', 'motion.css'], LOOK_JS = ['art.js', 'motion.js', 'shelf.js'];
 let look = 'classic', lookLoad = null;
 const lookNew = () => look === 'new';
 

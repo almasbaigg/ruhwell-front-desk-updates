@@ -8,8 +8,8 @@ let shelf = { counts: null, unsure: {}, done: null, sig: '', sky: '', day: '' },
 
 function shelfOn() {
   const S = $('shelf');
-  S.innerHTML = `<div class="sh-scene"><div class="sh-beam">${ART.beam}</div><div class="sh-window" id="sh-window"></div>
-      <div class="sh-row">${SHELF_BOXES.map(([k, , , o]) => `<span class="sh-obj" data-k="${k}">${ART.objects[o]}</span>`).join('')}<span class="sh-obj sh-lamp">${ART.objects.lamp}</span><span class="sh-obj sh-cat" data-k="cat">${ART.objects.cat}</span></div></div>
+  S.innerHTML = `<div class="sh-scene"><div class="sh-window" id="sh-window"></div>
+      <div class="sh-row">${SHELF_BOXES.map(([k, , , o]) => `<span class="sh-obj" data-k="${k}">${ART.objects[o]}</span>`).join('')}<span class="sh-obj sh-cat" data-k="cat">${ART.objects.cat}</span></div></div>
     <div class="sh-tabs" id="sh-tabs"><button type="button" class="btn sh-back" id="sh-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Today</button>${SHELF_BOXES.map(([k, l, v], i) => `<button type="button" class="shelf-tab" data-k="${k}" data-v="${v}" data-i="${i}">${ART.boxes[k]}<span>${l} <i></i></span></button>`).join('')}</div>
     <div class="sh-art" id="sh-art"></div><div class="sh-plank" aria-hidden="true"></div>`;
   S.hidden = false;
@@ -36,7 +36,7 @@ function shelfOff() {
   clearInterval(shelfClock);
   const col = document.querySelector('#view-today .board-col'); $('sidepad').querySelectorAll('.panel').forEach((p) => col.append(p)); $('sidepad').hidden = true;
   $('shelf').hidden = true; $('shelf').innerHTML = ''; for (const id of ['shelf-boxes', 'shelf-covered']) if ($(id)) $(id).remove();
-  for (const k of ['sky', 'shelf', 'view']) delete document.documentElement.dataset[k];
+  for (const k of ['sky', 'shelf', 'view', 'pad']) delete document.documentElement.dataset[k];
   applyFocus(); if (view === 'today') { laneForce = true; loadToday(); }
 }
 // Messages opens on the kind that's waiting (texts first).
@@ -48,6 +48,7 @@ function openBox(b) {
 function shelfView(v) {
   const H = document.documentElement, mode = v === 'today' ? 'scene' : TAB_OF[v] ? 'tabs' : 'page', was = H.dataset.shelf;
   H.dataset.shelf = mode; H.dataset.view = v;
+  H.dataset.pad = v === 'today' || TAB_OF[v] || v === 'chat' ? 'on' : 'off';   // the list and notes: Today and the Inbox pages only (Almas, Dec 26)
   $('shelf').querySelectorAll('.shelf-tab').forEach((x) => { const on = x.dataset.k === TAB_OF[v]; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   const p = SHELF_PAGES[v], a = $('sh-art'); if (a && a.dataset.p !== (p || '')) { a.dataset.p = p || ''; a.innerHTML = p ? ART.pages[p] : ''; }
   if (mode === 'tabs' && was !== 'tabs') shelfPlay($('sh-tabs'), 'hop', 900);
@@ -97,7 +98,7 @@ function skyAt(d) {
   const h = d.getHours() + d.getMinutes() / 60, { rise, set } = sunTimes(d);
   const sky = h < rise - .5 || h > set + .6 ? 'night' : h < rise + .5 || h > set - 1 ? 'dusk' : 'day';
   const part = sky === 'night' ? ((h > set ? h - set : h + 24 - set) / (24 - set + rise)) : (h - rise) / (set - rise), p = Math.max(0, Math.min(1, part));
-  return { sky, x: 34 + p * 202, y: 172 - Math.sin(p * Math.PI) * 108, moon: sky === 'night', phase: moonPhase(d) };
+  return { sky, x: 34 + p * 202, y: 172 - Math.sin(p * Math.PI) * 108 + (sky === 'dusk' ? Math.max(0, h - set, rise - h) * 85 : 0), moon: sky === 'night', phase: moonPhase(d) };
 }
 let skyFake = null; function shelfTime(k) { const { rise, set } = sunTimes(new Date()), d = new Date(), h = { morning: 9, evening: set - .3, night: 21 }[k]; if (h == null) skyFake = null; else { d.setHours(Math.floor(h), (h % 1) * 60); skyFake = d; } if (lookNew()) shelfSky(); }   // for looking at each time of day in tests
 function shelfSky() {

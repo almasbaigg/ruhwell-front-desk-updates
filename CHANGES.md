@@ -33,6 +33,15 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
+## 3.14.1 (not released): a calmer New look (Almas, Dec 26)
+- Colours: one quiet wall all day (the time of day shows only in the window), white cards with a thin line, teal for actions, terracotta only for urgent. The peach, yellow, blue and green boxes are gone.
+- Text: 27 sizes cut to four (25, 16, 14, 12.5), one font; the serif is used only for the page title. All in one new file, `type.css`, with a test that keeps other files from setting text.
+- Top: about half as tall on Today and the Inbox pages. No light beams, no lamp, no faded objects; an object appears on the shelf only when that box is finished. The date shows once. Tabs are a small icon and a name with a line under the open one.
+- Right panel: only on Today, Calls, Messages, Faxes, Emails, Team Chat and RxNT Tasks. Hidden on Schedule, Contacts, Tracking, Activity Log and Settings. The checklist is a white card and the notes a sheet of lined paper, so it no longer blends into the page.
+- Buttons: white with a thin line instead of beige pills. RxNT Tasks cards: no icon box, buttons side by side.
+- Fixed: the clock's edges were cut off; the search button in Notes was cut off; the "7 days" menu had no arrow; "1 cancelled" was cut off in Visits & Follow-ups; the sun stayed above the hills after sunset.
+- Classic look unchanged.
+
 ## 3.14.0 (released Dec 23)
 Almas, Dec 23: "you can go ahead with the build ... on the start up give option to change look ... better animations ... keep the animations, styling, vectors, layout in separate files".
 - Two looks: Classic (as before) and New. Asked once when the app opens (clicking one tries it on; Keep This Look saves it), and in Settings → You & Alerts → Look. Per computer. Classic loads nothing of the New look.
