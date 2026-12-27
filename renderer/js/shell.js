@@ -175,7 +175,7 @@ function askWhoUses() {
 }
 function showShell() {
   greet();
-  screen('shell'); paintConnections(); go('today'); lookStart();
+  screen('shell'); paintConnections(); go('today');
   window.api.spamReview().then((l) => { if (l && l.length) toast(`${l.length === 1 ? 'A number' : l.length + ' numbers'} on your spam list now belong to a patient, so ${l.length === 1 ? 'it was' : 'they were'} taken off: ${l.map(fmtPhone).join(', ')}`); }).catch(() => {});
   window.api.ringrxFrom().then((n) => { sendFrom = n || ''; paintAccountNames(); }).catch(() => {});
 }

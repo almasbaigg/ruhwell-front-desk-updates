@@ -1576,9 +1576,6 @@ details.history > summary { cursor: pointer; }
 .ds-moon0 { fill: #a9b1b0; opacity: .55; } .ds-moon { fill: #f4e6b8; stroke: #a08c4e; stroke-width: .5; }
 .dial-clock.timing .dl-sky { opacity: 0; }
 .dial-clock.night .dl-face { fill: #e8ecee; }
-.look-opt { border: 3px solid transparent; border-radius: 18px; background: rgba(70, 52, 30, .05); color: var(--ink); font: inherit; cursor: pointer; }
-.look-opt:hover { background: rgba(70, 52, 30, .09); } .look-opt.on { border-color: var(--teal); background: var(--teal-50); }
-.look-opt img { border-radius: 10px; } .look-opt b { font-size: 15px; } .look-opt span { font-size: 13px; color: var(--muted); }
 
 /* Small touches (3.14.1) */
 .btn.hold::before { background: currentColor; opacity: .18; }

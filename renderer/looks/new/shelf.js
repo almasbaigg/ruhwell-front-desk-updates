@@ -32,13 +32,6 @@ function shelfOn() {
   shelfSky(); clearInterval(shelfClock); shelfClock = setInterval(shelfSky, 60000);
   shelfRest(); shelfView(view); shelfBoxes(); applyFocus();
 }
-function shelfOff() {
-  clearInterval(shelfClock);
-  const col = document.querySelector('#view-today .board-col'); $('sidepad').querySelectorAll('.panel').forEach((p) => col.append(p)); $('sidepad').hidden = true;
-  $('shelf').hidden = true; $('shelf').innerHTML = ''; for (const id of ['shelf-boxes', 'shelf-covered']) if ($(id)) $(id).remove();
-  for (const k of ['sky', 'shelf', 'view', 'pad']) delete document.documentElement.dataset[k];
-  applyFocus(); if (view === 'today') { laneForce = true; loadToday(); }
-}
 // Messages opens on the kind that's waiting (texts first).
 function openBox(b) {
   const v = b.dataset.v === 'texts' && shelf.counts && !shelf.counts.textsOnly && shelf.counts.portal ? 'portal' : b.dataset.v;
@@ -100,7 +93,7 @@ function skyAt(d) {
   const part = sky === 'night' ? ((h > set ? h - set : h + 24 - set) / (24 - set + rise)) : (h - rise) / (set - rise), p = Math.max(0, Math.min(1, part));
   return { sky, x: 34 + p * 202, y: 172 - Math.sin(p * Math.PI) * 108 + (sky === 'dusk' ? Math.max(0, h - set, rise - h) * 85 : 0), moon: sky === 'night', phase: moonPhase(d) };
 }
-let skyFake = null; function shelfTime(k) { const { rise, set } = sunTimes(new Date()), d = new Date(), h = { morning: 9, evening: set - .3, night: 21 }[k]; if (h == null) skyFake = null; else { d.setHours(Math.floor(h), (h % 1) * 60); skyFake = d; } if (lookNew()) shelfSky(); }   // for looking at each time of day in tests
+let skyFake = null; function shelfTime(k) { const { rise, set } = sunTimes(new Date()), d = new Date(), h = { morning: 9, evening: set - .3, night: 21 }[k]; if (h == null) skyFake = null; else { d.setHours(Math.floor(h), (h % 1) * 60); skyFake = d; } shelfSky(); }   // for looking at each time of day in tests
 function shelfSky() {
   const now = skyFake || new Date(), s = skyAt(now), sig = [s.sky, Math.round(s.x), Math.round(s.y)].join('|');
   document.documentElement.dataset.sky = s.sky;
@@ -110,4 +103,4 @@ function shelfSky() {
 }
 
 // Picking another conversation, email or fax slides it in (a refresh of the same one doesn't move).
-document.addEventListener('click', (e) => { if (!lookNew()) return; const r = e.target.closest('.trow-btn:not(.active), .prow:not(.active)'); if (!r) return; const p = r.closest('.split'); const c = p && p.querySelector('.convo, .compose'); if (c) shelfPlay(c, 'swap', 420); }, true);
+document.addEventListener('click', (e) => { const r = e.target.closest('.trow-btn:not(.active), .prow:not(.active)'); if (!r) return; const p = r.closest('.split'); const c = p && p.querySelector('.convo, .compose'); if (c) shelfPlay(c, 'swap', 420); }, true);

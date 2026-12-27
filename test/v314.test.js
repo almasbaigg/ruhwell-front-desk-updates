@@ -1,12 +1,12 @@
-// 3.14: two looks. The New look's files stay apart (colours, layout, motion, drawings, behaviour), load only when it's on,
-// and never change what the app does. Classic loads nothing of it.
+// 3.14.2: one look. Its files stay apart (colours, layout, motion, drawings, behaviour),
+// and never change what the app does.
 const assert = require('assert'); const fs = require('fs'); const path = require('path'); const vm = require('vm');
 const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const html = R('renderer/index.html'), look = R('renderer/js/look.js'), D = 'renderer/looks/new/';
 
 // ---- Separate files ----
-assert.ok(!/(href|src)="looks\//.test(html), 'Classic loads none of the New look (added by look.js only when it is on)');
-for (const f of [...look.match(/LOOK_CSS = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g), ...look.match(/LOOK_JS = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)]) assert.ok(fs.existsSync(path.join(__dirname, '..', D, f[1])), `${f[1]} exists`);
+assert.deepStrictEqual([...html.matchAll(/(?:href|src)="looks\/new\/([^"]+)"/g)].map((m) => m[1]), ['type.css', 'colors.css', 'layout.css', 'motion.css', 'art.js', 'motion.js', 'shelf.js'], 'one look, its files in order');
+assert.ok(html.indexOf('styles/motion.css') < html.indexOf('looks/new/type.css') && /<html[^>]*data-look="new"/.test(html)); assert.ok(!/classic/i.test(html + look) || /Classic is gone/.test(look));
 const props = (css) => { css = css.replace(/\/\*[\s\S]*?\*\//g, ''); const out = []; let buf = ''; for (const ch of css) { if (ch === ';' || ch === '}') { const m = /^\s*(?:&[^;{}]*\s)?(--[\w-]+|-?[a-z][a-z-]*)\s*:\s*([\s\S]+)$/.exec(buf); if (m) out.push([m[1], m[2]]); buf = ''; } else if (ch === '{') buf = ''; else buf += ch; } return out; };
 const MOTION = /^(animation|transition|will-change|transform-origin|view-transition-name)(-|$)/, SKIN = /^(color|background|border|outline|box-shadow|fill|stroke|font|letter-spacing|text-transform|line-height)(-|$)/, COLOR = /#[0-9a-f]{3,8}\b|\brgba?\(/i;
 const C = props(R(D + 'colors.css')), L = props(R(D + 'layout.css')), M = R(D + 'motion.css');
@@ -23,7 +23,7 @@ for (const f of ['colors.css', 'layout.css', 'motion.css']) assert.ok(!/^\s*(?!h
 assert.ok(!/style=/.test(R(D + 'art.js') + R(D + 'shelf.js')), 'no inline styles');
 
 // ---- The art and the sky ----
-const ctx = vm.createContext({ Math, Date, Object, String, Number, Set, Map, console, document: { addEventListener() {}, documentElement: { dataset: {} } }, setInterval() {}, clearInterval() {}, lookNew: () => false, ymd: () => '2026-12-23' });
+const ctx = vm.createContext({ Math, Date, Object, String, Number, Set, Map, console, document: { addEventListener() {}, documentElement: { dataset: {} } }, setInterval() {}, clearInterval() {}, ymd: () => '2026-12-23' });
 vm.runInContext(R(D + 'art.js') + '\n' + R(D + 'shelf.js') + '\nthis.X = { ART, SHELF_BOXES, SHELF_PAGES, TAB_OF, sunTimes, skyAt, moonPhase };', ctx);
 const { ART, SHELF_BOXES, SHELF_PAGES, TAB_OF, sunTimes, skyAt, moonPhase } = ctx.X;
 for (const [k, , , o] of SHELF_BOXES) assert.ok(ART.boxes[k] && ART.objects[o], `${k} has its drawings`);
@@ -37,12 +37,10 @@ assert.ok(Math.abs(moonPhase(Date.UTC(2026, 11, 24, 1, 28)) - .5) < .03, 'full m
 const shelf = R(D + 'shelf.js'), motion = R(D + 'motion.js');
 assert.ok(/c\[k\] > 0 \? 'wait' : shelf\.unsure\[k\] \? 'unsure' : 'done'/.test(shelf), 'a box that could not be checked never says Done');
 assert.ok(!/api\.(snooze|markDone|send|rx|fax|outbox)/i.test(shelf + motion), 'the look never changes anything');
-assert.ok(/sidepad'\)\.querySelectorAll\('\.panel'\)\.forEach\(\(p\) => col\.append\(p\)\)/.test(shelf), 'the list and notes go back to Today in Classic');
 assert.ok(/elementFromPoint/.test(motion) && /skipTransition/.test(motion), 'a click during a move ends it and is handed on');
-assert.ok(/lookLoad\.catch/.test(look) && /return false/.test(look), 'if its files cannot load, the app stays in Classic');
-assert.ok(/\(settings \|\| \{\}\)\.look \|\| !\(settings \|\| \{\}\)\.userName/.test(look), 'asked once, after the name');
+assert.ok(/shelfSafe\(shelfOn\)/.test(look), 'a drawing that fails never stops the app');
 const shell = R('renderer/js/shell.js');
-assert.ok(/lookView\(v\);/.test(shell) && /lookStart\(\);/.test(shell) && /lookToday\(d, counts\);/.test(R('renderer/js/today-lanes.js')), 'the hooks are in place');
+assert.ok(/lookView\(v\);/.test(shell) && /lookToday\(d, counts\);/.test(R('renderer/js/today-lanes.js')), 'the hooks are in place');
 // The second clock is readable at every hour (it was near-white on beige from 6 PM).
 assert.ok(!/\.dc-zone\.late b/.test(R('renderer/styles/theme/base.css')) && /late = isNight\(h\)/.test(shell));
 // The same patient's two pending prescriptions, minutes apart, are one row with ×2.

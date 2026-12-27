@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-look="new">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src blob:; frame-src blob:; object-src blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
@@ -25,6 +25,10 @@
 <link rel="stylesheet" href="styles/screens/tracking.css">
 <link rel="stylesheet" href="styles/screens/chat.css">
 <link rel="stylesheet" href="styles/motion.css">
+<link rel="stylesheet" href="looks/new/type.css">
+<link rel="stylesheet" href="looks/new/colors.css">
+<link rel="stylesheet" href="looks/new/layout.css">
+<link rel="stylesheet" href="looks/new/motion.css">
 </head>
 <body>
 <div class="dragbar"></div>
@@ -104,7 +108,7 @@
   </aside>
 
   <main class="content" id="content">
-    <!-- The New look's wall and shelf (renderer/looks/new); empty and hidden in Classic -->
+    <!-- The wall and shelf (renderer/looks/new) -->
     <section class="shelf" id="shelf" aria-label="Your shelf" hidden></section>
     <!-- Visits -->
     <section class="view" id="view-visits">
@@ -356,11 +360,6 @@
         <span class="hidden" id="sx-rx"></span>
       </div>
 
-      <div class="card" data-tab="alerts" id="look-card">
-        <h3>Look</h3>
-        <p class="muted small">Changes this computer only.</p>
-        <div class="look-slot"></div>
-      </div>
       <div class="card" data-tab="alerts">
         <h3>You</h3>
         <div class="row-line first"><div><strong>Your Name <i class="info" tabindex="0" data-tip="Used in the greeting when the app opens.">i</i></strong></div><input id="s-name" placeholder="e.g. Maria" style="width:210px" maxlength="30"></div>
@@ -439,7 +438,7 @@
     </div>
     </section>
   </main>
-  <!-- New look: the checklist and notes live here, beside every page but Settings -->
+  <!-- The checklist and notes live here, beside Today and the Inbox pages -->
   <aside class="sidepad" id="sidepad" aria-label="Checklist and notes" hidden></aside>
 </div>
 
@@ -475,6 +474,9 @@
 <script src="js/settings.js"></script>
 <script src="js/emailsettings.js"></script>
 <script src="js/later.js"></script>
+<script src="looks/new/art.js"></script>
+<script src="looks/new/motion.js"></script>
+<script src="looks/new/shelf.js"></script>
 <script src="js/look.js"></script>
 <script src="js/start.js"></script>
 </body>

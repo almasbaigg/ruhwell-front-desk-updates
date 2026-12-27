@@ -1,5 +1,5 @@
 /* NEW LOOK · colours, type and surfaces only (3.14). Sizes and places are in layout.css, movement in motion.css,
-   drawings in art.js. Loaded only while the New look is on. The wall, sky and shelf follow the real time of day
+   drawings in art.js. The wall, sky and shelf follow the real time of day
    (html[data-sky]); the pages under them stay light, so everything reads the same at night. */
 html[data-look="new"] {
   --sans: "Plus Jakarta Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
@@ -122,6 +122,5 @@ html[data-look="new"] {
   & .modal { border-radius: 18px !important; background: #fff !important; }
   & :is(.menu, .more-menu, .popover, .later-pop) { background: #fff !important; border: 0 !important; border-radius: 14px !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   & .overlay { background: rgba(20, 32, 30, .46) !important; }
-  & .look-opt { background: #f1eadf; } & .look-opt.on { border-color: #5f7d57; background: #e8ecdd; }
   & #jobs-dot { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 }
