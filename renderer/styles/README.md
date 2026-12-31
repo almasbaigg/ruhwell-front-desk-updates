@@ -23,7 +23,7 @@ Files load in the order in `ORDER` (the four theme files first: tokens, base, io
 - Feature code in `renderer/js` doesn't set colours, shadows or animations inline.
 - `!important` outside theme/motion is counted per file and can only go down.
 - A new screen gets its own `screens/<name>.css`, added to `ORDER` and `index.html`.
-- Motion is the app's own: `--spring` for things arriving, `--glide` for things moving, short durations,
+- Motion is the app's own: `--spring` for things arriving, `--glide` for things moving, three shared speeds (`--quick`, `--move`, `--open`),
   transform and opacity only. The press, tab thumb, peek and section-entry springs come from `motion.css` and
   `renderer/js/feedback.js`.
 

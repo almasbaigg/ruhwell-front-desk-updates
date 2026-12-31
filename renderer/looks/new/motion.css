@@ -1,22 +1,25 @@
 /* NEW LOOK · movement only (3.14). Every move is under half a second (an object landing on the shelf a little more),
    never blocks a click, and uses transform and opacity. Quiet life rests when the window is hidden or the battery is
    low (.shelf-rest), and everything is off with Reduce Motion. */
+/* Speeds (tokens.css): --quick for what you touch (hover, press, colour, and small things leaving), --move for what appears or
+   changes place (menus, pickers, Later, lists, tabs, conversations), --open for what opens (windows, pages, the shelf). One
+   curve, --glide. Things leave one step quicker than they came. Only the scenery and small celebrations have their own time. */
 html[data-look="new"] {
-  & .shelf { transition: height .5s cubic-bezier(.22, .8, .24, 1), background-color 1.6s ease; view-transition-name: shelf; }
+  & .shelf { transition: height var(--open) var(--glide), background-color 1.6s ease; view-transition-name: shelf; }
   & .sidebar { view-transition-name: side; transition: background-color 1.6s ease; } & .sidepad { view-transition-name: pad; } 
   & .vt-opener { view-transition-name: opener; }
   & :is(.sky, .hill-a, .hill-b) { transition: fill 1.6s ease, opacity 1.6s ease; }
   & .sh-obj { transition: opacity .6s ease; } & .sh-obj.land svg { animation: nl-land .75s cubic-bezier(.4, 0, .3, 1) .35s backwards; transform-origin: 50% 100%; }
-  & .shelf.unfold .sh-row { animation: nl-rise .5s cubic-bezier(.22, .8, .24, 1) backwards; } & .shelf.unfold .sh-window { animation: nl-drop .5s cubic-bezier(.22, .8, .24, 1) backwards; }
-  & .hop > :not(.sh-ink) { animation: nl-hop .42s cubic-bezier(.22, .8, .24, 1) backwards; }
+  & .shelf.unfold .sh-row { animation: nl-rise var(--open) var(--glide) backwards; } & .shelf.unfold .sh-window { animation: nl-drop var(--open) var(--glide) backwards; }
+  & .hop > :not(.sh-ink) { animation: nl-hop var(--open) var(--glide) backwards; }
   & .sh-tabs.hop > :nth-child(2) { animation-delay: .03s; } & .sh-tabs.hop > :nth-child(3) { animation-delay: .07s; } & .sh-tabs.hop > :nth-child(4) { animation-delay: .11s; } & .sh-tabs.hop > :nth-child(5) { animation-delay: .15s; } & .sh-tabs.hop > :nth-child(6) { animation-delay: .19s; }
-  & .shelf-box { transition: transform .2s cubic-bezier(.22, .8, .24, 1), background-color .4s ease; } & .shelf-box:hover { transform: translateY(-5px); } & .shelf-box:active { transform: scale(.97); }
-  & .shelf-box svg { transition: transform .3s cubic-bezier(.22, .8, .24, 1); } & .shelf-box:hover svg { transform: translateY(-2px) rotate(-2.5deg) scale(1.05); }
-  & .shelf-tab { transition: color .24s ease, background-color .24s ease; } & .st-ic, & .shelf-tab i { transition: background-color .24s ease, color .24s ease; } & .sh-ink { transition: transform .28s cubic-bezier(.22, .8, .24, 1), width .28s cubic-bezier(.22, .8, .24, 1), opacity .2s ease; } & .sh-ink.still { transition: none; } & .shelf-tab svg { transition: transform .25s cubic-bezier(.22, .8, .24, 1); } & .shelf-tab:hover svg { transform: translateY(-3px); }
-  & .tick { animation: nl-tick .35s cubic-bezier(.22, .8, .24, 1); }
-  & #view-today.entering :is(#today-next, .board, .shelf-box) { animation: nl-rise .45s cubic-bezier(.22, .8, .24, 1) backwards; }
+  & .shelf-box { transition: transform var(--quick) var(--glide), background-color var(--open) ease; } & .shelf-box:hover { transform: translateY(-5px); } & .shelf-box:active { transform: scale(.97); }
+  & .shelf-box svg { transition: transform var(--move) var(--glide); } & .shelf-box:hover svg { transform: translateY(-2px) rotate(-2.5deg) scale(1.05); }
+  & .shelf-tab { transition: color var(--move) ease, background-color var(--move) ease; } & .st-ic, & .shelf-tab i { transition: background-color var(--move) ease, color var(--move) ease; } & .sh-ink { transition: transform var(--move) var(--glide), width var(--move) var(--glide), opacity var(--quick) ease; } & .sh-ink.still { transition: none; } & .shelf-tab svg { transition: transform var(--move) var(--glide); } & .shelf-tab:hover svg { transform: translateY(-3px); }
+  & .tick { animation: nl-tick var(--open) var(--glide); }
+  & #view-today.entering :is(#today-next, .board, .shelf-box) { animation: nl-rise var(--open) var(--glide) backwards; }
   & #view-today.entering .board { animation-delay: .04s; } & #view-today.entering .shelf-box:nth-child(1) { animation-delay: .06s; } & #view-today.entering .shelf-box:nth-child(2) { animation-delay: .1s; } & #view-today.entering .shelf-box:nth-child(3) { animation-delay: .14s; } & #view-today.entering .shelf-box:nth-child(4) { animation-delay: .18s; } & #view-today.entering .shelf-box:nth-child(5) { animation-delay: .22s; }
-  & .convo.swap > * { animation: nl-slide .24s cubic-bezier(.22, .8, .24, 1); }
+  & .convo.swap > * { animation: nl-slide var(--move) var(--glide); }
 
   /* Quiet life */
   & .sway { transform-origin: 50% 100%; animation: nl-sway 3.4s ease-in-out infinite alternate; }
@@ -42,42 +45,42 @@ html[data-look="new"].shelf-rest :is(.sh-obj:not(.land), .sh-window, .sh-art, .s
 
 /* The box grows into its page and folds back. The page under it fades up; clicks always go through. */
 html[data-look="new"]::view-transition { pointer-events: none; }
-html[data-look="new"]::view-transition-group(*) { animation-duration: .4s; animation-timing-function: cubic-bezier(.22, .8, .24, 1); }
-html[data-look="new"]::view-transition-old(root) { animation: nl-out .16s ease both; }
-html[data-look="new"]::view-transition-new(root) { animation: nl-in .38s cubic-bezier(.22, .8, .24, 1) both; }
+html[data-look="new"]::view-transition-group(*) { animation-duration: var(--open); animation-timing-function: var(--glide); }
+html[data-look="new"]::view-transition-old(root) { animation: nl-out var(--quick) ease both; }
+html[data-look="new"]::view-transition-new(root) { animation: nl-in var(--open) var(--glide) both; }
 @keyframes nl-out { to { opacity: 0; } }
 @keyframes nl-in { from { opacity: 0; transform: translateY(20px); } }
 
 /* Patient side panel: slides in from the edge, no bounce. */
-html[data-look="new"] .peek { transform: translateX(102%); transition: transform .22s cubic-bezier(.22, .8, .24, 1); }
+html[data-look="new"] .peek { transform: translateX(102%); transition: transform var(--move) var(--glide); }
 html[data-look="new"] .peek.open { transform: none; }
 
 /* 3.15 · more life. Windows grow out of the button that opened them and fold back into it. No bounce. */
 html[data-look="new"] {
-  & #overlay:not(.hidden):not(.ov-closing) { animation: nl-in-soft .2s ease both; } & #overlay.ov-closing { animation: nl-veil-out .2s ease both !important; }
-  & #overlay:not(.ov-closing) #modal { animation: none; } & #overlay:not(.hidden):not(.ov-closing) #modal.m-open { animation: nl-window .34s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 50%; } & #overlay:not(.hidden):not(.ov-closing) #modal.m-swap { animation: nl-in-soft .2s ease both; } & #overlay.ov-closing #modal { animation: nl-window-out .2s cubic-bezier(.5, 0, .8, .4) both !important; }
-  & .sub-overlay { animation: nl-in-soft .18s ease both; } & .sub-modal, & .ec-prev { animation: nl-rise .26s cubic-bezier(.2, .8, .2, 1) both; }
-  & .pick-pop { transform-origin: 50% 0; animation: nl-unroll .18s cubic-bezier(.2, .8, .2, 1) both; } & .pick-pop.up { transform-origin: 50% 100%; } & .pick-pop.gone { animation: nl-out .13s ease both; } & .pick-pop button { transition: background-color .12s ease; }
-  & .need-line { animation: nl-drop .3s cubic-bezier(.2, .8, .2, 1) both; }
+  & #overlay:not(.hidden):not(.ov-closing) { animation: nl-in-soft var(--move) ease both; } & #overlay.ov-closing { animation: nl-veil-out var(--move) ease both !important; }
+  & #overlay:not(.ov-closing) #modal { animation: none; } & #overlay:not(.hidden):not(.ov-closing) #modal.m-open { animation: nl-window var(--open) var(--glide) both; transform-origin: 50% 50%; } & #overlay:not(.hidden):not(.ov-closing) #modal.m-swap { animation: nl-in-soft var(--move) ease both; } & #overlay.ov-closing #modal { animation: nl-window-out var(--move) cubic-bezier(.4, 0, .7, .4) both !important; }
+  & .sub-overlay { animation: nl-in-soft var(--move) ease both; } & .sub-modal, & .ec-prev { animation: nl-rise var(--move) var(--glide) both; }
+  & .pick-pop { transform-origin: 50% 0; animation: nl-unroll var(--move) var(--glide) both; } & .pick-pop.up { transform-origin: 50% 100%; } & .pick-pop.gone { animation: nl-out var(--quick) ease both; } & .pick-pop button { transition: background-color var(--quick) ease; }
+  & .need-line { animation: nl-drop var(--move) var(--glide) both; }
 
   /* Lists: the side you're heading to is where the new list comes from */
-  & .swap-in { animation: nl-from-right .24s cubic-bezier(.2, .8, .2, 1) both !important; } & .swap-in.to-left { animation-name: nl-from-left !important; }
-  & :is(.trow-btn, .prow, .call-row, .em-row, .rx-row, .trk-row, .item, .ns-then button, .pt-row, .btn, .nav, .cat-chip) { transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
-  & :is(.trow-btn, .em-row) :is(.avatar, .em-av) { transition: transform .2s cubic-bezier(.2, .8, .2, 1); } & :is(.trow-btn, .em-row):hover :is(.avatar, .em-av) { transform: scale(1.06); } & .btn.primary:hover svg { transform: translateX(2px); } & .btn svg { transition: transform .18s ease; }
-  & .rx-group.just-clear .rx-end .empty-art svg { animation: nl-rise .5s cubic-bezier(.2, .8, .2, 1) both; } & .rx-group:not(.just-clear) .rx-end .empty-art svg { animation: none; }
-  & .rx-fold > summary svg { transition: transform .2s ease; } & .rx-fold[open] > summary svg { transform: rotate(180deg); }
-  & .fold-away { overflow: hidden; pointer-events: none; animation: nl-fold .3s cubic-bezier(.4, 0, .2, 1) both !important; }
-  & .just-in { animation: nl-arrive .45s cubic-bezier(.2, .8, .2, 1) both; transition: background-color 1.6s ease .4s !important; }
-  & .next-strip.leaving { animation: nl-next-out .22s ease both; } & #today-next .next-strip.moves-in:not(.leaving) .ns-w { animation: nl-rise .3s cubic-bezier(.2, .8, .2, 1) both; }
+  & .swap-in { animation: nl-from-right var(--move) var(--glide) both !important; } & .swap-in.to-left { animation-name: nl-from-left !important; }
+  & :is(.trow-btn, .prow, .call-row, .em-row, .rx-row, .trk-row, .item, .ns-then button, .pt-row, .btn, .nav, .cat-chip) { transition: background-color var(--quick) ease, border-color var(--quick) ease, color var(--quick) ease, transform var(--quick) var(--glide), opacity var(--quick) ease; }
+  & :is(.trow-btn, .em-row) :is(.avatar, .em-av) { transition: transform var(--quick) var(--glide); } & :is(.trow-btn, .em-row):hover :is(.avatar, .em-av) { transform: scale(1.06); } & .btn.primary:hover svg { transform: translateX(2px); } & .btn svg { transition: transform var(--quick) ease; }
+  & .rx-group.just-clear .rx-end .empty-art svg { animation: nl-rise var(--open) var(--glide) both; } & .rx-group:not(.just-clear) .rx-end .empty-art svg { animation: none; }
+  & .rx-fold > summary svg { transition: transform var(--quick) ease; } & .rx-fold[open] > summary svg { transform: rotate(180deg); }
+  & .fold-away { overflow: hidden; pointer-events: none; animation: nl-fold var(--move) cubic-bezier(.4, 0, .2, 1) both !important; }
+  & .just-in { animation: nl-arrive var(--open) var(--glide) both; transition: background-color 1.6s ease .4s !important; }
+  & .next-strip.leaving { animation: nl-next-out var(--move) ease both; } & #today-next .next-strip.moves-in:not(.leaving) .ns-w { animation: nl-rise var(--move) var(--glide) both; }
 
   /* The right panel */
-  & .sidepad .cl-item .txt { transition: color .3s ease; } & .sidepad .cl-item.inked { animation: nl-ink .5s ease both; } & .pad-plant .sway { transform-origin: 50% 80%; } & .pad-plant.grow .newest { transform-origin: 50% 60%; animation: nl-leaf .7s cubic-bezier(.2, .8, .2, 1) both; }
-  & .notes.turn { transform-origin: 50% 0; animation: nl-turn .4s cubic-bezier(.3, .7, .2, 1) both; } & .notes.turn-back { transform-origin: 50% 0; animation: nl-turn-back .4s cubic-bezier(.3, .7, .2, 1) both; }
+  & .sidepad .cl-item .txt { transition: color var(--move) ease; } & .sidepad .cl-item.inked { animation: nl-ink var(--open) ease both; } & .pad-plant .sway { transform-origin: 50% 80%; } & .pad-plant.grow .newest { transform-origin: 50% 60%; animation: nl-leaf .7s cubic-bezier(.2, .8, .2, 1) both; }
+  & .notes.turn { transform-origin: 50% 0; animation: nl-turn var(--open) cubic-bezier(.3, .7, .2, 1) both; } & .notes.turn-back { transform-origin: 50% 0; animation: nl-turn-back var(--open) cubic-bezier(.3, .7, .2, 1) both; }
 
   /* Quiet life */
-  & #jobs-dot .status-line.busy .dot { animation: nl-breath 1.6s ease-in-out infinite alternate; } & #jobs-dot .status-line .dot { transition: background-color .8s ease; } & .vm-wave i { transition: transform .09s linear; } & .glow { animation: nl-glow 3.6s ease-in-out infinite alternate; }
-  & .empty-art svg { animation: nl-rise .5s cubic-bezier(.2, .8, .2, 1) both; } & .empty-art .sway { animation-duration: 4.2s; } & .pt-now i { transition: transform 1s ease; } & .pt-row.next.soon { animation: nl-soon 2.4s ease-in-out infinite alternate; }
-  & .w-stars circle:nth-child(2n) { animation: nl-twinkle 2.6s ease-in-out infinite alternate; } & .sh-obj.on:hover svg { transform: rotate(-2deg) scale(1.03); } & .sh-obj svg { transition: transform .35s cubic-bezier(.2, .8, .2, 1); transform-origin: 50% 100%; }
+  & #jobs-dot .status-line.busy .dot { animation: nl-breath 1.6s ease-in-out infinite alternate; } & #jobs-dot .status-line .dot { transition: background-color .8s ease; } & .vm-wave i { transition: transform var(--quick) linear; } & .glow { animation: nl-glow 3.6s ease-in-out infinite alternate; }
+  & .empty-art svg { animation: nl-rise var(--open) var(--glide) both; } & .empty-art .sway { animation-duration: 4.2s; } & .pt-now i { transition: transform 1s ease; } & .pt-row.next.soon { animation: nl-soon 2.4s ease-in-out infinite alternate; }
+  & .w-stars circle:nth-child(2n) { animation: nl-twinkle 2.6s ease-in-out infinite alternate; } & .sh-obj.on:hover svg { transform: rotate(-2deg) scale(1.03); } & .sh-obj svg { transition: transform var(--open) var(--glide); transform-origin: 50% 100%; }
 }
 html[data-look="new"].shelf-rest :is(.pt-row.soon, #jobs-dot .dot) { animation-play-state: paused !important; }
 @keyframes nl-veil-out { from { opacity: var(--co, 1); } to { opacity: 0; } }
@@ -98,11 +101,11 @@ html[data-look="new"].shelf-rest :is(.pt-row.soon, #jobs-dot .dot) { animation-p
 @keyframes nl-glow { from { opacity: .3; } to { opacity: .6; } }
 @keyframes nl-soon { to { opacity: .72; } }
 
-html[data-look="new"] .just-in :is(.em-av, .avatar, .dot-new) > .dw { animation: nl-pic .4s cubic-bezier(.2, .8, .2, 1); }   /* only on a row that just arrived, not at every refresh */
+html[data-look="new"] .just-in :is(.em-av, .avatar, .dot-new) > .dw { animation: nl-pic var(--open) var(--glide); }   /* only on a row that just arrived, not at every refresh */
 /* 3.16 · the small drawings. Pointing at a button moves the part of its picture that would move in real life: the plane
    lifts off, the lid opens, the bell rings. Opening a tab plays it once. Nothing moves by itself except a running timer. */
 html[data-look="new"] {
-  & .dw :is(.fly, .fly2, .up, .down, .lid, .rock, .flip, .spin, .stamp, .scribble, .back, .turn, .leafy, .page, .flap, .d1, .d2, .d3, .ring, .steam, .glowy) { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .28s ease; }
+  & .dw :is(.fly, .fly2, .up, .down, .lid, .rock, .flip, .spin, .stamp, .scribble, .back, .turn, .leafy, .page, .flap, .d1, .d2, .d3, .ring, .steam, .glowy) { transform-box: fill-box; transform-origin: 50% 50%; transition: transform var(--move) var(--glide), opacity var(--move) ease; }
   & .dw .lid { transform-origin: 100% 100%; } & .dw .ring { transform-origin: 50% 10%; } & .dw .leafy { transform-origin: 50% 100%; } & .dw .page { transform-origin: 0 50%; } & .dw .flap { transform-origin: 50% 0; } & .dw .steam { animation: none; }
   & :is(button, .nav, .btn):is(:hover, :focus-visible) > .dw {
     & .fly { transform: translate(2px, -2px); } & .fly2 { transform: translateX(2.5px); } & .up { transform: translateY(-2px); } & .down { transform: translateY(2px); } & .lid { transform: rotate(12deg) translateY(-1px); } & .rock { transform: rotate(-14deg); } & .flip { transform: rotate(180deg); }
@@ -110,25 +113,25 @@ html[data-look="new"] {
     & .d1 { transform: translateY(-1.5px); } & .d2 { transform: translateY(-1.5px); transition-delay: .06s; } & .d3 { transform: translateY(-1.5px); transition-delay: .12s; } & .steam { transform: translateY(-1.5px); } & .glowy { transform: scale(1.06); }
     & .ring { animation: nl-ring .6s ease both; }
   }
-  & .nav > .dw { transition: transform .25s cubic-bezier(.2, .8, .2, 1); } & .nav:hover > .dw { transform: translateY(-1px) scale(1.08); } & .nav.active > .dw { animation: nl-pic .4s cubic-bezier(.2, .8, .2, 1); }
-  & .seg-toggle > button.on > .dw { animation: nl-pic .4s cubic-bezier(.2, .8, .2, 1); }
+  & .nav > .dw { transition: transform var(--move) var(--glide); } & .nav:hover > .dw { transform: translateY(-1px) scale(1.08); } & .nav.active > .dw { animation: nl-pic var(--open) var(--glide); }
+  & .seg-toggle > button.on > .dw { animation: nl-pic var(--open) var(--glide); }
 
   /* What a button did, shown by its own picture */
-  & .play .fly { animation: nl-away .7s cubic-bezier(.4, 0, .2, 1) both; } & .play .down { animation: nl-into .5s cubic-bezier(.2, .8, .2, 1) both; } & .play .stamp { animation: nl-stamp .35s cubic-bezier(.2, .8, .2, 1) both; }
+  & .play .fly { animation: nl-away .7s cubic-bezier(.4, 0, .2, 1) both; } & .play .down { animation: nl-into var(--open) var(--glide) both; } & .play .stamp { animation: nl-stamp var(--open) var(--glide) both; }
 
   /* Menus open once, as one card; the rows follow each other in */
-  & #popover:not(.hidden) .menu > button, & .more-menu:not(.hidden) > button { animation: nl-row .24s cubic-bezier(.2, .8, .2, 1) both; } & :is(#popover .menu, .more-menu) > :nth-child(2) { animation-delay: .02s !important; } & :is(#popover .menu, .more-menu) > :nth-child(3) { animation-delay: .04s !important; } & :is(#popover .menu, .more-menu) > :nth-child(4) { animation-delay: .06s !important; } & :is(#popover .menu, .more-menu) > :nth-child(n+5) { animation-delay: .08s !important; }
+  & #popover:not(.hidden) .menu > button, & .more-menu:not(.hidden) > button { animation: nl-row var(--move) var(--glide) both; } & :is(#popover .menu, .more-menu) > :nth-child(2) { animation-delay: .02s !important; } & :is(#popover .menu, .more-menu) > :nth-child(3) { animation-delay: .04s !important; } & :is(#popover .menu, .more-menu) > :nth-child(4) { animation-delay: .06s !important; } & :is(#popover .menu, .more-menu) > :nth-child(n+5) { animation-delay: .08s !important; }
 
   /* The hourglass: sand runs while a timer does, and it turns over when time is up */
-  & #dc-timer svg { transition: transform .3s cubic-bezier(.2, .8, .2, 1); } & .dial-clock.timing:not(.paused, .timeup) #dc-timer .flip { animation: nl-glass 6s ease-in-out infinite; } & .dial-clock.timeup #dc-timer .flip { transform: rotate(180deg); }
+  & #dc-timer svg { transition: transform var(--move) var(--glide); } & .dial-clock.timing:not(.paused, .timeup) #dc-timer .flip { animation: nl-glass 6s ease-in-out infinite; } & .dial-clock.timeup #dc-timer .flip { transform: rotate(180deg); }
 
   /* The foot: the mark fills as parts finish; its dot eases in */
-  & .side-foot .jd-mark::after { transition: background-color .5s ease; } & .side-foot .nav-settings:hover .spin { transform: rotate(60deg); }
+  & .side-foot .jd-mark::after { transition: background-color var(--open) ease; } & .side-foot .nav-settings:hover .spin { transform: rotate(60deg); }
 
   /* A box that was just cleared, and what lands on the shelf for it */
   & .shelf-box.cleared svg { animation: nl-cleared .6s cubic-bezier(.2, .8, .2, 1) both; } & .sh-obj.land .sway { animation: nl-leaf .7s cubic-bezier(.2, .8, .2, 1) .6s backwards; } & .sh-obj.land .steam { animation: nl-rise .7s ease .7s backwards; }
   & .bird { animation: nl-bird 46s linear 4s infinite both; } & .bird path { transform-box: fill-box; transform-origin: 50% 100%; animation: nl-flap .5s ease-in-out infinite alternate; }
-  & .rz::before { transition: background-color .15s ease, transform .2s cubic-bezier(.2, .8, .2, 1); } & .rz:is(:hover, .on)::before { transform: scaleY(1.4); }
+  & .rz::before { transition: background-color var(--quick) ease, transform var(--quick) var(--glide); } & .rz:is(:hover, .on)::before { transform: scaleY(1.4); }
 }
 html[data-look="new"].shelf-rest #dc-timer .flip { animation-play-state: paused !important; }
 html[data-look="new"].rz-now :is(.sidepad *, .split *) { transition: none !important; }
@@ -143,7 +146,23 @@ html[data-look="new"].rz-now :is(.sidepad *, .split *) { transition: none !impor
 @keyframes nl-bird { 0% { transform: translate(-40px, 26px); } 30%, 100% { transform: translate(300px, -14px); } }
 @keyframes nl-flap { to { transform: scaleY(.45); } }
 
+/* 3.16.1 · a little more life, at the same three speeds */
+html[data-look="new"] {
+  /* Opening a page: its rows come up one after the other, once */
+  & .view.arrive :is(.list-pane [id$="-list"], #ca-list, #ca-due, #visit-list, .trk-list, #hi-list, #rx-groups) > :nth-child(-n+9), & #view-settings.arrive .card { animation: nl-up var(--open) var(--glide) backwards; }
+  & .view.arrive :is([id$="-list"], #ca-due, .trk-list, #rx-groups) > :nth-child(2) { animation-delay: .03s; } & .view.arrive :is([id$="-list"], #ca-due, .trk-list, #rx-groups) > :nth-child(3) { animation-delay: .06s; } & .view.arrive :is([id$="-list"], #ca-due, .trk-list, #rx-groups) > :nth-child(4) { animation-delay: .09s; } & .view.arrive :is([id$="-list"], #ca-due, .trk-list, #rx-groups) > :nth-child(5) { animation-delay: .12s; } & .view.arrive :is([id$="-list"], #ca-due, .trk-list, #rx-groups) > :nth-child(n+6) { animation-delay: .15s; }
+  /* A search that goes from results to nothing, or back */
+  & .soften { animation: nl-soften var(--move) ease both; }
+  /* Searching the notes unrolls under the title, and rolls up again */
+  & .sidepad .nt-search { transform-origin: 50% 0; animation: nl-unroll var(--move) var(--glide) both; } & .sidepad .nt-search.gone { animation: nl-out var(--quick) ease both; }
+  /* A number that changed: the new one comes up into place */
+  & .count-up { animation: nl-count var(--open) var(--glide); }
+}
+@keyframes nl-up { from { opacity: 0; transform: translateY(10px); } }
+@keyframes nl-soften { from { opacity: .15; } }
+@keyframes nl-count { from { opacity: 0; transform: translateY(7px); } }
+
 @media (prefers-reduced-motion: reduce) {
-  html[data-look="new"] :is(.shelf, .shelf *, .shelf-box, .shelf-box *, .sidebar, .convo.swap > *, .peek, #view-today.entering *, #overlay, #modal, .sub-overlay, .sub-modal, .pick-pop, .need-line, .swap-in, .fold-away, .just-in, .next-strip, .next-strip *, .sidepad, .sidepad *, .empty-art *, .dw, .dw *, #popover *, .more-menu *, .rz::before, .pt-row, .trow-btn, .em-row, #jobs-dot .dot) { animation: none !important; transition: none !important; }
+  html[data-look="new"] :is(.shelf, .shelf *, .shelf-box, .shelf-box *, .sidebar, .convo.swap > *, .peek, #view-today.entering *, #overlay, #modal, .sub-overlay, .sub-modal, .pick-pop, .need-line, .swap-in, .soften, .count-up, .view.arrive *, .fold-away, .just-in, .next-strip, .next-strip *, .sidepad, .sidepad *, .empty-art *, .dw, .dw *, #popover *, .more-menu *, .rz::before, .pt-row, .trow-btn, .em-row, #jobs-dot .dot) { animation: none !important; transition: none !important; }
   html[data-look="new"]::view-transition-group(*), html[data-look="new"]::view-transition-old(*), html[data-look="new"]::view-transition-new(*) { animation: none !important; }
 }

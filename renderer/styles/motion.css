@@ -8,8 +8,8 @@
 .spin svg { animation: spin 1s linear infinite; }
 input, select, textarea { transition: border-color .15s, box-shadow .15s; }
 .check span { transition: all .15s; }
-.switch > span { transition: background .2s; }
-.switch > span::after { transition: transform 160ms cubic-bezier(.2, .7, .2, 1); }
+.switch > span { transition: background var(--quick); }
+.switch > span::after { transition: transform var(--quick) var(--glide); }
 .nav { transition: background .15s, color .15s; }
 .nav svg { transition: all .15s; }
 .status-line { transition: background .15s; }
@@ -53,7 +53,7 @@ i.info::after { transition: opacity .15s, transform .15s; }
 .sync-veil { transition: opacity .35s ease; }
 .sync-card { transition: opacity .35s ease, transform .5s cubic-bezier(.2,.8,.2,1), right .5s cubic-bezier(.2,.8,.2,1), bottom .5s cubic-bezier(.2,.8,.2,1); }
 @media (prefers-reduced-motion: reduce) { .sync-card, .sync-veil { transition: none; } }
-.fx-sheet { transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .25s ease; }
+.fx-sheet { transition: transform var(--open) var(--glide), opacity var(--move) ease; }
 @media (prefers-reduced-motion: reduce) { .fx-sheet { transition: none; } }
 i.info::before { transition: opacity .15s; }
 .view:not(.hidden) { animation: view-in .26s cubic-bezier(.2,.8,.2,1) both; }
@@ -75,8 +75,8 @@ i.info::before { transition: opacity .15s; }
 }
 .top-timer .timer-run { animation: rise .3s cubic-bezier(.2,.8,.2,1) both; }
 .cat-chip, .fx-chips button { transition: background .15s, transform .15s; }
-#popover.cal-pop { animation: sheet-in .22s cubic-bezier(.2,.9,.25,1) both; }
-#popover.cal-pop .mini-grid button { transition: background .12s, transform .12s; }
+#popover.cal-pop { animation: sheet-in var(--move) var(--glide) both; }
+#popover.cal-pop .mini-grid button { transition: background var(--quick), transform var(--quick); }
 .al-tg span { transition: background .15s, color .15s, border-color .15s, transform .15s; }
 .pill.woke { animation: woke-in .5s cubic-bezier(.32,.72,0,1) both; }
 @keyframes woke-in { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -96,7 +96,7 @@ i.info::before { transition: opacity .15s; }
 @keyframes g-in { from { opacity: 0; transform: translateY(14px); } }
 @keyframes g-line { to { width: 160px; } }
 #greet.still * { animation: none !important; }
-.nt-search { animation: rise .2s ease both; }
+.nt-search { animation: rise var(--move) ease both; }
 #greet { transition: opacity .6s ease, transform .6s ease; }
 #greet .g-logo { animation: g-in 1s cubic-bezier(.2,1,.3,1) both; }
 #greet h1 { animation: g-in 1.1s .35s cubic-bezier(.2,1,.3,1) both; }
@@ -115,7 +115,7 @@ i.info::before { transition: opacity .15s; }
 .mp-bubble { transform-origin: right bottom; }
 .mp-bubble.fly { animation: bubble-fly .42s cubic-bezier(.5,0,.75,0) forwards; }
 @keyframes bubble-fly { 0% { transform: none; } 25% { transform: translateY(4px) scale(.98); } 100% { transform: translate(40px, -160px) scale(.6); opacity: 0; } }
-.fx-sheet:not(.open) { transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .25s ease, visibility 0s .32s; }
+.fx-sheet:not(.open) { transition: transform var(--open) var(--glide), opacity var(--move) ease, visibility 0s .32s; }
 .needs-banner { animation: rise .35s cubic-bezier(.2,.9,.25,1) both; }
 .nb-ic { animation: nb-pulse 2.4s ease-in-out infinite; }
 @keyframes nb-pulse { 50% { box-shadow: 0 0 0 7px rgba(228,146,110,.18); } }
@@ -124,12 +124,6 @@ i.info::before { transition: opacity .15s; }
 .ec-refill { animation: rise .25s ease both; }
 .nt-task-btn { transition: background .15s, transform .15s; }
 @keyframes drop-in { from { opacity: 0; transform: translateY(-8px); } }
-.view.entering .list-pane .scroll > *:nth-child(-n+14), .view.entering #p-list > *:nth-child(-n+14), .view.entering #visit-list > *:nth-child(-n+10), .view.entering .board > * { animation: drop-in .38s cubic-bezier(.2,.9,.25,1) both; }
-.view.entering .list-pane .scroll > *:nth-child(2), .view.entering #visit-list > *:nth-child(2), .view.entering .board > *:nth-child(2) { animation-delay: 30ms; }
-.view.entering .list-pane .scroll > *:nth-child(3), .view.entering #visit-list > *:nth-child(3), .view.entering .board > *:nth-child(3) { animation-delay: 60ms; }
-.view.entering .list-pane .scroll > *:nth-child(4), .view.entering #visit-list > *:nth-child(4) { animation-delay: 90ms; }
-.view.entering .list-pane .scroll > *:nth-child(5), .view.entering #visit-list > *:nth-child(5) { animation-delay: 120ms; }
-.view.entering .list-pane .scroll > *:nth-child(n+6), .view.entering #visit-list > *:nth-child(n+6) { animation-delay: 150ms; }
 .btn, .icon-btn, .seg-toggle button, .cat-chip, .ws-day { transition: transform .14s cubic-bezier(.32,.72,0,1), background-color .15s, box-shadow .15s, border-color .15s, color .15s; }
 .cl-item .check input:checked + span { animation: tick-pop .32s cubic-bezier(.32,.72,0,1); }
 @keyframes tick-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
@@ -143,7 +137,7 @@ i.info::before { transition: opacity .15s; }
 .tpl-view, .tpl-edit { animation: fade .2s ease both; }
 @keyframes jd-spin { to { transform: rotate(360deg); } }
 @keyframes jd-bump { 40% { transform: scale(1.18); } }
-#jobs-pane { animation: sheet-pop .28s cubic-bezier(.32,.72,0,1) both; }
+#jobs-pane { animation: sheet-pop var(--move) var(--glide) both; }
 @media (prefers-reduced-motion: reduce) { #jobs-dot.busy .jd-fill { animation: none; } }
 .jp-ic .spin { animation: spin .8s linear infinite; }
 .hi-row { transition: box-shadow .15s, transform .15s; }
@@ -155,7 +149,7 @@ i.info::before { transition: opacity .15s; }
 .wrap-card { animation: sheet-pop .45s cubic-bezier(.32,.72,0,1) both; transform-origin: bottom left; transition: opacity .3s, transform .3s; }
 @media (prefers-reduced-motion: reduce) { .wb-wave, .wb-banner, .wrap-card { animation: none; } }
 .list-pane .scroll > *:not(.active) { transition: background .15s, transform .15s; }
-.menu button, .more-menu button { transition: background .12s, color .12s, padding .15s; }
+.menu button, .more-menu button { transition: background var(--quick), color var(--quick), padding var(--quick); }
 select, input[type=text], input[type=search], input[type=email], input[type=time], input[type=date], input[type=password], input:not([type]), textarea { transition: border-color .15s, box-shadow .15s; }
 .seg-toggle button { transition: background .2s, color .2s, box-shadow .2s, transform .14s; }
 [data-tip]:hover::after, [data-tip]:focus::after { animation: fade .18s ease both; }
@@ -210,8 +204,8 @@ button.ch-who { transition: background .15s; }
 .send-btn, .send-split .type-btn, .btn.primary { transition: filter .12s ease-out !important; }
 @keyframes jd-rise { 0% { transform: translateY(140px); } 70% { transform: translateY(0); } 100% { transform: translateY(0); opacity: .2; } }
 #jobs-pane { transform-origin: bottom left; }
-.ap-card { animation: apc-in .42s cubic-bezier(.32,.72,0,1) both; transform-origin: top right; }
-.ap-card.tuck { animation: apc-out .36s cubic-bezier(.6,0,.8,.4) both; }
+.ap-card { animation: apc-in var(--open) var(--glide) both; transform-origin: top right; }
+.ap-card.tuck { animation: apc-out var(--open) cubic-bezier(.6,0,.8,.4) both; }
 @keyframes apc-in { from { opacity: 0; transform: translateY(-14px) scale(.92); } to { opacity: 1; transform: none; } }
 @keyframes apc-out { to { opacity: 0; transform: translateY(-40px) scale(.55); } }
 button.fb-busy::after, .btn.fb-busy::after { transform-origin: left center; animation: fb-fill 2.8s cubic-bezier(.15,.6,.25,1) forwards; }
@@ -238,11 +232,11 @@ body.timeup-glow::after { animation: glow-beat 4s ease-in-out infinite; }
 .pt-next span { transition: transform .2s; }
 .act-pill .side-sync { transition: transform .35s cubic-bezier(.32,.72,0,1), background .2s, box-shadow .2s; }
 .act-pill .side-sync.spin svg { animation: spin 1s linear infinite; }
-.sidebar .nav { transition: background .2s ease, color .2s ease; }
-.pt-row { transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease !important; }
-#rx-groups .rx-row { transition: box-shadow .25s ease; }
-.later-pop { animation: lp-in .18s cubic-bezier(.2,.9,.3,1) both; }
-.later-pop.closing { animation: lp-out .18s ease both; }
+.sidebar .nav { transition: background var(--quick) ease, color var(--quick) ease; }
+.pt-row { transition: transform var(--move) var(--glide), box-shadow var(--move) ease !important; }
+#rx-groups .rx-row { transition: box-shadow var(--move) ease; }
+.later-pop { animation: lp-in var(--move) var(--glide) both; }
+.later-pop.closing { animation: lp-out var(--move) ease both; }
 @keyframes lp-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes lp-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
 .lp-x { transition: background .15s; }
@@ -252,7 +246,7 @@ body.timeup-glow::after { animation: glow-beat 4s ease-in-out infinite; }
 #jobs-dot .jd-fill { transition: transform .6s cubic-bezier(.2,.8,.2,1); }
 #jobs-dot.busy .jd-fill { animation: jd-rise 1.8s cubic-bezier(.45,.05,.55,.95) infinite; }
 #jobs-dot .status-line.busy .dot { animation: pulse 1.2s infinite; }
-#popover .when-menu button { transition: background .15s ease; }
+#popover .when-menu button { transition: background var(--quick) ease; }
 .dial .dl-face { transition: fill .6s ease, stroke .6s ease; }
 .dial .tm, .dial .th, .dial .dl-h, .dial .dl-m, .dial .dl-s { transition: stroke .6s ease, fill .6s ease; }
 .dial .dl-pin { transition: stroke .6s ease, fill .6s ease; }
@@ -260,10 +254,10 @@ body.timeup-glow::after { animation: glow-beat 4s ease-in-out infinite; }
 .dial .dl-left { transform-origin: center; transition: opacity .4s ease; }
 .dial .dl-left.last { animation: tm-bounce 1s ease-in-out infinite; }
 .dial-clock.timing .dial { transition: transform .2s; }
-body > .ln-item.lni-peek { transition: height .24s cubic-bezier(.2,.8,.2,1), top .24s cubic-bezier(.2,.8,.2,1), box-shadow .24s ease; }
+body > .ln-item.lni-peek { transition: height var(--move) var(--glide), top var(--move) var(--glide), box-shadow var(--move) ease; }
 body > .ln-item.lni-peek.measure { transition: none; }
-#popover .zone-menu button { transition: background .15s ease; }
-.later-pop .lp-body { transition: opacity .12s ease; }
+#popover .zone-menu button { transition: background var(--quick) ease; }
+.later-pop .lp-body { transition: opacity var(--quick) ease; }
 @keyframes press-in { to { scale: .955; } }
 @keyframes press-out { 0% { scale: .955; } 55% { scale: 1.025; } 100% { scale: 1; } }
 @keyframes icon-pop { 0% { scale: 1; } 45% { scale: 1.18; } 100% { scale: 1; } }
@@ -275,22 +269,22 @@ body > .ln-item.lni-peek.measure { transition: none; }
 @keyframes draw-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
 .fb-busy.v-save .fb-ic svg { animation: drop-save .9s ease-in-out infinite; }
 .fb-busy.v-sync .fb-ic svg { animation: spin-sync .9s linear infinite; }
-.fb-ok .fb-l svg path { animation: draw-tick .35s var(--glide) both; }
-.fb-ok { animation: press-out .45s var(--spring) both; }
+.fb-ok .fb-l svg path { animation: draw-tick var(--open) var(--glide) both; }
+.fb-ok { animation: press-out var(--open) var(--glide) both; }
 .fb-bad { animation: shake-no .42s ease both; }
 @keyframes seg-in { 0% { scale: .9; opacity: .6; } 100% { scale: 1; opacity: 1; } }
-:is(.seg-toggle, .comm-filter, .msg-switch, .cat-chips) button.on, .cat-chip.on { animation: seg-in .32s var(--spring); }
+:is(.seg-toggle, .comm-filter, .msg-switch, .cat-chips) button.on, .cat-chip.on { animation: seg-in var(--open) var(--glide); }
 @keyframes unfold { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
-.pt-folded, .hi-det, details[open] > :not(summary) { animation: unfold .28s var(--glide) both; }
-details.history { transition: height .3s var(--glide); }
+.pt-folded, .hi-det, details[open] > :not(summary) { animation: unfold var(--move) var(--glide) both; }
+details.history { transition: height var(--move) var(--glide); }
 @media (prefers-reduced-motion: reduce) { .is-pressing, .was-pressed, .fb-ok, .fb-bad, .fb-busy .fb-ic svg, :is(button, .btn):hover > svg:first-child { animation: none !important; } }
 @keyframes swap-in { from { opacity: .35; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
-.seg-toggle.has-thumb > button, .seg-toggle.has-thumb > button.on { animation: none !important; transition: color .25s ease; }
+.seg-toggle.has-thumb > button, .seg-toggle.has-thumb > button.on { animation: none !important; transition: color var(--move) ease; }
 .ln-switch button, .ln-switch button.on, .msg-switch button, .msg-switch button.on { animation: none !important; transition: color .25s ease; }
 @keyframes press-in-big { to { scale: .992; } }
 @keyframes press-out-big { from { scale: .992; } to { scale: 1; } }
-.press-big.is-pressing { animation: press-in-big .1s var(--glide) forwards !important; }
-.press-big.was-pressed { animation: press-out-big .18s var(--glide) both !important; }
+.press-big.is-pressing { animation: press-in-big var(--quick) var(--glide) forwards !important; }
+.press-big.was-pressed { animation: press-out-big var(--move) var(--glide) both !important; }
 
 /* Reduce Motion (review 2): last, and strong enough to win over menus and popovers that set their own animation. */
 @media (prefers-reduced-motion: reduce) {
@@ -319,12 +313,12 @@ details.history { transition: height .3s var(--glide); }
 @keyframes press-in { to { scale: .985; } }
 @keyframes press-out { from { scale: .985; } to { scale: 1; } }
 .is-pressing { animation: press-in .08s ease-out forwards !important; }
-.was-pressed { animation: press-out .14s ease-out both !important; }
+.was-pressed { animation: press-out var(--quick) ease-out both !important; }
 :is(button, .btn):not(:disabled):hover > svg:first-child, .nav:hover .ni svg, .ln-head:hover .ln-ic svg { animation: none; }
 @keyframes beat-done { 0%, 100% { scale: 1; } 50% { scale: 1.05; } }
 @keyframes swap-in { from { opacity: .82; } to { opacity: 1; } }
 .swap-in { animation: swap-in .15s ease-out both; }
-.seg-thumb { transition: transform .2s cubic-bezier(.2, .7, .2, 1), width .2s cubic-bezier(.2, .7, .2, 1), background .2s ease, opacity .12s ease-out; }
+.seg-thumb { transition: transform var(--quick) var(--glide), width var(--quick) var(--glide), background var(--quick) ease, opacity var(--quick) ease-out; }
 .ln-switch::before { transition: translate .2s cubic-bezier(.2, .7, .2, 1); }
 .btn { transition: background-color .12s ease-out, color .12s ease-out; }
 
@@ -339,7 +333,7 @@ details.history { transition: height .3s var(--glide); }
 #tx-pane.opening > * { transition: opacity .12s ease-out; }
 #tx-pane.refresh > * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { #tx-pane.opening > * { transition: none; } }
-.co-row { transition: background .18s ease; }
+.co-row { transition: background var(--quick) ease; }
 /* 3.9.9 (review 6): one rhythm. Conversation: only the messages fade in (header and reply box stay still). New rows
    fade in, done rows fade out, without moving. Dialogs open in 200 ms and close in 190 ms (matches closeModal). */
 @keyframes rfd-in { from { opacity: 0; } to { opacity: 1; } }
@@ -351,16 +345,16 @@ details.history { transition: height .3s var(--glide); }
   #tx-pane:not(.refresh):not(.opening) > #tx-body { animation: rfd-in 150ms cubic-bezier(.2, 0, 0, 1) both; }
   #view-today .ln-item.new { animation: rfd-in 140ms ease-out both; }
   #view-today .ln-item.leaving { animation: rfd-out 160ms ease-in both; }
-  #overlay:not(.hidden):not(.ov-closing) .modal { animation: rfd-sheet 200ms cubic-bezier(.2, .8, .2, 1) both; }
-  #overlay.ov-closing .modal { animation: rfd-out 190ms ease-in both !important; }
-  #overlay:not(.hidden):not(.ov-closing) .modal:has(.co-list) { animation: rfd-in 180ms ease-out both; }
-  .co-row { transition: background-color 100ms ease-out; }
+  #overlay:not(.hidden):not(.ov-closing) .modal { animation: rfd-sheet var(--move) var(--glide) both; }
+  #overlay.ov-closing .modal { animation: rfd-out var(--move) ease-in both !important; }
+  #overlay:not(.hidden):not(.ov-closing) .modal:has(.co-list) { animation: rfd-in var(--move) ease-out both; }
+  .co-row { transition: background-color var(--quick) ease-out; }
 }
 @media (prefers-reduced-motion: reduce) { #tx-pane > *, #view-today .ln-item, #overlay, #overlay .modal, .co-row { animation: none !important; transition: none !important; } }
 
 /* 3.10 (review 7): the selection glides under labels that stay still; no extra animation on the chosen button. */
 .seg-toggle button.on, .comm-filter button.on { animation: none !important; }
-.seg-thumb { transition: transform 180ms cubic-bezier(.2, .7, .2, 1), width 180ms cubic-bezier(.2, .7, .2, 1); }
+.seg-thumb { transition: transform var(--quick) var(--glide), width var(--quick) var(--glide); }
 @media (prefers-reduced-motion: reduce) { .switch > span::after, .seg-toggle .seg-thumb, .seg-thumb { transition: none !important; } }
 
 #view-today .fcover .fc-ic svg { transition: opacity .16s ease, color .16s ease; }
@@ -379,11 +373,11 @@ details.history { transition: height .3s var(--glide); }
 .btn.hold::before { transform-origin: left center; transition: transform 200ms var(--glide); } .btn.hold.holding::before { transition: transform 900ms linear; }
 @keyframes hold-hint { 40% { translate: 0 1.5px; } } .btn.hold-hint { animation: hold-hint 260ms ease-in-out; }
 @keyframes handoff { from { opacity: 0; translate: 0 5px; } }
-.handoff > * { animation: handoff 320ms cubic-bezier(.22, .8, .24, 1) backwards; }
+.handoff > * { animation: handoff var(--open) var(--glide) backwards; }
 .handoff > :nth-child(2) { animation-delay: 30ms; } .handoff > :nth-child(3) { animation-delay: 60ms; } .handoff > :nth-child(n+4) { animation-delay: 90ms; }
 .prog-fill { transform-origin: left center; transition: transform 380ms var(--glide), opacity 220ms ease; }
 @keyframes menu-from { from { opacity: 0; scale: .88; } }
-.popover:not(.hidden), .popover:not(.hidden):not(.cal-pop), .more-menu:not(.hidden) { animation: menu-from 180ms cubic-bezier(.22, .8, .24, 1) both !important; transform-origin: var(--from, 100% 0) !important; }
+.popover:not(.hidden), .popover:not(.hidden):not(.cal-pop), .more-menu:not(.hidden) { animation: menu-from var(--move) var(--glide) both !important; transform-origin: var(--from, 100% 0) !important; }
 .later-pop { transform-origin: var(--from, 100% 0) !important; }
-.seg-thumb { transition: transform 230ms cubic-bezier(.22, .8, .24, 1), width 230ms cubic-bezier(.22, .8, .24, 1); }
+.seg-thumb { transition: transform var(--move) var(--glide), width var(--move) var(--glide); }
 @media (prefers-reduced-motion: reduce) { .switch.squash > span::after, .handoff > *, .btn.hold-hint, .popover:not(.hidden), .popover:not(.hidden):not(.cal-pop), .more-menu:not(.hidden) { animation: none !important; } .prog-fill, .seg-thumb { transition: none !important; } }

@@ -57,3 +57,11 @@ document.addEventListener('click', (e) => {
     }).observe(h, { childList: true, subtree: id === 'rx-groups' || id === 'ca-due' || id === 'ca-list' });
   }
 })();
+/* A list that goes from rows to "nothing found" (or back) softens instead of blinking. Only on that change, not on every letter. */
+for (const id of ['tx-list', 'pm-list', 'em-list', 'fx-list', 'p-list', 'ca-list']) { const h = document.getElementById(id); if (!h) continue; let was = null;
+  new MutationObserver(() => { const any = !!h.querySelector('.trow-btn, .em-row, .prow, .call-row'); if (was !== null && any !== was && !h.classList.contains('swap-in') && !document.hidden) shelfPlay(h, 'soften', 260); was = any; }).observe(h, { childList: true }); }
+/* Puts a size back smoothly (the panel lines, on a double click or Reset): from → to, at the app's own --move speed. */
+function shelfTween(from, to, put, done) {
+  if (calmMotion.matches || document.hidden || Math.abs(from - to) < 2) return done(); const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--move')) * 1000 || 240, t0 = performance.now(); let stop = false;
+  const tick = (t) => { if (stop) return; const p = Math.min(1, Math.max(0, (t - t0) / ms)), e = 1 - Math.pow(1 - p, 3); if (p >= 1) return done(); put(from + (to - from) * e); requestAnimationFrame(tick); }; requestAnimationFrame(tick); return () => { stop = true; };
+}

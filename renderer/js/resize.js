@@ -12,19 +12,28 @@ function rzApply() {
 }
 const rzKeep = (k, v) => { try { if (v) localStorage.setItem('rfd-w-' + k, String(v)); else localStorage.removeItem('rfd-w-' + k); } catch {} rzApply(); rzLabel(); };
 function rzLabel() { const el = document.getElementById('w-line'), on = rzRead('pad') || rzRead('list'); if (el) el.textContent = on ? 'Your own widths. Double-click a line to reset just that one.' : 'Standard. Drag the line beside a panel to change it.'; const b = document.getElementById('w-reset'); if (b) b.disabled = !on; }
-function resetWidths() { rzKeep('pad', 0); rzKeep('list', 0); }
+let rzStop = {};   // a reset glides back; taking hold of the line again stops it
+function rzReset(kind) {
+  if (typeof shelfTween !== 'function') return rzKeep(kind, 0);
+  const S = document.documentElement.style, V = RZ[kind].css, pad = document.getElementById('sidepad'), sp = [...document.querySelectorAll('.split')].find((x) => x.offsetWidth), pane = sp && sp.querySelector('.list-pane');
+  const size = () => (kind === 'pad' ? (pad && pad.offsetWidth) || 0 : pane && sp ? pane.offsetWidth / sp.offsetWidth * 100 : 0);
+  if (rzStop[kind]) rzStop[kind](); const from = size(), old = S.getPropertyValue(V); rzKeep(kind, 0); const to = size();
+  if (!from || !to || !old) return; const unit = kind === 'pad' ? 'px' : '%'; S.setProperty(V, from + unit);
+  rzStop[kind] = shelfTween(from, to, (v) => S.setProperty(V, v.toFixed(2) + unit), () => { rzStop[kind] = null; if (!rzRead(kind)) S.removeProperty(V); });
+}
+function resetWidths() { rzReset('pad'); rzReset('list'); }
 function rzLine(kind, host) {
   const h = document.createElement('div'); h.className = 'rz rz-' + kind; h.tabIndex = 0; h.setAttribute('role', 'separator'); h.setAttribute('aria-orientation', 'vertical'); h.setAttribute('aria-label', kind === 'pad' ? 'Width of the checklist and notes' : 'Width of the list'); h.title = 'Drag to resize · double-click to reset';
   // Where the middle of the line is → the width that gives (the list ends 8 before it: half the gap).
   const put = (x) => { if (kind === 'pad') return rzKeep('pad', rzClamp(innerWidth - x, RZ.pad.min, RZ.pad.max()));
     const r = host.getBoundingClientRect(); rzKeep('list', rzClamp(x - 8 - r.left, RZ.list.min, r.width - 340) / r.width * 100); };
   let id = null, next = null, from = 0, moved = false, off = 0;
-  h.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); id = e.pointerId; from = e.clientX; { const b = h.getBoundingClientRect(); off = from - (b.left + b.width / 2); } moved = false; h.setPointerCapture(id); h.classList.add('on'); document.documentElement.classList.add('rz-now'); });
+  h.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); if (rzStop[kind]) { rzStop[kind](); rzStop[kind] = null; rzApply(); } id = e.pointerId; from = e.clientX; { const b = h.getBoundingClientRect(); off = from - (b.left + b.width / 2); } moved = false; h.setPointerCapture(id); h.classList.add('on'); document.documentElement.classList.add('rz-now'); });
   h.addEventListener('pointermove', (e) => { if (id === null) return; if (!moved && Math.abs(e.clientX - from) < 3) return; moved = true; const x = e.clientX - off; if (next === null) requestAnimationFrame(() => { const v = next; next = null; if (id !== null) put(v); }); next = x; });
   const end = (e) => { if (id === null) return; if (moved && e.type === 'pointerup') put(e.clientX - off); id = null; h.classList.remove('on'); document.documentElement.classList.remove('rz-now'); };
   h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end); h.addEventListener('lostpointercapture', end);
-  h.addEventListener('dblclick', () => { rzKeep(kind, 0); });
-  h.addEventListener('keydown', (e) => { const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key]; if (d) { e.preventDefault(); const r = h.getBoundingClientRect(); put(r.left + r.width / 2 + d); } else if (e.key === 'Home') { e.preventDefault(); rzKeep(kind, 0); } });
+  h.addEventListener('dblclick', () => rzReset(kind));
+  h.addEventListener('keydown', (e) => { const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key]; if (d) { e.preventDefault(); const r = h.getBoundingClientRect(); put(r.left + r.width / 2 + d); } else if (e.key === 'Home') { e.preventDefault(); rzReset(kind); } });
   host.append(h);
 }
 { rzApply(); addEventListener('resize', rzApply);

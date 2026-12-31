@@ -220,7 +220,7 @@ document.addEventListener('keydown', (e) => {
 /* ---------- Status: one quiet line; details on click ---------- */
 const minsAgo = (iso) => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} d ago`; };
 // Badges: a small roll when the number changes (not on first paint).
-function navBadge(id, n) { const el = $(id); if (!el) return; const was = el.textContent; el.textContent = n || ''; el.classList.toggle('hidden', !n); if (was && String(n || '') !== was) { el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll'); } }
+function navBadge(id, n) { const el = $(id); if (!el) return; const was = el.textContent; el.textContent = n || ''; el.classList.toggle('hidden', !n); if (was && String(n || '') !== was) { lookPlay(el, 'count-up', 360); } }
 // Emails waiting = inbox emails from the last 14 days that aren't ours or promotions (same as Emails → To Do and Today's Emails lane).
 const emailTodo = (st) => { const G = (st && st.gmail) || {}; return G.connected && G.hasKey ? (G.todo != null ? G.todo : G.unread || 0) : 0; };
 // The foot has room for two or three words; the full sentence is its hover label and in Settings.

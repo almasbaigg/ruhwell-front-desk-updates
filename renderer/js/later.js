@@ -67,7 +67,7 @@ async function showLater(sec, keepOpen) {
   }
   refresh();
 }
-function hideLater() { laterSeq++; document.querySelectorAll('.later-pop').forEach((p) => { p.classList.add('closing'); setTimeout(() => p.remove(), 180); }); }
+function hideLater() { laterSeq++; document.querySelectorAll('.later-pop').forEach((p) => { p.classList.add('closing'); setTimeout(() => p.remove(), 230); }); }
 // Closing returns the tabs to what you were looking at before.
 function closeLater(sec) { hideLater(); const f = $(LATER_SECS[sec].f); if (!f) return; const prev = f.dataset.prev || 'needs'; f.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.f === prev)); }
 addEventListener('resize', () => document.querySelectorAll('.later-pop').forEach((p) => p._place && p._place()));

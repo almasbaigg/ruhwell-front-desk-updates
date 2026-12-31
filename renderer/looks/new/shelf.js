@@ -62,6 +62,7 @@ function shelfView(v) {
   if (mode === 'tabs' && was !== 'tabs') { const k = $('sh-tabs').querySelector('.sh-ink'); if (k) delete k.dataset.x; shelfPlay($('sh-tabs'), 'hop', 900); }
   if (p) shelfPlay(a, 'hop', 900);
   shelfInk();
+  if (was && v !== shelf.at && v !== 'today') shelfPlay(document.getElementById('view-' + (v === 'calendar' ? 'visits' : v)), 'arrive', 560); shelf.at = v;
   if (mode === 'scene') { shelfLand(); if (was && was !== 'scene') shelfPlay($('shelf'), 'unfold', 900); }
 }
 // Today was read: the counts, and which boxes couldn't be checked (never shown as Done).
@@ -77,7 +78,7 @@ function shelfBoxes() {
   for (const el of document.querySelectorAll('.shelf-box, .shelf-tab')) {
     const k = el.dataset.k, n = shelfN(c, k), s = state[k], num = el.querySelector('i'), txt = el.querySelector('span');
     if (s === 'done' && el.dataset.was === 'wait') shelfPlay(el, 'cleared', 700); el.dataset.was = s; el.classList.toggle('done', s === 'done'); el.classList.toggle('unsure', s === 'unsure');
-    if (num) { const t = n ? String(n) : ''; if (num.textContent !== t) num.textContent = t; num.hidden = !t; continue; }
+    if (num) { const t = n ? String(n) : ''; if (num.textContent !== t) { const had = num.textContent; num.textContent = t; if (had && t) shelfPlay(num, 'count-up', 360); } num.hidden = !t; continue; }
     const t = s === 'wait' ? `${n} waiting` : s === 'unsure' ? 'Not checked yet' : 'Done';
     if (txt.textContent !== t) { const had = txt.textContent; txt.textContent = t; if (had) shelfPlay(txt, 'tick', 400); }
   }

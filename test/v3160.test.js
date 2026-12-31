@@ -45,4 +45,9 @@ for (const m of html.matchAll(/<script src="([^"]+)"/g)) { try { new vm.Script(R
   assert.ok(/\.hop > :not\(\.sh-ink\)/.test(m) && /\.next-strip\.moves-in/.test(m) && /\.just-in :is\(\.em-av/.test(m) && !/data-swap-left/.test(m + R('renderer/js/feedback.js')));
   assert.ok(/my !== laterSeq/.test(later) && /function hideLater\(\) \{ laterSeq\+\+;/.test(later)); assert.ok(/--ct/.test(core) && /var\(--ct, none\)/.test(m)); assert.ok(/turnAt/.test(sh));
   for (const f of ['js/patients.js', 'js/rx.js', 'js/today-lanes.js']) assert.ok(!/behavior: 'smooth'/.test(R('renderer/' + f)), f + ' asks Reduce Motion first'); }
+// ---- One set of speeds (Almas, Dec 31: "consistency rather than durations"): anything in the look that isn't scenery uses them.
+{ const T = R('renderer/styles/theme/tokens.css'); assert.ok(/--quick: \.16s; --move: \.24s; --open: \.34s;/.test(T));
+  const css = (R(D + 'motion.css') + R('renderer/styles/motion.css').split('\n').filter((l) => /^(\.later-pop|\.popover:not|#jobs-pane \{|\.seg-thumb|\.was-pressed|\.ap-card|#overlay)/.test(l)).join('\n')).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of css.matchAll(/(?<![\w-])(animation|transition):([^;}]+)/g)) { if (/infinite|none/.test(m[2])) continue; for (const it of m[2].replace(/\([^()]*\)/g, (x) => (x.startsWith('(--') ? x : '')).split(',')) { const t = it.match(/(?<![\w.])(\d*\.?\d+)(ms|s)\b/); if (!t || /var\(--(quick|move|open)\)/.test(it)) continue; assert.ok(+t[1] / (t[2] === 'ms' ? 1000 : 1) > .5, 'use --quick, --move or --open: ' + m[0].slice(0, 110)); } }
+  assert.ok(/shelfTween/.test(R(D + 'motion.js')) && /view\.arrive/.test(css) && /\.soften/.test(css) && /count-up/.test(R('renderer/js/shell.js') + R('renderer/js/core.js')) && /\.nt-search\.gone/.test(css)); }
 console.log('v3160 ok');

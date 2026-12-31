@@ -54,9 +54,10 @@ Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two
   - Next up moves in only for a different task, not when a waiting time changes. Unread letters no longer replay at each refresh. The opened conversation slides in once, when it's loaded. The teal under the tabs no longer travels diagonally.
   - A window closed while it's still opening folds back from where it is. A quick second tab press plays in full. Later can't open twice or on the wrong page.
   - Reduce Motion also covers the scrolling to a letter, call or task, and Later's fade. Row heights are read once per frame and only when needed.
-  - Slightly quicker: lists and conversations 240 ms, Later 180, tab teal 280, large rows 180. Small gaps moved onto the 4/8/12/16/24 scale. Tabs fit with three-digit counts at the smallest size. RxNT panels wrap later.
-  - Left as they are: window and page speeds (Almas likes them), and four of the five small ideas (panel reset, search results, notes search, count colours).
+  - Small gaps moved onto the 4/8/12/16/24 scale. Tabs fit with three-digit counts at the smallest size. RxNT panels wrap later.
   - New test: every file the page loads must parse.
+- One set of speeds (Almas, Dec 31: "I care more about consistency rather than durations"): `--quick` .16 s for what you touch, `--move` .24 s for what appears or changes place (menus, pickers, Later, lists, tabs, conversations), `--open` .34 s for what opens (windows, pages, status card, pop-up alerts); one curve; things leave one step quicker than they came. Only the scenery and small celebrations keep their own time. In `theme/tokens.css`; a test keeps new motion on them.
+- More movement (Almas: "why not more movements?"): a page's rows come up one after the other when it opens; a count that changes rises into place (sidebar, tabs, switches); resetting a panel width glides back; a search softens between results and nothing found; notes search unrolls and closes smoothly.
 
 ## 3.16.0 (released Dec 31): drawings everywhere, menus redone, panels you can resize (Almas, Dec 31)
 - **Menus:** every pop-up menu is one card (they were a box inside a box), opens with one movement, and its rows have drawings. The two calendars match. "Left today" shows new and older apart (Faxes 2 · 22 older); warm only when something is late.

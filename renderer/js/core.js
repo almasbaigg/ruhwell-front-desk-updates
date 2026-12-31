@@ -63,7 +63,8 @@ let currentDate = ymd(), weekStart = null, weekData = {}, activePatient = null, 
 // Texts, Emails, Calls and Faxes share one set of filters: To do · All · Sent (Done for faxes) · Spam.
 // Unread shows in the list itself (dot + bold), not as a separate filter.
 const FILTER_LABEL = { needs: 'To Do' };
-function filterCounts(id, counts) { for (const [k, n] of Object.entries(counts)) { const b = document.querySelector(`#${id} [data-f="${k}"]`); if (b) b.innerHTML = `${FILTER_LABEL[k] || b.textContent.replace(/\d+$/, '')}${n ? `<b>${n}</b>` : ''}`; } }
+function filterCounts(id, counts) { for (const [k, n] of Object.entries(counts)) { const b = document.querySelector(`#${id} [data-f="${k}"]`); if (!b) continue; const c = b.querySelector('b'), was = c ? c.textContent : '';
+  b.innerHTML = `${FILTER_LABEL[k] || b.textContent.replace(/\d+$/, '')}${n ? `<b>${n}</b>` : ''}`; if (n && was && was !== String(n)) lookPlay(b.querySelector('b'), 'count-up', 360); } }
 const fixFilter = (v, allowed) => (allowed.includes(v) ? v : v === 'inbox' || v === 'unanswered' || v === 'in' ? 'all' : v === 'out' ? 'sent' : 'needs');
 // Read and Done carry a time everywhere ("Read 9:42 PM", "Done 9:50 PM").
 const stamp = (label, at) => (at ? `<span class="stamp">${esc(label)} ${esc(shortWhen(new Date(typeof at === 'number' ? at : at).toISOString()))}</span>` : '');
@@ -91,7 +92,7 @@ function closeModal() {
   if (o.classList.contains('ov-closing')) return;
   // Closed while still opening: it folds back from where it is now, not from fully open.
   { const M = $('modal'), c = getComputedStyle(M), v = getComputedStyle(o); M.style.setProperty('--ct', c.transform || 'none'); M.style.setProperty('--co', c.opacity || '1'); o.style.setProperty('--co', v.opacity || '1'); }
-  $('modal').classList.remove('m-open', 'm-swap'); o.classList.add('ov-closing'); clearTimeout(closeModal.t); closeModal.t = setTimeout(() => { o.classList.add('hidden'); o.classList.remove('ov-closing'); }, 210);
+  $('modal').classList.remove('m-open', 'm-swap'); o.classList.add('ov-closing'); clearTimeout(closeModal.t); closeModal.t = setTimeout(() => { o.classList.add('hidden'); o.classList.remove('ov-closing'); }, 235);
 }
 const modalLocked = () => !!$('modal').querySelector('.ring.counting, .send-list.live, .em-compose') || !!document.querySelector('.sub-overlay, .ec-prev-wrap');
 $('overlay').addEventListener('mousedown', (e) => { if (e.target === $('overlay') && !modalLocked()) closeModal(); });
