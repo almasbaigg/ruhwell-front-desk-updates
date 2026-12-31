@@ -262,8 +262,8 @@ const STATE = {
   seen: { label: 'Checked In', icon: 'okc' }, came: { label: 'Seen', icon: 'okc' },   /* came = seen, though RxNT still says Booked */ booked: { label: 'Booked', icon: 'clock' }, confirmed: { label: 'Confirmed', icon: 'chatok' },
   notin: { label: 'Still Booked in RxNT', icon: 'clockd' }, cancelled: { label: 'Cancelled', icon: 'xc' }, noshow: { label: 'No-show', icon: 'noshow' }, moved: { label: 'Rescheduled', icon: 'move' },
 };
-const stateTag = (st, extra = '') => `<span class="st-tag st-${st === 'came' ? 'seen' : st}">${I[STATE[st].icon]}${STATE[st].label}${extra}</span>`;
-const typeTag = (t) => !t ? '' : `<span class="type-tag">${/new/i.test(t) ? I.newp : I.follow}${esc(t)}</span>`;
+const stateTag = (st, extra = '') => `<span class="st-tag st-${st === 'came' ? 'seen' : st}">${pic({ okc: 'done', clock: 'clock', clockd: 'clock', chatok: 'text', xc: 'block', noshow: 'noshow', move: 'schedule' }[STATE[st].icon])}${STATE[st].label}${extra}</span>`;
+const typeTag = (t) => !t ? '' : `<span class="type-tag">${/new/i.test(t) ? pic('sprout') : I.follow}${esc(t)}</span>`;
 const blockIcon = (label) => /out of office|vacation|leave/i.test(label) ? I.suitcase : /closed/i.test(label) ? I.lock : I.moon;
 const CAT = { seen: 'Checked In', pending: 'Booked', cancelled: 'Cancelled / no-show' };
 const isReview = (h) => h.templateId === 'review' || /^review/i.test(h.template || '') || (h.direction !== 'in' && settings.reviewLink && String(h.message || '').includes(settings.reviewLink));
@@ -412,12 +412,20 @@ function toggleJobs() {
   p = document.createElement('div'); p.id = 'jobs-pane'; document.body.appendChild(p); renderJobsPane();
   setTimeout(() => document.addEventListener('click', function off(e) { if (!p.contains(e.target)) { p.remove(); document.removeEventListener('click', off); } }), 0);
 }
+// The four accounts, one line each: what it is, how fresh, and Sign In or Details only when it needs a look (3.16).
+function accLines() {
+  const A = (window.__lastSync || {}).accounts || {}, N = { rxnt: 'RxNT', ringrx: 'RingRx', gmail: 'Gmail', doximity: 'Doximity' };
+  const rows = Object.keys(N).filter((k) => A[k]).map((k) => { const a = A[k], bad = a.state === 'needs', late = a.state === 'unconfirmed', ok = a.state === 'ok';
+    return `<div class="jp-acc ${bad ? 'bad' : late ? 'late' : ok ? 'ok' : ''}"><i></i><b>${N[k]}</b><span>${esc(ok ? (a.at ? `Checked ${fmtTime(new Date(a.at))}` : 'Checked') : (a.why || a.short || 'Checking…').replace(/^./, (c) => c.toUpperCase()))}</span>${bad || late ? `<button class="btn small">${bad ? 'Sign In' : 'Details'}</button>` : ''}</div>`; });
+  return rows.length ? `<div class="jp-accs">${rows.join('')}</div>` : '';
+}
 function renderJobsPane() {
   const p = $('jobs-pane'); if (!p) return;
   const ic = { running: '<span class="spin"></span>', ok: I.check, failed: I.x || '×', uncertain: I.bell, needs: I.bell };
-  p.innerHTML = `<div class="jp-head"><b>Activity</b><span class="muted small">${JOBS.filter((j) => j.state === 'running').length} running</span></div>
+  p.innerHTML = `${accLines()}<div class="jp-head"><b>Activity</b><span class="muted small">${JOBS.filter((j) => j.state === 'running').length} running</span></div>
     <div class="jp-list">${JOBS.length ? JOBS.map((j) => `<div class="jp-item s-${j.state}" data-id="${j.id}"><span class="jp-ic">${ic[j.state] || ''}</span><div class="jp-t"><b>${esc(j.label)}</b><span>${esc(j.step)}</span></div><span class="jp-time">${esc(fmtTime(new Date(j.end || j.at)))}</span>${j.action ? `<button class="btn small jp-act">${esc(j.action[0])}</button>` : j.open ? '<button class="btn small link jp-open">Open</button>' : ''}</div>`).join('') : '<p class="muted small jp-empty">Nothing yet. Everything you send, file or save shows up here.</p>'}</div>
-    <div class="jp-foot"><button class="btn small" id="jp-sync">Sync Now</button><button class="btn small link" id="jp-log">Open Activity Log</button></div>`;
+    <div class="jp-foot"><button class="btn small" id="jp-sync">Sync Now</button><button class="btn small link" id="jp-log">Open Activity Log</button><span class="jp-ver">${esc(($('app-version') || {}).textContent || '')}</span></div>`;
+  p.querySelectorAll('.jp-acc .btn').forEach((b) => (b.onclick = () => { p.remove(); go('settings'); if (typeof showSettingsTab === 'function') showSettingsTab('connections'); }));
   $('jp-sync').onclick = () => { p.remove(); $('side-sync').click(); }; $('jp-log').onclick = () => { p.remove(); go('history'); };
   p.querySelectorAll('.jp-item').forEach((el) => { const j = JOBS.find((x) => x.id === el.dataset.id); const a = el.querySelector('.jp-act'), o = el.querySelector('.jp-open'); if (a) a.onclick = () => { p.remove(); j.action[1](); }; if (o) o.onclick = () => { p.remove(); j.open(); }; });
   JOBS.forEach((j) => { if (j.state !== 'running') j.seen = true; });
@@ -471,7 +479,7 @@ function lsStamp(k) { try { const v = localStorage.getItem(k); return v ? stampO
 // Every menu stays inside the window: if it would run past the bottom (or right) edge, it moves up (or left).
 (() => {
   const P = document.getElementById('popover'); if (!P) return;
-  const fit = () => { if (P.classList.contains('hidden')) return; const r = P.getBoundingClientRect();
+  const fit = () => { if (P.classList.contains('hidden')) return; const r = { left: P.offsetLeft, right: P.offsetLeft + P.offsetWidth, bottom: P.offsetTop + P.offsetHeight, width: P.offsetWidth, height: P.offsetHeight };   // its full size, also while it's still opening
     if (r.bottom > innerHeight - 8) { const above = parseFloat(P.style.top) - r.height - 44; P.style.top = `${Math.max(8, above > 8 ? above : innerHeight - r.height - 10)}px`; }
     if (r.right > innerWidth - 8) P.style.left = `${Math.max(8, innerWidth - r.width - 10)}px`; };
   new MutationObserver(() => requestAnimationFrame(fit)).observe(P, { attributes: true, attributeFilter: ['class', 'style'], childList: true });

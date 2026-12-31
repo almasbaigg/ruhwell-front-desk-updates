@@ -302,13 +302,13 @@ module.exports = function setup($) {
       if (bad.length || stale.length) {
         const which = (bad.length ? bad : stale).map((k) => NAMES[k] || k).join(' and ');
         const why = bad.length ? `${which} couldn't load${lastErr[bad[0]] ? ' · ' + lastErr[bad[0]] : ''}` : `${which} not confirmed lately`;
-        return { level: 'amber', state: 'unconfirmed', why, short: `${name}: can't confirm ${which}${at ? ' · last checked ' + t(at) : ''}`, at: atIso };
+        return { level: 'amber', state: 'unconfirmed', why, brief: `${name} is late`, short: `${name}: can't confirm ${which}${at ? ' · last checked ' + t(at) : ''}`, at: atIso };
       }
       if (retrying.length) return { level: 'grey', state: 'retrying', why: 'retrying…', short: `${name}: retrying`, at: atIso };
       const waiting = keys.filter((k) => !lastOk[k]);
       // Never confirmed since the app opened, for longer than about three checks: can't confirm (not "checking" forever).
       const overdue = waiting.filter((k) => now - appStarted > Math.max(3 * normalEvery(k) * 60000, 15 * 60000));
-      if (overdue.length) { const which = overdue.map((k) => NAMES[k] || k).join(' and '); return { level: 'amber', state: 'unconfirmed', why: `${which} not confirmed yet${lastErr[overdue[0]] ? ' · ' + lastErr[overdue[0]] : ''}`, short: `${name}: can't confirm ${which} yet`, at: atIso }; }
+      if (overdue.length) { const which = overdue.map((k) => NAMES[k] || k).join(' and '); return { level: 'amber', state: 'unconfirmed', why: `${which} not confirmed yet${lastErr[overdue[0]] ? ' · ' + lastErr[overdue[0]] : ''}`, brief: `${name} is late`, short: `${name}: can't confirm ${which} yet`, at: atIso }; }
       if (waiting.length) return { level: 'grey', state: 'checking', why: `checking ${waiting.map((k) => NAMES[k] || k).join(', ')}…`, short: `${name}: checking…`, at: atIso };
       return { level: 'green', state: 'ok', why: '', short: `${name} · checked ${t(at)}`, at: atIso };
     };

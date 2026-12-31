@@ -241,7 +241,7 @@ function paintSync(st) {
   const red = Object.keys(NAMES).find((k) => (A[k] || {}).level === 'red'), amber = Object.keys(NAMES).find((k) => (A[k] || {}).level === 'amber');
   // The one status per account (worked out in the app's main process): needs you first, then can't confirm.
   const off = Object.keys(NAMES).find((k) => (A[k] || {}).state === 'offline');
-  const accProblem = st.locked ? '' : red ? (A[red].short || `${NAMES[red]} sign-in needed`) : amber ? (A[amber].short || `${NAMES[amber]}: ${A[amber].why || 'needs a look'}`) : off ? A[off].short : '';
+  const accProblem = st.locked ? '' : red ? (A[red].short || `${NAMES[red]} sign-in needed`) : amber ? (A[amber].brief || A[amber].short || `${NAMES[amber]}: ${A[amber].why || 'needs a look'}`) : off ? 'Offline' : '';
   const notSetUp = Object.keys(NAMES).filter((k) => (A[k] || {}).why === 'not set up').map((k) => NAMES[k]);
   // The long patient-list refresh runs quietly (its progress is in Settings → Accounts), so it never holds "Syncing…".
   const working = busy.high || (busy.low && !P.running) || (st.messages || {}).running;
@@ -249,7 +249,7 @@ function paintSync(st) {
   $('status-line').className = 'status-line ' + (issue ? 'warn' : working ? 'busy' : 'on');
   // "Synced" only with a real, confirmed read behind it; until then it says it's still checking.
   const proven = (st.fresh || {}).schedule, pendingAcc = Object.keys(NAMES).find((k) => ['checking', 'retrying'].includes((A[k] || {}).state));
-  $('status-text').textContent = issue || (working ? 'Syncing…' : !proven ? 'Checking connections…' : pendingAcc ? (A[pendingAcc].short || 'Checking…') : `${notSetUp.length ? 'Synced · ' + notSetUp.join(', ') + ' not set up' : 'Synced'} · ${minsAgo(new Date(proven).toISOString())}`); $('status-line').title = $('status-text').textContent;
+  $('status-text').textContent = (red && issue === accProblem ? 'Sign-in needed' : issue) || (working ? 'Syncing…' : !proven ? 'Checking…' : pendingAcc ? (A[pendingAcc].short || 'Checking…') : `${notSetUp.length ? 'Synced · ' + notSetUp.join(', ') + ' not set up ·' : 'Synced'} ${minsAgo(new Date(proven).toISOString())}`); $('status-line').title = red || amber ? (A[red || amber].short || $('status-text').textContent) : $('status-text').textContent;
   paintNeedLine(st);
 }
 
@@ -324,7 +324,7 @@ async function syncEverything(only, opts = {}) {
 /* ---------- Date popover ---------- */
 let popMonth = null;
 const knownDays = {}, knownCancels = {};   // visits per day (dots) and days with cancellations, from what the app has read
-function hidePopover() { $('popover').classList.add('hidden'); $('popover').classList.remove('cal-pop'); delete $('popover').dataset.owner; }
+function hidePopover() { $('popover').classList.add('hidden'); $('popover').style.width = ''; $('popover').classList.remove('cal-pop'); delete $('popover').dataset.owner; }
 function showDatePopover(anchor) {
   const [y, m] = popMonth.split('-').map(Number), first = new Date(y, m - 1, 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
   let cells = ''; for (let i = 0; i < 42; i++) { const d = new Date(start); d.setDate(start.getDate() + i); const s = ymd(d); cells += `<button data-d="${s}" class="${d.getMonth() !== m - 1 ? 'out' : ''} ${s === ymd() ? 'today' : ''} ${s === currentDate ? 'sel' : ''} ${d.getDay() === 0 || d.getDay() === 6 ? 'wkend' : ''} ${knownCancels[s] ? 'has-cancel' : ''}">${d.getDate()}${knownDays[s] > 0 ? `<span class="dots">${'<i></i>'.repeat(Math.min(3, Math.ceil(knownDays[s] / 3)))}</span>` : ''}</button>`; }
@@ -390,8 +390,6 @@ document.querySelectorAll('.split.comms, #view-patients .split').forEach((sp) =>
 
 // Every sidebar button keeps its name for screen readers and as a hover label, also in the compact (icons-only) sidebar.
 document.querySelectorAll('.sidebar .nav').forEach((b) => { const n = (b.querySelector('.nl') || {}).textContent; if (n) { b.setAttribute('aria-label', n); if (!b.title) b.title = n; } });
-// The sync line's text is also its hover label (the compact sidebar shows only the dot).
-new MutationObserver(() => { const t = $('status-text'); if (t) $('status-line').title = t.textContent; }).observe($('status-text'), { childList: true, characterData: true, subtree: true });
 
 setInterval(() => window.api.updateStatus().then(updateCard).catch(() => {}), 36e5);
 

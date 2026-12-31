@@ -191,7 +191,7 @@ function openPatient(rec) {
 }
 
 // Timeline: everything about this patient in one list (newest first), so nobody has to piece it together.
-const TL_ICON = { text: () => I.msg, call: () => I.phone, visit: () => I.cal, change: () => I.bell, rx: () => I.pill };
+const TL_ICON = { text: () => pic('texts'), call: () => pic('calls'), visit: () => pic('schedule'), change: () => pic('bell'), rx: () => pic('rxnt') };
 async function paintTimeline(p) {
   const host = $('c-timeline'); if (!host || !p.key) return;
   const list = await window.api.patientTimeline(p.key);

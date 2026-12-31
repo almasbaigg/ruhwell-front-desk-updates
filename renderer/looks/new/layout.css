@@ -1,7 +1,7 @@
 /* NEW LOOK · sizes and places only (3.14). Colours are in colors.css, movement in motion.css.
    Rewritten in 3.15 as one design: every page has the same frame (shelf with tabs, title left, controls right, all 32 high),
    and every gap is one of five: 4 · 8 · 12 · 16 · 24. */
-html[data-look="new"] { --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --ctl: 32px; --side: 208px; --pad-w: clamp(264px, 18vw, 380px); --shelf-h: 68px; --plank: 8px; --gut: 24px; }
+html[data-look="new"] { --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --ctl: 32px; --side: 208px; --pad-w: var(--pad-user, clamp(264px, 18vw, 380px)); --shelf-h: 68px; --plank: 8px; --gut: 24px; }
 html[data-look="new"][data-shelf="scene"] { --shelf-h: 132px; }
 
 html[data-look="new"] {
@@ -39,7 +39,7 @@ html[data-look="new"] {
 
   /* Lists: the list and the open item are two cards of the same kind; both start on the title's line */
   & .split.comms, & body.mac .split.comms { height: auto !important; } & .split { gap: var(--s4); }
-  & .split.comms, & #view-patients .split { grid-template-columns: clamp(290px, 38%, 500px) minmax(0, 1fr) !important; }
+  & .split.comms, & #view-patients .split { grid-template-columns: clamp(260px, var(--list-user, min(38%, 500px)), calc(100% - 340px)) minmax(0, 1fr) !important; }
   & .split .list-pane { box-sizing: border-box; padding: var(--s3) !important; } & .split .list-pane > * { margin-left: 0 !important; margin-right: 0 !important; }
   & .list-tools { margin: 0 0 var(--s2) !important; padding: 0 !important; gap: var(--s2); align-items: center; } & .list-tools > *, & .split .list-pane > .search-box, & .search-box { height: 34px !important; min-height: 0; margin: 0; box-sizing: border-box; } & .list-tools select { flex: none; width: 84px; padding: 0 24px 0 10px !important; } & .split .list-pane > .search-box { margin-bottom: var(--s2) !important; }
   & .list-day, & .em-day { margin: var(--s2) var(--s2) var(--s1) !important; padding: 0 !important; }
@@ -80,7 +80,7 @@ html[data-look="new"] {
   & #view-today .shelf-boxes { grid-row: 3; grid-column: 1 / -1; } & #view-today #today-later { grid-row: 4; grid-column: 1 / -1; margin: 0; }
   & #view-today :is(.lanes, .today-div, .rxpanel, .board-col, #today-coverall) { display: none !important; }
   & #view-today .panel.yourday { height: 100%; min-height: 0 !important; box-sizing: border-box; padding: var(--s4); display: flex; flex-direction: column; } & #view-today .yourday #today-visits { flex: 1; min-height: 0; } & #view-today .yourday .panel-head { min-height: 26px; margin-bottom: var(--s2); }
-  & #view-today .yourday .panel-head .ph svg { display: none; } & #view-today .pt-row { min-height: 36px; }
+  & #view-today .yourday .panel-head .ph svg:not(.dw) { display: none; } & #view-today .pt-row { min-height: 36px; }
   & #today-next .next-strip { box-sizing: border-box; height: 100%; margin: 0; padding: var(--s4); display: flex; flex-direction: column; align-items: stretch; gap: var(--s2); }
   & #today-next .ns-tag { padding: 0; min-height: 26px; display: flex; align-items: center; align-self: flex-start; } & #today-next .ns-ic { display: none; }
   & #today-next .ns-w { flex: 0 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); width: 100%; min-height: 0; overflow: hidden; }
@@ -96,7 +96,7 @@ html[data-look="new"] {
 
   /* The right panel: a corner of the same room. The checklist hangs from a clip with its plant on top; the notes are a pad. */
   & .sidepad { box-sizing: border-box; height: 100vh; min-width: 0; padding: 62px var(--s4) var(--s4); display: grid; grid-template-rows: fit-content(56%) minmax(200px, 1fr); gap: var(--s5); }
-  & .sidepad .panel { position: relative; display: flex; flex-direction: column; min-height: 0; padding: var(--s4); } & .sidepad .panel-head { min-height: 24px; margin-bottom: var(--s1); gap: 6px; } & .sidepad .panel-head .ph svg { display: none; }
+  & .sidepad .panel { position: relative; display: flex; flex-direction: column; min-height: 0; padding: var(--s4); } & .sidepad .panel-head { min-height: 24px; margin-bottom: var(--s1); gap: 6px; } & .sidepad .panel-head .ph svg:not(.dw) { display: none; }
   & .pad-clip { position: absolute; left: 50%; top: -14px; width: 56px; translate: -50% 0; } & .pad-clip svg { display: block; width: 100%; height: auto; } & .pad-plant { position: absolute; left: 14px; bottom: calc(100% - 1px); width: 42px; height: 48px; } & .pad-plant svg { display: block; width: 100%; height: 100%; }
   & .sidepad .checklist .scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin: 0 calc(-1 * var(--s2)); padding: 0 var(--s2); }
   & .sidepad .cl-item { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; padding: 7px 0 !important; align-items: start; } & .sidepad .cl-item .grip { position: absolute; left: -8px; top: 9px; } & .sidepad .cl-item { position: relative; grid-template-columns: 18px minmax(0, 1fr); } & .sidepad .cl-acts { position: absolute; right: 0; top: 4px; } & .sidepad .cl-item .check { margin: 0; } & .sidepad .cl-item :is(.carried, .due, .rep) { display: inline-block; margin: 0 0 0 4px; padding: 0 6px; }
@@ -106,12 +106,15 @@ html[data-look="new"] {
   & body.mac .sidepad { padding-top: 62px; }
 
   /* Sidebar, with the one status line at its foot */
-  & .sidebar { padding: 18px 12px 10px; gap: 10px; } & .sidebar nav { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; } & .side-foot { flex: none; margin-top: auto; display: grid; gap: 2px; } & .sidebar .brand-foot { min-height: 0; margin: 0; padding: 2px 12px 0; } & #clock-next:not(:empty) { margin-top: 6px; padding: 5px 10px; } & body.mac .sidebar { padding-top: 40px; } & .sidebar nav { gap: 1px; } & .sidebar :is(nav, .side-foot) .nav { height: 32px !important; min-height: 0 !important; margin: 0; padding-top: 0; padding-bottom: 0; } & .sidebar .nav-label { margin: var(--s2) 0 var(--s1); }
+  & .sidebar { padding: 18px 12px 10px; gap: 10px; } & .sidebar nav { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; } & .side-foot { flex: none; margin-top: auto; display: grid; gap: 2px; } & #clock-next:not(:empty) { margin-top: 6px; padding: 5px 10px; } & body.mac .sidebar { padding-top: 40px; } & .sidebar nav { gap: 1px; } & .sidebar :is(nav, .side-foot) .nav { height: 32px !important; min-height: 0 !important; margin: 0; padding-top: 0; padding-bottom: 0; } & .sidebar .nav-label { margin: var(--s2) 0 var(--s1); }
   & .dial-clock .dial { max-width: 100px; overflow: visible; } & .dial .dl-face { r: 47.4px; }   /* the frame stays inside its picture */
   & .dc-row { gap: 6px; } & .dc-row > * { flex: 1 1 0; justify-content: center; } & .dc-row .dc-zone { flex: 1.3 1 0; } & .dc-zone { padding: 5px 6px !important; } & .dc-zone small { gap: 3px; max-width: none; overflow: visible; }
-  & .side-foot .act-pill, & body:not(.mac) .side-foot .act-pill { position: static !important; display: flex; align-items: center; gap: var(--s1); height: 32px; margin: var(--s1) 0 0; padding: 0 var(--s1) 0 var(--s3); }
-  & .side-foot #jobs-dot { flex: 1; width: auto; min-width: 0; max-width: none; height: 28px; padding: 0; gap: var(--s2); } & .side-foot #jobs-dot:not(.job) .jd-mark { display: none; } & .side-foot .side-sync { flex: none; width: 28px; height: 28px; }
-  & .ap-cards { top: 48px; right: 18px; } & body.mac .ap-cards { top: 16px; } & #jobs-pane { width: 340px; }
+  & .side-foot .act-pill, & body:not(.mac) .side-foot .act-pill { position: static !important; display: flex; align-items: center; gap: 0; height: auto; margin: var(--s2) -6px 0; padding: var(--s2) 0 0; }
+  & .side-foot #jobs-dot { flex: 1; width: auto; min-width: 0; max-width: none; height: 40px; padding: 0 var(--s1); gap: var(--s2); display: flex; align-items: center; justify-content: flex-start; } & .side-foot #jobs-dot .jd-mark { position: relative; width: 28px; height: 28px; } & .side-foot #jobs-dot .jd-mark svg { width: 28px; height: 28px; } & .side-foot #jobs-dot .jd-mark::after { content: ""; position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; } & .side-foot #jobs-dot .status-line .dot { display: none; }
+  & .side-foot .jd-w { flex: 1; min-width: 0; display: grid; text-align: left; } & .side-foot .jd-w > * { min-width: 0; } & .side-foot #jobs-dot :is(#status-text, .jd-t) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: none; } & .side-foot #jobs-dot .jd-idle { flex: none; } & .side-foot #jobs-dot .status-line { display: block; padding: 0; margin: 0; max-width: 100%; } & .side-foot #jobs-dot:not(.job) .jd-t { display: none; }
+  & .side-foot .side-sync { flex: none; width: 24px; height: 32px; } & .side-foot .nav.nav-settings { flex: none; width: 26px; height: 32px !important; padding: 0; margin: 0; justify-content: center; } & .side-foot .nav-settings .nl { display: none; } & .sidebar { user-select: none; }
+  & .dial-clock { position: relative; } & #dc-timer { position: absolute; left: calc(50% + 48px); top: 66px; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; } & #dc-timer svg { width: 20px; height: 20px; }
+  & .ap-cards { top: 48px; right: 18px; } & body.mac .ap-cards { top: 16px; } & #jobs-pane { width: 340px; } & .jp-accs { display: grid; gap: 2px; padding: var(--s3) var(--s4) var(--s2); } & .jp-foot { display: flex; align-items: center; gap: var(--s2); } & .jp-acc { display: grid; grid-template-columns: 8px 64px minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: 28px; } & .jp-acc i { width: 8px; height: 8px; } & .jp-acc .btn { height: 26px; } & .jp-ver { margin-left: auto; }
   & .foot-actions { flex-wrap: wrap; row-gap: var(--s2); } & #tx-comp .foot-actions { display: flex; justify-content: flex-end; } & #tx-comp .foot-actions .fu-chip { margin-right: auto; } & .more-menu button { white-space: nowrap; } & .ask-box { padding: var(--s5); } & .ask-box::before { display: none; } & .ask-msg { margin: 0 0 var(--s4); } & .ask-acts .btn { height: 34px; padding: 0 var(--s4); }
 
   /* Windows: one kind. Title, fields, then the buttons in the same place on every one. */
@@ -135,18 +138,18 @@ html[data-look="new"] {
 
 /* Small windows: the sidebar is icons, tabs lose their pictures, the six boxes stand in two rows of three */
 @media (max-width: 1500px) { html[data-look="new"] .sh-obj:is([data-k="texts"], [data-k="rxnt"], [data-k="portal"]):not(.on) { display: none; } html[data-look="new"] .shelf-tab { gap: 6px; padding: 0 10px; } html[data-look="new"] .sh-tabs { gap: var(--s1); } }
-@media (max-width: 1400px) { html[data-look="new"] .st-ic { display: none; } }
 @media (max-width: 1360px) { html[data-look="new"] .sh-row { height: 72px; gap: var(--s2); right: calc(var(--gut) + 116px); } html[data-look="new"] #view-today .pt-send { flex-wrap: wrap; } html[data-look="new"] #view-today .pt-send .pt-what { flex: 1 1 auto; } }
 @media (max-width: 1280px) { html[data-look="new"] { --side: 72px; --gut: 20px; } html[data-look="new"] .dial-clock .dial { max-width: 56px; } html[data-look="new"] #view-today .today-hero { width: calc(100% - 180px); }
-  html[data-look="new"] .side-foot .act-pill, html[data-look="new"] body:not(.mac) .side-foot .act-pill { justify-content: center; flex-direction: column; height: auto; padding: 0; gap: 2px; } html[data-look="new"] .side-foot #jobs-dot { flex: none; width: 28px; justify-content: center; } html[data-look="new"] .side-foot #jobs-dot :is(#status-text, .jd-t) { display: none; } html[data-look="new"] .side-foot #jobs-dot .jd-idle { flex: none; } }
+  html[data-look="new"] .side-foot .act-pill, html[data-look="new"] body:not(.mac) .side-foot .act-pill { flex-direction: column; gap: 2px; } html[data-look="new"] .side-foot #jobs-dot { flex: none; width: 40px; justify-content: center; } html[data-look="new"] .side-foot .jd-w { display: none; }
+  html[data-look="new"] .sidebar .nav .badge { right: 1px; top: -1px; } html[data-look="new"] .side-foot .act-pill, html[data-look="new"] body:not(.mac) .side-foot .act-pill { margin: var(--s2) 0 0; } html[data-look="new"] #dc-timer { position: static; margin: 0 auto; width: 30px; height: 28px; } }
 @media (max-width: 1240px) { html[data-look="new"] .sh-obj:not(.on, [data-k="calls"]) { display: none; } }
 @media (max-width: 1180px) { html[data-look="new"] .sh-obj:is([data-k="texts"], [data-k="portal"], [data-k="rxnt"], [data-k="calls"]) { display: none; } html[data-look="new"] .sh-tabs { gap: 0; } html[data-look="new"] .shelf-tab { padding: 0 var(--s2); } html[data-look="new"] .sh-back { padding: 0 var(--s2) 0 var(--s1); margin: 0; } html[data-look="new"] .sh-art { display: none !important; } }
 /* Too narrow for two columns: the list, then the open item, each full width (with the app's own Back button). */
 @media (max-width: 1150px) { html[data-look="new"] .split.comms { grid-template-columns: minmax(0, 1fr) !important; } }
 @media (max-width: 1150px) and (min-height: 760px) { html[data-look="new"] .shelf-boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--s2) 0; } html[data-look="new"] .shelf-box { min-height: 88px; } html[data-look="new"] .shelf-box svg { height: 40px; } }
 @media (max-width: 900px) { html[data-look="new"] #view-patients .split { grid-template-columns: minmax(0, 1fr) !important; } }
-@media (max-height: 800px) { html[data-look="new"] .shelf-box { min-height: 92px; } } @media (max-height: 960px) { html[data-look="new"] .dial-clock .dial { max-width: 84px; } html[data-look="new"] .sidebar :is(nav, .side-foot) .nav { height: 30px !important; } html[data-look="new"] .sidebar .nav-label { margin: 5px 0 2px; } }
-@media (max-height: 860px) { html[data-look="new"] .dial-clock .dial { max-width: 64px; } html[data-look="new"] .sidebar :is(nav, .side-foot) .nav { height: 27px !important; } html[data-look="new"] .sidebar { gap: 6px; padding-top: 12px; } html[data-look="new"] #clock-next { display: none !important; }
+@media (max-height: 800px) { html[data-look="new"] .shelf-box { min-height: 92px; } } @media (max-height: 960px) { html[data-look="new"] .dial-clock .dial { max-width: 84px; } html[data-look="new"] #dc-timer { left: calc(50% + 40px); top: 50px; } html[data-look="new"] .sidebar :is(nav, .side-foot) .nav { height: 30px !important; } html[data-look="new"] .sidebar .nav-label { margin: 5px 0 2px; } }
+@media (max-height: 860px) { html[data-look="new"] .dial-clock .dial { max-width: 64px; } html[data-look="new"] #dc-timer { left: calc(50% + 32px); top: 32px; } html[data-look="new"] .sidebar :is(nav, .side-foot) .nav { height: 27px !important; } html[data-look="new"] .sidebar { gap: 6px; padding-top: 12px; } html[data-look="new"] #clock-next { display: none !important; } }
 
 /* Empty screens and the welcome screen: one drawing above the words. */
 html[data-look="new"] {
@@ -165,3 +168,31 @@ html[data-look="new"] {
   & .pk-foot { display: flex; justify-content: flex-end; gap: var(--s2); padding: var(--s3) var(--s5) var(--s4); }
   & .peek-name { cursor: pointer; }
 }
+
+/* 3.16: drawings in tabs, buttons and menus; menus as one card; panel widths */
+html[data-look="new"] {
+  & svg.dw { flex: none; width: 18px !important; height: 18px !important; padding: 0 !important; margin: 0 !important; overflow: visible; }
+  & .sidebar .nav svg.dw { width: 20px !important; height: 20px !important; } & .btn svg.dw, & .chan-tabs svg.dw { width: 17px !important; height: 17px !important; } & .ph { display: flex; align-items: center; gap: var(--s2); }
+  & .btn:has(> svg.dw) { display: inline-flex; align-items: center; gap: 7px; } & .btn.small:has(> svg.dw) { gap: 6px; } & .btn.small svg.dw { width: 15px !important; height: 15px !important; }
+  & #modal h2:has(> svg.dw), & .view .card h3:has(> svg.dw), & #rx-groups h2:has(> svg.dw) { display: flex; align-items: center; gap: 10px; } & #modal h2 > svg.dw { width: 24px !important; height: 24px !important; } & .view .card h3 > svg.dw { width: 20px !important; height: 20px !important; }
+  & .seg-toggle > button { gap: 7px; } & .seg-toggle.tight > button:not(.on) { gap: 4px; padding: 0 9px !important; }
+  & .c-kind, & .c-trail span { display: inline-flex; align-items: center; gap: 6px; } & :is(.c-kind, .c-trail) svg.dw { width: 16px !important; height: 16px !important; } & .cat-chip { display: inline-flex; align-items: center; gap: 6px; } & .hi-ic, & .tl-ic { display: grid; place-items: center; }
+  & .sh-tabs.tight .st-ic { display: none; } & .shelf-tab svg.dw { width: 20px !important; }
+
+  & #popover:not(.cal-pop), & .more-menu { padding: 6px; box-sizing: border-box; } & #popover:not(.cal-pop) { max-height: calc(100vh - 16px); overflow: hidden auto; }
+  & #popover > .menu { padding: 0 !important; max-height: none; gap: 1px; } & :is(#popover .menu, .more-menu) > button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px !important; white-space: nowrap; text-align: left; } & :is(#popover .menu, .more-menu) > button > :is(small, .tm-aud) { margin-left: auto; padding-left: var(--s3); width: auto; height: auto; }
+  & #popover .menu > button > i:empty { display: none; } & #popover .menu-title { margin: 0; padding: 6px 10px 4px; } & #popover .menu hr { margin: 5px 10px; } & #popover .timer-menu { padding: var(--s1) !important; gap: var(--s2); } & .timer-menu input { height: var(--ctl); box-sizing: border-box; }
+  & #popover .left-menu > button { justify-content: flex-start !important; } & .left-menu span { flex: 1; } & .left-menu b { padding: 0; } & .left-menu small { margin-left: 0 !important; padding-left: 0 !important; }
+
+  & #popover .tpl-menu > button { display: flex !important; } & #popover .tpl-menu .tm-name { flex: 1 1 auto; } & #popover:has(.when-menu) { width: 288px !important; } & #popover .menu.when-menu { width: auto; } & #popover .when-pick { display: flex; } & #popover .when-pick input { flex: 1; min-width: 0; } & #popover .when-pick .btn { flex: none; width: auto; padding: 0 var(--s4); }
+
+  & :is(.st-tag, .type-tag, .fx-cat-tag, .fx-chips button) svg.dw { width: 14px !important; height: 14px !important; } & :is(.fx-cat-tag, .fx-chips button, .tpl-chip) { display: inline-flex; align-items: center; gap: 5px; } & .tpl-chip svg.dw { width: 15px !important; height: 15px !important; } & #today-next .ns-tag { gap: var(--s2); }
+  & .toggles + .row-line { margin-top: var(--s3); }
+
+  /* The line you drag */
+  & .split { position: relative; } & .rz { position: absolute !important; z-index: 5; padding: 0 !important; height: auto !important; overflow: visible !important; top: 0; bottom: 0; width: 14px; cursor: col-resize; touch-action: none; display: grid; place-items: center; } & .rz::before { content: ""; width: 4px; height: 44px; }
+  & .rz-pad { left: -7px; z-index: 6; -webkit-app-region: no-drag; } & .sidepad { position: relative; } & .rz-list { left: calc(clamp(260px, var(--list-user, min(38%, 500px)), 100% - 340px) + 1px); }
+  &.rz-now, &.rz-now * { cursor: col-resize !important; user-select: none !important; } &.rz-now :is(iframe, webview, .rz ~ *) { pointer-events: none; }
+}
+@media (max-width: 1150px) { html[data-look="new"] .split.comms > .rz { display: none; } } @media (max-width: 900px) { html[data-look="new"] #view-patients .rz { display: none; } }
+@container (max-width: 760px) { html[data-look="new"] .split.open-item > .convo { padding-top: 46px !important; } html[data-look="new"] .split.comms > .rz { display: none; } }

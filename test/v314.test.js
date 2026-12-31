@@ -5,14 +5,14 @@ const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(
 const html = R('renderer/index.html'), look = R('renderer/js/look.js'), D = 'renderer/looks/new/';
 
 // ---- Separate files ----
-assert.deepStrictEqual([...html.matchAll(/(?:href|src)="looks\/new\/([^"]+)"/g)].map((m) => m[1]), ['type.css', 'colors.css', 'layout.css', 'motion.css', 'art.js', 'motion.js', 'shelf.js'], 'one look, its files in order');
+assert.deepStrictEqual([...html.matchAll(/(?:href|src)="looks\/new\/([^"]+)"/g)].map((m) => m[1]), ['type.css', 'colors.css', 'layout.css', 'motion.css', 'art.js', 'icons.js', 'pictures.js', 'motion.js', 'shelf.js'], 'one look, its files in order');
 assert.ok(html.indexOf('styles/motion.css') < html.indexOf('looks/new/type.css') && /<html[^>]*data-look="new"/.test(html)); assert.ok(!/classic/i.test(html + look) || /Classic is gone/.test(look));
 const props = (css) => { css = css.replace(/\/\*[\s\S]*?\*\//g, ''); const out = []; let buf = ''; for (const ch of css) { if (ch === ';' || ch === '}') { const m = /^\s*(?:&[^;{}]*\s)?(--[\w-]+|-?[a-z][a-z-]*)\s*:\s*([\s\S]+)$/.exec(buf); if (m) out.push([m[1], m[2]]); buf = ''; } else if (ch === '{') buf = ''; else buf += ch; } return out; };
 const MOTION = /^(animation|transition|will-change|transform-origin|view-transition-name)(-|$)/, SKIN = /^(color|background|border|outline|box-shadow|fill|stroke|font|letter-spacing|text-transform|line-height)(-|$)/, COLOR = /#[0-9a-f]{3,8}\b|\brgba?\(/i;
 const C = props(R(D + 'colors.css')), L = props(R(D + 'layout.css')), M = R(D + 'motion.css');
 assert.ok(C.length > 150 && L.length > 150, 'the files were read');
 // Text (3.14.1): one file decides it. Three sizes, and no other New-look file sets a font or a size.
-{ const T = R(D + 'type.css'); assert.deepEqual([...T.matchAll(/--t\d: ([\d.]+)px/g)].map((m) => +m[1]), [20, 13, 12]); assert.ok(!/font-size: (?!var\(--t[1-3]\))/.test(T), 'type.css: only the three sizes');
+{ const T = R(D + 'type.css'); assert.deepEqual([...T.matchAll(/--t\d: ([\d.]+)px/g)].map((m) => +m[1]), [20, 13, 12]); assert.ok(!/font-size: (?!var\(--t[1-3]\)|0 !important)/.test(T), 'type.css: only the three sizes');
   for (const f of ['colors.css', 'layout.css', 'motion.css']) assert.ok(!/font-size\s*:|font-family\s*:|\bfont\s*:/.test(R(D + f)), `${f} sets text; that belongs in type.css`); }
 for (const [p] of C) { assert.ok(!MOTION.test(p), `colors.css has motion (${p})`); assert.ok(!/^(display|position|width|height|padding|margin|grid|flex|gap|inset|top|left|right|bottom)(-|$)/.test(p), `colors.css has layout (${p})`); }
 for (const [p, v] of L) { assert.ok(!MOTION.test(p), `layout.css has motion (${p})`); assert.ok(!COLOR.test(v), `layout.css has a colour (${p}: ${v})`); if (p !== 'font-size') assert.ok(!SKIN.test(p), `layout.css has a look (${p})`); }

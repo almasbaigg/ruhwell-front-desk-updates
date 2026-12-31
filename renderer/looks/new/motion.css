@@ -95,7 +95,51 @@ html[data-look="new"].shelf-rest :is(.pad-plant *, .empty-art *, .pt-row.soon, #
 @keyframes nl-glow { from { opacity: .3; } to { opacity: .6; } }
 @keyframes nl-soon { to { opacity: .72; } }
 
+/* 3.16 · the small drawings. Pointing at a button moves the part of its picture that would move in real life: the plane
+   lifts off, the lid opens, the bell rings. Opening a tab plays it once. Nothing moves by itself except a running timer. */
+html[data-look="new"] {
+  & .dw :is(.fly, .fly2, .up, .down, .lid, .rock, .flip, .spin, .stamp, .scribble, .back, .turn, .leafy, .page, .flap, .d1, .d2, .d3, .ring, .steam, .glowy) { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .28s ease; }
+  & .dw .lid { transform-origin: 100% 100%; } & .dw .ring { transform-origin: 50% 10%; } & .dw .leafy { transform-origin: 50% 100%; } & .dw .page { transform-origin: 0 50%; } & .dw .flap { transform-origin: 50% 0; } & .dw .steam { animation: none; }
+  & :is(button, .nav, .btn):is(:hover, :focus-visible) > .dw {
+    & .fly { transform: translate(2px, -2px); } & .fly2 { transform: translateX(2.5px); } & .up { transform: translateY(-2px); } & .down { transform: translateY(2px); } & .lid { transform: rotate(12deg) translateY(-1px); } & .rock { transform: rotate(-14deg); } & .flip { transform: rotate(180deg); }
+    & .spin { transform: rotate(90deg); } & .stamp { transform: scale(1.1); } & .scribble { transform: translate(-1.5px, 1.5px) rotate(-6deg); } & .back { transform: translateX(-2px); } & .turn { transform: rotate(90deg); } & .leafy { transform: rotate(-6deg) scale(1.08); } & .page { transform: scaleX(.8); } & .flap { transform: scaleY(.8); }
+    & .d1 { transform: translateY(-1.5px); } & .d2 { transform: translateY(-1.5px); transition-delay: .06s; } & .d3 { transform: translateY(-1.5px); transition-delay: .12s; } & .steam { transform: translateY(-1.5px); } & .glowy { transform: scale(1.06); }
+    & .ring { animation: nl-ring .6s ease both; }
+  }
+  & .nav > .dw { transition: transform .25s cubic-bezier(.2, .8, .2, 1); } & .nav:hover > .dw { transform: translateY(-1px) scale(1.08); } & .nav.active > .dw { animation: nl-pic .4s cubic-bezier(.2, .8, .2, 1); }
+  & .seg-toggle > button.on > .dw { animation: nl-pic .4s cubic-bezier(.2, .8, .2, 1); }
+
+  /* What a button did, shown by its own picture */
+  & .play .fly { animation: nl-away .7s cubic-bezier(.4, 0, .2, 1) both; } & .play .down { animation: nl-into .5s cubic-bezier(.2, .8, .2, 1) both; } & .play .stamp { animation: nl-stamp .35s cubic-bezier(.2, .8, .2, 1) both; }
+
+  /* Menus open once, as one card; the rows follow each other in */
+  & #popover:not(.hidden) .menu > button, & .more-menu:not(.hidden) > button { animation: nl-row .24s cubic-bezier(.2, .8, .2, 1) both; } & :is(#popover .menu, .more-menu) > :nth-child(2) { animation-delay: .02s !important; } & :is(#popover .menu, .more-menu) > :nth-child(3) { animation-delay: .04s !important; } & :is(#popover .menu, .more-menu) > :nth-child(4) { animation-delay: .06s !important; } & :is(#popover .menu, .more-menu) > :nth-child(n+5) { animation-delay: .08s !important; }
+
+  /* The hourglass: sand runs while a timer does, and it turns over when time is up */
+  & #dc-timer svg { transition: transform .3s cubic-bezier(.2, .8, .2, 1); } & .dial-clock.timing:not(.paused, .timeup) #dc-timer .flip { animation: nl-glass 6s ease-in-out infinite; } & .dial-clock.timeup #dc-timer .flip { transform: rotate(180deg); }
+
+  /* The foot: the mark fills as parts finish; its dot eases in */
+  & .side-foot .jd-mark::after { transition: background-color .5s ease; } & .side-foot .nav-settings:hover .spin { transform: rotate(60deg); }
+
+  /* A box that was just cleared, and what lands on the shelf for it */
+  & .shelf-box.cleared svg { animation: nl-cleared .6s cubic-bezier(.2, .8, .2, 1) both; } & .sh-obj.land .sway { animation: nl-leaf .7s cubic-bezier(.2, .8, .2, 1) .6s backwards; } & .sh-obj.land .steam { animation: nl-rise .7s ease .7s backwards; }
+  & .bird { animation: nl-bird 46s linear 4s infinite both; } & .bird path { transform-box: fill-box; transform-origin: 50% 100%; animation: nl-flap .5s ease-in-out infinite alternate; }
+  & .rz::before { transition: background-color .15s ease, transform .2s cubic-bezier(.2, .8, .2, 1); } & .rz:is(:hover, .on)::before { transform: scaleY(1.4); }
+}
+html[data-look="new"].shelf-rest .sidebar .dw * { animation-play-state: paused !important; }
+html[data-look="new"].rz-now :is(.sidepad *, .split *) { transition: none !important; }
+@keyframes nl-ring { 20% { transform: rotate(10deg); } 45% { transform: rotate(-8deg); } 70% { transform: rotate(4deg); } }
+@keyframes nl-pic { from { transform: translateY(3px) scale(.86); opacity: .4; } }
+@keyframes nl-away { 0% { transform: none; } 45% { transform: translate(16px, -14px); opacity: 0; } 46% { transform: translate(-12px, 10px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes nl-into { from { transform: translateY(-11px); opacity: 0; } }
+@keyframes nl-stamp { from { transform: scale(1.6); opacity: 0; } }
+@keyframes nl-row { from { opacity: 0; transform: translateY(-5px); } }
+@keyframes nl-glass { 0%, 84% { transform: none; } 96%, 100% { transform: rotate(180deg); } }
+@keyframes nl-cleared { 40% { transform: translateY(-8px) rotate(-3deg); } }
+@keyframes nl-bird { 0% { transform: translate(-40px, 26px); } 30%, 100% { transform: translate(300px, -14px); } }
+@keyframes nl-flap { to { transform: scaleY(.45); } }
+
 @media (prefers-reduced-motion: reduce) {
-  html[data-look="new"] :is(.shelf, .shelf *, .shelf-box, .shelf-box *, .sidebar, .convo.swap > *, .peek, #view-today.entering *, #overlay, #modal, .sub-overlay, .sub-modal, .pick-pop, .need-line, .swap-in, .fold-away, .just-in, .next-strip, .next-strip *, .sidepad, .sidepad *, .empty-art *, .pt-row, .trow-btn, .em-row, #jobs-dot .dot) { animation: none !important; transition: none !important; }
+  html[data-look="new"] :is(.shelf, .shelf *, .shelf-box, .shelf-box *, .sidebar, .convo.swap > *, .peek, #view-today.entering *, #overlay, #modal, .sub-overlay, .sub-modal, .pick-pop, .need-line, .swap-in, .fold-away, .just-in, .next-strip, .next-strip *, .sidepad, .sidepad *, .empty-art *, .dw, .dw *, #popover *, .more-menu *, .rz::before, .pt-row, .trow-btn, .em-row, #jobs-dot .dot) { animation: none !important; transition: none !important; }
   html[data-look="new"]::view-transition-group(*), html[data-look="new"]::view-transition-old(*), html[data-look="new"]::view-transition-new(*) { animation: none !important; }
 }

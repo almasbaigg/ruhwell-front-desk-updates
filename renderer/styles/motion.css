@@ -155,8 +155,6 @@ i.info::before { transition: opacity .15s; }
 .wrap-card { animation: sheet-pop .45s cubic-bezier(.32,.72,0,1) both; transform-origin: bottom left; transition: opacity .3s, transform .3s; }
 @media (prefers-reduced-motion: reduce) { .wb-wave, .wb-banner, .wrap-card { animation: none; } }
 .list-pane .scroll > *:not(.active) { transition: background .15s, transform .15s; }
-.popover:not(.cal-pop), .more-menu { animation: menu-pop .2s cubic-bezier(.32,.72,0,1) both; transform-origin: top right; }
-@keyframes menu-pop { from { opacity: 0; transform: scale(.94) translateY(-4px); } }
 .menu button, .more-menu button { transition: background .12s, color .12s, padding .15s; }
 select, input[type=text], input[type=search], input[type=email], input[type=time], input[type=date], input[type=password], input:not([type]), textarea { transition: border-color .15s, box-shadow .15s; }
 .seg-toggle button { transition: background .2s, color .2s, box-shadow .2s, transform .14s; }
@@ -285,8 +283,6 @@ body > .ln-item.lni-peek.measure { transition: none; }
 @keyframes unfold { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
 .pt-folded, .hi-det, details[open] > :not(summary) { animation: unfold .28s var(--glide) both; }
 details.history { transition: height .3s var(--glide); }
-@keyframes menu-in { from { opacity: 0; scale: .94; translate: 0 -4px; } to { opacity: 1; scale: 1; translate: 0 0; } }
-.popover:not(.hidden), .more-menu:not(.hidden) { animation: menu-in .2s var(--spring) both !important; transform-origin: top left; }
 @media (prefers-reduced-motion: reduce) { .is-pressing, .was-pressed, .fb-ok, .fb-bad, .fb-busy .fb-ic svg, :is(button, .btn):hover > svg:first-child { animation: none !important; } }
 @keyframes swap-in { from { opacity: .35; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
 .seg-toggle.has-thumb > button, .seg-toggle.has-thumb > button.on { animation: none !important; transition: color .25s ease; }
@@ -334,8 +330,6 @@ details.history { transition: height .3s var(--glide); }
 
 /* Review 5 (3.9.7): menus open from where they're anchored, a done row fades up and out, busy icons stay still
    (the words say what's happening), and Reduce Motion turns all of it off. */
-@keyframes ruhwell-menu-in { from { opacity: 0; scale: .975; } to { opacity: 1; scale: 1; } }
-.popover:not(.hidden):not(.cal-pop), .more-menu:not(.hidden) { animation: ruhwell-menu-in .15s var(--glide) both !important; }
 .later-pop { transform-origin: top right; }
 @keyframes ruhwell-complete { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 -3px; } }
 #view-today .ln-item.leaving { animation: ruhwell-complete .16s var(--glide) both; }

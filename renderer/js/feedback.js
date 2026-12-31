@@ -74,7 +74,7 @@ function fbResult(b, v, ok) {
   if (ok === 'cancel' || !v[2] && ok === true) { fbRestore(b); return; }
   b.classList.add(ok === true ? 'fb-ok' : 'fb-bad');
   if (!f.icon && (!f.mine || b.innerHTML === f.mine)) {
-    b.innerHTML = ok === true ? `<span class="fb-l"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${v[2]}${v[4] ? ' ' + fbTime() : ''}</span>` : `<span class="fb-l">${v[3]} · Try again</span>`;
+    b.innerHTML = ok === true ? `<span class="fb-l">${pic({ send: 'send', save: 'save' }[v[5]] || 'done', 'play')}${v[2]}${v[4] ? ' ' + fbTime() : ''}</span>` : `<span class="fb-l">${v[3]} · Try again</span>`;
     b.classList.add('fb-shown'); f.mine = b.innerHTML;
   }
   // Done stays locked a moment (so nobody presses it twice); a failure gives the button back sooner.

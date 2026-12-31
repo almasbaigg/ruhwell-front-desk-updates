@@ -6,7 +6,7 @@ let hiAll = [], hiCat = 'All', hiDays = 7, hiOpen = null, hiSys = false;
 const HI_GROUP = { Texts: 'Texts & Calls', Calls: 'Texts & Calls', Reviews: 'Texts & Calls', Emails: 'Emails', Faxes: 'Faxes', Schedule: 'Schedule', Patients: 'Patients & Tasks', Tasks: 'Patients & Tasks', Settings: 'Settings & Sign-ins', 'Sign-ins': 'Settings & Sign-ins' };
 const HI_CATS = ['All', 'Texts & Calls', 'Emails', 'Faxes', 'Schedule', 'Patients & Tasks', 'Settings & Sign-ins', 'App'];
 const hiGroupOf = (x) => (x.sys ? 'App' : HI_GROUP[x.cat] || 'App');
-const HI_IC = { Texts: () => I.msg, Emails: () => I.mail, Reviews: () => I.msg, Faxes: () => I.fax || I.printer, Calls: () => I.phone, Schedule: () => I.cal, Patients: () => I.user || I.msg, Tasks: () => I.check, Settings: () => I.gear || I.bell, 'Sign-ins': () => I.lock, App: () => I.bell, Sync: () => I.bell };
+const HI_IC = { Texts: () => pic('texts'), Emails: () => pic('emails'), Reviews: () => pic('review'), Faxes: () => pic('faxes'), Calls: () => pic('calls'), Schedule: () => pic('schedule'), Patients: () => pic('person'), Tasks: () => I.check, Settings: () => I.gear || I.bell, 'Sign-ins': () => I.lock, App: () => I.bell, Sync: () => I.bell };
 const HI_KEY = { to: 'To', number: 'Number', message: 'Message', error: 'Problem', patient: 'Patient', visit: 'Visit', reason: 'Reason', part: 'What', manual: 'How', waiting: 'Status', fax: 'Fax', from_number: 'From', pages: 'Pages', chart: 'Chart', title: 'Title', description: 'Description', task: 'Task', settings: 'Changed', templates: 'Templates', document: 'Document', rows: 'Rows' };
 async function loadHistory() {
   hiAll = await window.api.historyAll({ days: hiDays }).catch(() => []);

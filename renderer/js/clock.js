@@ -3,7 +3,6 @@
    shrinks, the time left in the lower half, and a terracotta "Timer" pill (hourglass + "left") so it never reads as
    another city's time. Brand colours only. ---------- */
 const CITIES = [['Las Vegas', 'America/Los_Angeles'], ['Los Angeles', 'America/Los_Angeles'], ['Phoenix', 'America/Phoenix'], ['Denver', 'America/Denver'], ['Chicago', 'America/Chicago'], ['New York', 'America/New_York'], ['Honolulu', 'Pacific/Honolulu'], ['London', 'Europe/London'], ['Dubai', 'Asia/Dubai'], ['Lahore', 'Asia/Karachi'], ['Karachi', 'Asia/Karachi'], ['Islamabad', 'Asia/Karachi'], ['Delhi', 'Asia/Kolkata'], ['Toronto', 'America/Toronto'], ['Houston', 'America/Chicago'], ['Dallas', 'America/Chicago'], ['Seattle', 'America/Los_Angeles'], ['Riyadh', 'Asia/Riyadh'], ['Paris', 'Europe/Paris']];
-const HOURGLASS = '<svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>';
 const clockCfg = () => { const c = (typeof settings !== 'undefined' && settings && settings.clock) || {}; return { home: c.home || 'College Station', homeTz: c.homeTz || 'America/Chicago', zones: Array.isArray(c.zones) ? c.zones.slice(0, 2) : [['Las Vegas', 'America/Los_Angeles']] }; };
 // Away from home (3.11, Almas in New York): the big clock follows this computer's time, so it's labelled with where the
 // computer is, and the home city appears as a small clock next to the first one (Las Vegas stays). At home: as before.
@@ -25,8 +24,7 @@ function paintZones() {
     : (clockAway(c) ? [...c.zones.slice(0, 1), [c.home, c.homeTz, 'home']] : c.zones).map(([n, tz, kind], i) => { const h = zoneNow(tz), late = isNight(h);
       if (kind === 'home') return `<span class="dc-zone home" title="Home"><small>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></span>`;
       return `<button class="dc-zone ${late ? 'late' : ''}" data-z="${i}" title="Change or remove this city"><small><svg class="dz-sky" viewBox="0 0 20 20" aria-hidden="true">${skyIcon(late, 10, 10, 6, new Date())}</svg>${esc(n)}</small><b>${esc(new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }))}</b></button>`; }).join('')
-      + (c.zones.length ? '' : `<button class="dc-zone dc-addcity" id="dc-addcity" title="Show another city's time"><small>City</small><b>+ Add</b></button>`)
-      + `<button class="dc-timer" id="dc-timer" title="Start a timer">${HOURGLASS}<span class="lbl">Timer</span></button>`;
+      + (c.zones.length ? '' : `<button class="dc-zone dc-addcity" id="dc-addcity" title="Show another city's time"><small>City</small><b>+ Add</b></button>`);
   const was = $('clock').classList.contains('timing');
   $('clock').classList.toggle('timing', !!st.running); $('clock').classList.toggle('paused', !!(st.running && st.paused));
   // Clock → timer: the face warms to terracotta while the wedge sweeps open to the time left; back again on stop.
@@ -35,7 +33,6 @@ function paintZones() {
     const tap = (b) => { b.classList.remove('tapped'); void b.offsetWidth; b.classList.add('tapped'); };
     if ($('dc-add')) { $('dc-add').onclick = (e) => { tap(e.currentTarget); $('tm-add').click(); }; $('dc-pause').onclick = (e) => { tap(e.currentTarget); $('tm-pause').click(); }; $('dc-stop').onclick = (e) => { tap(e.currentTarget); $('tm-stop').click(); }; }
     $('dc-row').querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => zoneMenu(b, +b.dataset.z)));
-    if ($('dc-timer')) $('dc-timer').onclick = (e) => timerMenu(e.currentTarget);
     if ($('dc-addcity')) $('dc-addcity').onclick = (e) => { const c2 = clockCfg(); c2.zones.push(['Las Vegas', 'America/Los_Angeles']); saveClock(c2); setTimeout(() => { const z = document.querySelector('.dc-zone[data-z="' + (c2.zones.length - 1) + '"]'); if (z) zoneMenu(z, c2.zones.length - 1); }, 60); }; }
 }
 // City menu (Almas, Dec 5): a short list with each city's time now, the current one ticked; "Other city…" finds any
@@ -65,12 +62,15 @@ function findCity(q) {
   const z = zones.find((tz) => tz.split('/').pop().replace(/_/g, ' ').toLowerCase() === k) || zones.find((tz) => tz.toLowerCase().includes(k.replace(/ /g, '_')));
   if (!z) return null; const name = q.replace(/\b\w/g, (m) => m.toUpperCase()).slice(0, 18); return [name, z];
 }
+// The hourglass beside the dial: starts a timer; it runs while one is going (pictures and movement: looks/new).
+let tmWas = false; $('dc-timer').addEventListener('pointerdown', () => { const P = $('popover'); tmWas = !P.classList.contains('hidden') && /^timer/.test(P.dataset.owner || ''); }, true);
+$('dc-timer').onclick = (e) => { if (tmWas) { tmWas = false; hidePopover(); return; } timerMenu(e.currentTarget); };
 function timerMenu(btn) {
   const st = typeof tmLast !== 'undefined' ? tmLast : { running: false };
   if (!st.running) { $('tm-start').onclick({ currentTarget: btn }); return; }
   const P = $('popover'), r = btn.getBoundingClientRect();
   P.dataset.owner = 'timer-run';
-  P.innerHTML = `<div class="menu"><button data-a="p">${st.paused ? 'Resume' : 'Pause'}</button><button data-a="stop">Stop Timer</button></div>`;
+  P.innerHTML = `<div class="menu"><button data-a="add">Add 5 Minutes</button><button data-a="p">${st.paused ? 'Resume' : 'Pause'}</button><button data-a="stop">Stop Timer</button></div>`;
   P.style.width = '180px'; P.style.left = `${Math.max(8, r.left)}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
   P.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; ({ p: $('tm-pause'), add: $('tm-add'), stop: $('tm-stop') })[b.dataset.a].click(); }));
 }

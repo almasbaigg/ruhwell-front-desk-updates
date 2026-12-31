@@ -12,7 +12,7 @@ function shelfOn() {
   const S = $('shelf');
   S.innerHTML = `<div class="sh-bokeh">${ART.bokeh}</div><div class="sh-scene"><div class="sh-window" id="sh-window"></div>
       <div class="sh-row">${SHELF_BOXES.map(([k, , , o]) => `<span class="sh-obj" data-k="${k}">${ART.objects[o]}</span>`).join('')}<span class="sh-obj sh-cat" data-k="cat">${ART.objects.cat}</span></div></div>
-    <div class="sh-tabs" id="sh-tabs"><span class="sh-ink" aria-hidden="true"></span><button type="button" class="btn sh-back" id="sh-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Today</button>${SHELF_BOXES.map(([k, l, v], i) => `<button type="button" class="shelf-tab" data-k="${k}" data-v="${v}" data-i="${i}"><b class="st-ic">${ART.boxes[k]}</b><span>${TAB_NAME[k] || l}</span><i></i></button>`).join('')}</div>
+    <div class="sh-tabs" id="sh-tabs"><span class="sh-ink" aria-hidden="true"></span><button type="button" class="btn sh-back" id="sh-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Today</button>${SHELF_BOXES.map(([k, l, v], i) => `<button type="button" class="shelf-tab" data-k="${k}" data-v="${v}" data-i="${i}"><b class="st-ic">${pic(k)}</b><span>${TAB_NAME[k] || l}</span><i></i></button>`).join('')}</div>
     <div class="sh-art" id="sh-art"></div><div class="sh-plank" aria-hidden="true"></div>`;
   S.hidden = false;
   const T = $('view-today');
@@ -41,6 +41,7 @@ function shelfOn() {
 function openBox(b) { const f = () => goTodo(b.dataset.v); if (document.documentElement.dataset.shelf === 'tabs') f(); else shelfMove(f, b); }
 // The teal behind the open tab: one piece that slides and stretches from tab to tab.
 function shelfInk() {
+  if (typeof picTabs === 'function') picTabs();   // the pictures stay whenever they really fit
   const T = $('sh-tabs'), on = T && T.querySelector('.shelf-tab.on'), k = T && T.querySelector('.sh-ink'); if (!k) return;
   k.classList.toggle('none', !on); if (!on || !on.offsetWidth) return;
   const first = !k.dataset.x; k.dataset.x = on.offsetLeft; if (first) k.classList.add('still');
@@ -75,7 +76,7 @@ function shelfBoxes() {
   const state = Object.fromEntries(SHELF_BOXES.map(([k]) => [k, shelfN(c, k) > 0 ? 'wait' : shelf.unsure[k] ? 'unsure' : 'done']));
   for (const el of document.querySelectorAll('.shelf-box, .shelf-tab')) {
     const k = el.dataset.k, n = shelfN(c, k), s = state[k], num = el.querySelector('i'), txt = el.querySelector('span');
-    el.classList.toggle('done', s === 'done'); el.classList.toggle('unsure', s === 'unsure');
+    if (s === 'done' && el.dataset.was === 'wait') shelfPlay(el, 'cleared', 700); el.dataset.was = s; el.classList.toggle('done', s === 'done'); el.classList.toggle('unsure', s === 'unsure');
     if (num) { const t = n ? String(n) : ''; if (num.textContent !== t) num.textContent = t; num.hidden = !t; continue; }
     const t = s === 'wait' ? `${n} waiting` : s === 'unsure' ? 'Not checked yet' : 'Done';
     if (txt.textContent !== t) { const had = txt.textContent; txt.textContent = t; if (had) shelfPlay(txt, 'tick', 400); }

@@ -83,15 +83,19 @@ function paintFocus(d, counts, total, doneN) {
   // Click: what the "things left" are, by section; each line opens that section's To Do.
   el.title = 'What\'s left';
   el.onclick = (e) => { e.stopPropagation(); const P = $('popover'), r = el.getBoundingClientRect();
-    const rows = [['Calls', counts.calls, 'calls'], ['Texts', counts.textsOnly, 'texts'], ['Portal', counts.portal, 'portal'], ['Faxes', counts.faxes, 'faxes'], ['Emails', counts.emails, 'emails'], ['RxNT Tasks', counts.rxnt, 'rx'], ['Schedule changes', d.items.filter((i) => i.lane === 'day').length, 'visits']].filter(([, n]) => n);
-    P.innerHTML = `<div class="menu left-menu"><div class="menu-title">Left today</div>${rows.map(([l, n, v]) => `<button data-v="${v}"><span>${l}</span><b>${n}</b></button>`).join('') || '<p class="muted small" style="padding:8px 10px">Nothing left.</p>'}</div>`;
-    P.style.width = '230px'; P.style.left = `${Math.min(r.left, innerWidth - 242)}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
+    // New and over-a-week-old are two numbers, the same two the line above says (3.16). Warm only when something in it is late.
+    const old = (f) => d.items.filter((i) => i.old && !i.info && f(i)).length, late = (f) => d.items.some((i) => !i.old && !i.info && i.urg === 'red' && f(i)), lane = (k) => (i) => i.lane === k, isP = (i) => i.chan === 'portal';
+    const rows = [['Calls', counts.calls, 'calls', lane('calls')], ['Texts', counts.textsOnly, 'texts', (i) => i.lane === 'texts' && !isP(i)], ['Portal', counts.portal, 'portal', isP], ['Faxes', counts.faxes, 'faxes', lane('faxes')], ['Emails', counts.emails, 'emails', lane('emails')], ['RxNT Tasks', counts.rxnt, 'rx', lane('rxnt')], ['Schedule changes', d.items.filter((i) => i.lane === 'day' && i.sec !== 'fix').length, 'visits', () => false]].filter(([, n]) => n).map(([l, n, v, f]) => { const o = Math.min(n, old(f)); return [l, n - o, o, v, late(f)]; });
+    P.innerHTML = `<div class="menu left-menu"><div class="menu-title">Left today</div>${rows.map(([l, n, o, v, hot]) => `<button data-v="${v}"><span>${l}</span>${n ? `<b class="${hot ? 'hot' : ''}">${n}</b>` : ''}${o ? `<small>${n ? '· ' : ''}${o} older</small>` : ''}</button>`).join('') || '<p class="muted small" style="padding:8px 10px">Nothing left.</p>'}</div>`;
+    P.style.width = '240px'; P.style.left = `${Math.min(r.left, innerWidth - 252)}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
     P.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; goTodo(b.dataset.v); })); };
 }
 
 // Next up: the single most urgent thing, with its channel shown by the icon (message, phone, envelope, fax).
 const ACT_IC = { msg: () => I.msg, phone: () => I.phone, mail: () => I.mail, fax: () => FAX_IC, link: () => I.ext || '' };
 let nextPick = null;   // one of the "Then" rows was clicked: it moves up. It never does the action by itself.
+// Which drawing stands for a thing to do: where it came from, or what kind of task it is.
+const itemPic = (i) => pic(i.voicemail ? 'voicemail' : i.kind === 'call' ? 'calls' : i.chan === 'portal' ? 'portal' : /^note:/.test(i.key || '') ? 'sign' : /^todo:(unposted|unbilled|bill|pay)/i.test(i.key || '') || /payment/i.test(i.tag || '') ? 'billing' : { calls: 'calls', texts: 'texts', faxes: 'faxes', emails: 'emails', rxnt: 'rxnt', day: 'schedule' }[i.lane] || 'checklist');
 function paintNext(d) {
   const el = $('today-next'), waiting = d.items.filter((i) => i.lane !== 'day' && !i.info), top = waiting.find((i) => nextPick && i.key === nextPick) || waiting[0] || null;
   const then = waiting.filter((i) => i !== top && i.key).slice(0, Math.max(3, Math.min(16, Math.floor((innerHeight - 560) / 36))));
@@ -100,7 +104,7 @@ function paintNext(d) {
   const waited = top.at && !top.noAge && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
   const sig = [top.key, top.title, top.sub, waited || quick, !!top.action, !!top.done, !!top.doneHere, ...then.map((i) => i.key + i.title + waitLabel(i.at))].join('|');
   if (el.dataset.sig === sig && el.firstElementChild) return; el.dataset.sig = sig;
-  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(nextSub(top.sub, waited))}</span></div>${then.length ? `<div class="ns-then">${then.map((i) => `<button type="button" data-n="${esc(i.key)}"><span>${esc(i.title)}</span><em>${i.at && !i.noAge ? esc(waitLabel(i.at)) : ''}</em></button>`).join('')}</div>` : ''}
+  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">${itemPic(top)}Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(nextSub(top.sub, waited))}</span></div>${then.length ? `<div class="ns-then">${then.map((i) => `<button type="button" data-n="${esc(i.key)}">${itemPic(i)}<span>${esc(i.title)}</span><em>${i.at && !i.noAge ? esc(waitLabel(i.at)) : ''}</em></button>`).join('')}</div>` : ''}
     <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key && !top.unsure ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}${top.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
   el.querySelectorAll('.ns-then button').forEach((b) => (b.onclick = () => { nextPick = b.dataset.n; paintNext(d); }));
   if (top.action) el.querySelector('.act').onclick = top.action[1];

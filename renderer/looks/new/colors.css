@@ -80,7 +80,7 @@ html[data-look="new"] {
   & .dial .dl-face { fill: #fffaf2; stroke: #a96a45; stroke-width: 2.2; } & .dial-clock.night .dl-face { fill: #dfe9e6; }
   & .dial .dl-h, & .dial .dl-m { stroke: #0c3b3b; }
   & .dc-city { text-transform: none !important; letter-spacing: 0 !important; color: var(--side-ink) !important; }
-  & .sidebar .dial-clock .dc-date, & .sidebar .dial-clock #clock-date { color: var(--side-soft) !important; } & .sidebar .dc-timer :is(svg, svg *) { stroke: #a9cbb8 !important; color: #a9cbb8 !important; }
+  & .sidebar .dial-clock .dc-date, & .sidebar .dial-clock #clock-date { color: var(--side-soft) !important; } 
   & #clock-next:not(:empty) { background: rgba(255, 255, 255, .07) !important; border: 1px solid var(--side-line) !important; color: var(--side-ink) !important; } & #clock-next :is(b, span) { color: inherit !important; } & #clock-next.u-red { background: #b9562f !important; }
   & .sidebar .version { color: var(--side-soft) !important; } & .sidebar .brand-foot img { filter: brightness(0) invert(.95); }
   & :is(.dc-zone, .dc-timer, .dc-btn) { background: rgba(255, 255, 255, .07) !important; border: 1px solid var(--side-line) !important; border-radius: 10px !important; color: var(--side-ink) !important; }
@@ -130,7 +130,7 @@ html[data-look="new"] {
   & .avatar { background: #e3e9da !important; color: #173434 !important; } & .trow-btn.active .avatar { background: rgba(255, 253, 249, .65) !important; }
   & .all-clear, & .empty-state { background: transparent !important; border: 0 !important; box-shadow: none !important; }
   & .modal { border-radius: 18px !important; background: var(--card) !important; }
-  & :is(.menu, .more-menu, .popover, .later-pop) { background: var(--card) !important; border: 0 !important; border-radius: 14px !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  & :is(.popover, .later-pop) { background: var(--card) !important; border: 0 !important; border-radius: 14px !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   & .overlay { background: rgba(20, 32, 30, .46) !important; }
   & #jobs-dot { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 }
@@ -175,3 +175,27 @@ html[data-look="new"] {
   & .trow-btn:hover:not(.active), & .prow:hover:not(.active), & .em-row:hover:not(.active) { background: var(--hover) !important; } & :is(.call-row, .rx-row, .trk-row, .item):hover { border-color: #c9cfb6 !important; } & .vm-wave i { border-radius: 2px; background: #b9562f; opacity: .35; } & .vm-wave.on i { opacity: 1; } & .health.go:hover { text-decoration: underline; }
   & :is(.trow-btn, .call-row, .em-row).just-in { background: #f7ead0 !important; }
 }
+
+/* 3.16: the small drawings. On dark (sidebar, open tab, main button) the dark teals and the paper turn light. */
+html[data-look="new"] {
+  & svg.dw { fill: none !important; stroke: none !important; background: none !important; border-radius: 0 !important; box-shadow: none !important; opacity: 1; }
+  & :is(.sidebar .nav:not(.active), #dc-timer, .seg-toggle > .on, .chan-tabs > .on, .btn.primary, .btn.danger-solid, .cat-chip.on, .fx-chips .on, .tpl-chip.on) svg.dw { & [fill="#005758"] { fill: #a9cbb8; } & [stroke="#005758"] { stroke: #a9cbb8; } & [fill="#003d3e"] { fill: #7fae9b; } & [stroke="#003d3e"] { stroke: #7fae9b; } & [fill="#ead9b8"] { fill: #fffaf2; } & [fill="#0f4a4b"] { fill: #a9cbb8; } & [fill="#66855a"], & [fill="#5f7d57"] { fill: #8fa878; } & [stroke="#66855a"] { stroke: #8fa878; } & [fill="#b9562f"] { fill: #d9764c; } & [stroke="#b9562f"] { stroke: #d9764c; } }
+  & .shelf-tab.on svg [fill="#005758"], & .shelf-tab.on svg [fill="#0f4a4b"] { fill: #a9cbb8; } & .shelf-tab.on svg [fill="#003d3e"] { fill: #7fae9b; }
+  & .sidebar .nav.active svg.dw { color: inherit !important; }
+  & #dc-timer { background: transparent !important; border: 0 !important; border-radius: 10px !important; } & #dc-timer:hover { background: rgba(255, 255, 255, .1) !important; }
+  & :is(.c-kind, .c-trail, .hi-ic, .tl-ic) { background: transparent !important; }
+
+  /* The foot: the logo is the status */
+  & .side-foot .act-pill { border-top: 1px solid var(--side-line) !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; } & .side-foot #jobs-dot { border-radius: 10px !important; } & .side-foot #jobs-dot:hover { background: rgba(255, 255, 255, .07) !important; } & .side-foot .jd-name { color: var(--side-ink); } & .side-foot #jobs-dot .jd-mark::after { border-radius: 50%; background: transparent; } & .side-foot #jobs-dot:has(.status-line.warn) .jd-mark::after { background: #f7c66a; box-shadow: 0 0 0 2px var(--side-bg); }
+  &[data-need] .side-foot #jobs-dot .jd-mark::after { background: #f2966b !important; box-shadow: 0 0 0 2px var(--side-bg); } & .side-foot #jobs-dot .jd-fill { fill: #f3efe6; }
+  & .jp-accs { border-bottom: 1px solid var(--line); } & .jp-acc { color: var(--muted); } & .jp-acc b { color: var(--ink); } & .jp-acc i { border-radius: 50%; background: #c9c1b0; } & .jp-acc.ok i { background: #8fa878; } & .jp-acc.late i { background: #e0a030; } & .jp-acc.bad i { background: #b9562f; } & .jp-acc.bad span { color: #a24a27; } & .jp-ver { color: var(--muted); }
+
+  /* Menus: one card, the same as our drop-downs */
+  & #popover:not(.cal-pop), & .more-menu { background: var(--card) !important; border: 1px solid #ddd4c4 !important; border-radius: 12px !important; box-shadow: 0 16px 36px -10px rgba(40, 36, 18, .38) !important; } & #popover > .menu { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  & :is(#popover .menu, .more-menu) > button { border-radius: 8px !important; background: transparent !important; color: var(--ink) !important; } & :is(#popover .menu, .more-menu) > button:is(:hover, :focus-visible) { background: var(--strip) !important; color: var(--ink) !important; outline: none; } & :is(#popover .menu, .more-menu) > button small { color: var(--muted) !important; } & #popover .menu-title { color: var(--muted) !important; }
+  & #popover .left-menu b { background: none !important; color: var(--ink) !important; } & #popover .left-menu b.hot { color: #a24a27 !important; } & #popover .zm-rm .zm-n { color: #a24a27; }
+
+  & .rz { outline: none; } & .rz::before { border-radius: 2px; background: transparent; } & .rz:hover::before { background: #b9ad95; } & .rz:is(.on, :focus-visible)::before { background: #0f4a4b; }
+}
+html[data-look="new"] .bird path { fill: #5c7a76; }
+html[data-look="new"] #popover.cal-pop { background: var(--card) !important; border: 1px solid #ddd4c4 !important; border-radius: 14px !important; box-shadow: 0 16px 36px -10px rgba(40, 36, 18, .38) !important; & .mini-head { background: none; color: var(--ink); } & .mini-head :is(b, button) { color: var(--ink); } & .mini-head button { background: transparent; } & .mini-head button:hover { background: var(--strip); } & .mini-grid button:hover:not(.sel) { background: var(--strip); } & .mini-grid button.wkend:not(.sel) { background: transparent; } & .mini-grid button.sel { background: #0f4a4b !important; } }
