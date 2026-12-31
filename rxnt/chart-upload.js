@@ -6,7 +6,6 @@ module.exports = function (h) {
   const openReader = (...a) => h.openReader(...a);
   const openEhr = (...a) => h.openEhr(...a);
   const argCode = (...a) => h.argCode(...a);
-  const readPending = (...a) => h.readPending(...a);
 
   /* ---------- Faxes into a chart: the ONE thing the app writes to RxNT ----------
      Approved by Almas (2026-11-20): one fax at a time, only after Maria picked the patient and confirmed the
@@ -205,19 +204,5 @@ module.exports = function (h) {
     } finally { if (!win.isDestroyed()) win.destroy(); }
   }
 
-  // One read in a throwaway hidden window, capped at 210 seconds.
-  let rxBusy = false, rxWin = null, rxAbort = null;
-  async function readPendingOnce(pid) {
-    if (rxBusy) return { error: 'busy' };
-    rxBusy = true;
-    let win, timer;
-    try {
-      win = rxWin = openReader(pid);   // inside try, so a failure here can't leave rxBusy stuck
-      return await Promise.race([readPending(win), new Promise((r) => { rxAbort = r; timer = setTimeout(() => r({ error: 'timeout' }), 210000); })]);
-    } finally { clearTimeout(timer); rxBusy = false; rxAbort = null; rxWin = null; if (win && !win.isDestroyed()) win.destroy(); }
-  }
-  // Called when the app gives up on a prescriptions read (time limit, wake): end it now and free the reader.
-  function abortPending() { if (rxAbort) rxAbort({ error: 'cancelled' }); if (rxWin && !rxWin.isDestroyed()) rxWin.destroy(); }
-
-  return { abortPending, sameChart, verifyInChart, findChart, uploadToChart, readPendingOnce };
+  return { sameChart, verifyInChart, findChart, uploadToChart };
 };

@@ -35,10 +35,11 @@
 <div class="topbar-progress" id="topbar"><span></span></div>
 
 <!-- Start-up check -->
-<section id="booting" class="gate"><div class="gate-card boot-card"><img src="../assets/logo.svg" class="gate-logo" alt="Ruhwell Med"><p class="muted" id="boot-msg">Checking your accounts…</p><div class="boot-bar"><i></i></div></div></section>
+<section id="booting" class="gate"><div class="gate-card boot-card"><div class="gate-art"></div><img src="../assets/logo.svg" class="gate-logo" alt="Ruhwell Med"><p class="muted" id="boot-msg">Checking your accounts…</p><div class="boot-bar"><i></i></div></div></section>
 <!-- Sign in -->
 <section id="onboarding" class="gate hidden">
   <div class="gate-card">
+    <div class="gate-art"></div>
     <img src="../assets/logo.svg" class="gate-logo" alt="Ruhwell Med">
     <h1 id="ob-title">Welcome</h1>
     <p class="muted">Connect once. Saved securely on this computer.</p>
@@ -438,6 +439,7 @@
     </section>
   </main>
   <!-- The checklist and notes live here, beside Today and the Inbox pages -->
+  <aside class="peek" id="peek" aria-labelledby="pk-title" hidden></aside>
   <aside class="sidepad" id="sidepad" aria-label="Checklist and notes" hidden></aside>
 </div>
 
@@ -451,6 +453,7 @@
 <script src="js/touches.js"></script>
 <script src="js/send.js"></script>
 <script src="js/shell.js"></script>
+<script src="js/clock.js"></script>
 <script src="js/schedule.js"></script>
 <script src="js/patients.js"></script>
 <script src="js/today-data.js"></script>
@@ -463,10 +466,18 @@
 <script src="js/texts.js"></script>
 <script src="js/portal.js"></script>
 <script src="js/calls.js"></script>
-<script src="js/emails.js"></script>
+<script src="js/emails/text.js"></script>
+<script src="js/emails/schedule.js"></script>
+<script src="js/emails/compose.js"></script>
+<script src="js/emails/read-style.js"></script>
+<script src="js/emails/view.js"></script>
 <script src="js/rx.js"></script>
 <script src="vendor/pdfjs/pdf.min.js"></script>
-<script src="js/faxes.js"></script>
+<script src="js/faxes/list.js"></script>
+<script src="js/faxes/preview.js"></script>
+<script src="js/faxes/filing.js"></script>
+<script src="js/faxes/print.js"></script>
+<script src="js/faxes/open.js"></script>
 <script src="js/history.js"></script>
 <script src="js/tracking.js"></script>
 <script src="js/chat.js"></script>
@@ -477,6 +488,7 @@
 <script src="looks/new/motion.js"></script>
 <script src="looks/new/shelf.js"></script>
 <script src="js/look.js"></script>
+<script src="js/peek.js"></script>
 <script src="js/start.js"></script>
 </body>
 </html>

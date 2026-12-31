@@ -6,7 +6,7 @@ const no = () => {};
 (async () => {
   // A slow older Messages read can't replace a newer one.
   { let first; const p1 = new Promise((r) => { first = r; }); let i = 0;
-    const ctx = { txData: [], txOpen: null, patients: [{}], $: () => ({ value: 7, textContent: '' }), filterCounts: no, renderTextList: no, I: {}, loading: (f) => f(),
+    const ctx = { txData: [], txOpen: null, patients: [{}], $: () => ({ value: 7, textContent: '' }), filterCounts: no, renderTextList: no, I: {}, emptyArt: () => '', loading: (f) => f(),
       window: { api: { textThreads: () => (i++ ? Promise.resolve([]) : p1), snoozes: async () => ({}) } } };
     vm.runInNewContext(part('renderer/js/texts.js', 'async function loadTexts('), ctx);
     const a = ctx.loadTexts(); await ctx.loadTexts(); first([{ phone: '1' }]); await a;

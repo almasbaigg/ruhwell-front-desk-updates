@@ -193,15 +193,38 @@ module.exports = function setup($) {
       return { ok: true };
     } catch (e) { return { error: e.message, code: e.code }; }
   }
+  /* "Seen" (3.14.3). Google Chat only tells people about their own read state, so the app leaves a small eyes reaction on the
+     newest message it has really shown, once; the other computer looks for it on its own newest messages. Covered by the
+     chat permission already given. If Google refuses, nothing is shown and nothing else is affected. */
+  const EYES = '\u{1F440}';
+  let seenOff = 0;
+  async function sendSeen() {
+    const c = cache(), me = settings().me; if (!me || c.locked || !connected() || Date.now() < seenOff) return false;
+    const last = [...c.items].reverse().find((m) => !m.deleted && m.from && m.from !== me); if (!last || c.seenSent === last.id) return false;
+    try { await api(`/${last.id}/reactions`, { method: 'POST', body: JSON.stringify({ emoji: { unicode: EYES } }) }); }
+    catch (e) { if (e.status !== 409) { seenOff = Date.now() + (e.status === 403 ? 6 * 3600e3 : e.status === 404 ? 0 : 5 * 60000); if (e.status !== 404) return false; } }
+    const n = cache(); if (!n.locked) saveCache({ ...n, seenSent: last.id }); return true;
+  }
+  // Has someone seen my newest message? Newest first; one that was seen covers everything before it.
+  async function checkSeen() {
+    const c = cache(), me = settings().me; if (!me || c.locked || Date.now() < seenOff) return false;
+    const mine = c.items.filter((m) => !m.deleted && m.from === me).slice(-3).reverse();
+    for (const m of mine) {
+      if (m.id === c.seenId) return false;
+      try { const r = await api(`/${m.id}`); if ((r.emojiReactionSummaries || []).some((x) => x.emoji && x.emoji.unicode === EYES && (x.reactionCount == null || x.reactionCount > 0))) { const n = cache(); if (!n.locked) saveCache({ ...n, seenId: m.id }); return true; } }
+      catch { return false; }
+    }
+    return false;
+  }
   function list() {
     const c = cache(), me = settings().me;
-    return { items: c.items.filter((m) => !m.deleted).slice(-300).map((m) => ({ ...m, mine: !!me && m.from === me, who: who(m.from) })), readAt: c.readAt, status: status() };
+    return { items: c.items.filter((m) => !m.deleted).slice(-300).map((m) => ({ ...m, mine: !!me && m.from === me, seen: m.id === c.seenId, who: who(m.from) })), readAt: c.readAt, status: status() };
   }
   function unread() { const c = cache(), me = settings().me; return c.items.filter((m) => !m.deleted && m.from !== me && (!c.readAt || m.at > c.readAt)).length; }
   function markRead() { const c = cache(); if (c.locked) return; const last = c.items[c.items.length - 1]; saveCache({ ...c, readAt: last ? (last.at > (c.readAt || '') ? last.at : c.readAt) : new Date().toISOString() }); }
   const status = () => ({ ...state, connected: connected() && state.connected !== false, signedIn: connected(), hasKey: !!(key() && key().clientId), account: (tok() || {}).email || '', team: settings().team });
 
-  return { signIn, signOut, connected, sync, post, list, unread, markRead, status, addMember, ensureSpace, nameFor, ChatError };
+  return { sendSeen, checkSeen, signIn, signOut, connected, sync, post, list, unread, markRead, status, addMember, ensureSpace, nameFor, ChatError };
 };
 module.exports.TEAM = TEAM;
 module.exports.SPACE_NAME = SPACE_NAME;

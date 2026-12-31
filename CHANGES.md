@@ -5,14 +5,14 @@ Still to build:
 - NEXT BUILD (Almas, Dec 14): the unfinished items from 3.9.3. Each with a behaviour test; risky ones in their own small build.
   1. RxNT prescription tabs: make sure the rows read belong to the tab that was asked for (a slow tab could show the previous tab's rows); if not sure, keep the counts and mark details incomplete (review 3 #22). Needs a live RxNT check.
   2. Patient Portal: built in 3.9.8 (reads every unread or recent conversation; an incomplete read keeps what was there). Still needs a live RxNT check with more than 300 conversations.
-  3. Backups: 3.9.8/3.9.9 save scheduled, in-progress and "not sure" sends, templates and saved files. Still to add: fax filing records (confirmed, pending, uncertain); test a restore into a clean profile on a real computer (with the encryption recovery).
-  4. Outbox: counts from one read done in 3.10; still to do: keep attachment bytes out of count-only reads. Was: count everything from one read (a change read the whole outbox 6 times) and keep attachment bytes out of the counts (review 3 #50).
-  5. Connection status per part: first version in 3.11 (status by part on Today and Wrap Up). Settings view still to do.
+  3. Backups: fax filing records built in 3.14.3. Still to do by hand: test a restore into a clean profile on a real computer (with the encryption recovery).
+  4. Outbox: done in 3.14.3 (counts and lists no longer unlock attachments).
+  5. Connection status per part: done (Settings in 3.14.3).
   6. !important: 67 left in layout files (most in states the automatic checks can't reach: menus, timer, peek); remove the rest by hand, checking each state.
   7. From reviews 4–5: done in 3.9.8.
   8. Before Electron 46: done in 3.9.8 (new keychain calls). Still check pop-ups on Maria's Mac.
   9. Clock city: done in 3.11.
-  10. From review 7, left for the polish build: rename Choose Template, Contacts filters wrapping at 1024 px, Settings > Alerts alignment, patient side panel, file splits (shell, core, emails, settings, sync, texts), visual checks at 1024/1280/1440.
+  10. From review 7, left: visual checks at 1024/1280/1440 as screens change. File splits: faxes, emails and the clock done in 3.14.3; settings, texts and main/sync.js stay whole until one needs real work.
   11. RxNT sign-in: 3.11 handles the "back to sign-in" stop, narrows "wrong password", fills and submits the sign-in window, and logs each session end. Next: read a week of session-end logs; ask RxNT (Almas emailed; ticket #531332 pending a reply from him).
      Almas, Dec 14: nobody used the admin RxNT login elsewhere today, so these sign-outs aren't a second session. More likely RxNT ending the session on its own (idle limit, or while the Mac sleeps and the keep-alive can't run), so the fix is quiet sign-in getting back in reliably; the next build also logs when and why each sign-out happens (time since last keep-alive, Mac asleep or not), no patient data.
      Almas chose (Dec 14): smarter quiet sign-in + one-click recovery for the next build; he is asking RxNT about API access and session limits.
@@ -23,16 +23,12 @@ Still to build:
   14. Done in 3.11.1: feedback logging and resend. Ask Maria how she sends ideas (sidebar Problem or Idea?) and whether she sees "Sent. Thanks".
   15. Team chat: done in 3.12 (Google Cloud set up Dec 23). Next: check it live on both computers.
   16. New-account follow-ups: done in 3.12. Next: check the first runs on Maria's Mac (diagnostics show whether RxNT's chart data lists appointments: 'followups chart checked'). If it never does, every follow-up waits for her OK; find another way to confirm no booking.
-  18. Read receipts in Team Chat (Almas, Dec 23): Google Chat doesn't let one person see another's read status. Option: the app marks the newest message it has shown with a small "seen" reaction (also visible in the Google Chat app) and shows "Read 12:40" under your last message. Waiting for Almas's OK. Also: mark the space read in Google when read in the app.
-  21. Shelf art, still to do: small scenes on empty screens and on the welcome screen.
+  18. Read receipts in Team Chat: built in 3.14.3 (a small eyes reaction, also visible in the Google Chat app; both computers need 3.14.3). Next: check it live on both.
+  21. Drawings on empty and welcome screens: done in 3.14.3.
   22. One look since 3.14.2. Next: watch smoothness and memory on Maria's MacBook in the daily checks. Later: the base styles still carry rules only Classic showed; thin them out carefully, screen by screen.
   25. Spacing review (Dec 30): built in 3.14.3, except opening the first fax by itself (left out: opening a fax marks it as read).
   26. Fax downloads that fail: 3.14.3 says and records why. Next: read the reasons in the daily check (Almas's PC had 4, Dec 10-18) and fix the cause.
-  27. From ChatGPT's second review (Dec 30), checked against the code. Built in 3.14.3: 1-13, 15, 16, 17 and half of 14. Left for later:
-      14b. Contacts: reuse the letter's search results when opening several charts (saves 10-40 s; must keep the chart-number check).
-      18. Close the shared RxNT window after 15 quiet minutes outside office hours: only after a few days of the new peak-memory line, since it can mean more sign-ins.
-      19. Split the big files one feature at a time, each in its own build (faxes first: list, preview, filing, print); the prescription reader out of rxnt/chart-upload.js; the received-email styles out of emails.js.
-      20. Remove the old .tile rules (no screen makes one) in a change of its own, with before/after pictures.
+  27. From ChatGPT's second review (Dec 30), checked against the code. All built in 3.14.3. To watch in the next daily checks on Maria's Mac: how long Contacts takes now (does going back bring the letter's list again?), whether closing the idle RxNT window lowers memory, and 'idle close off' (it stops itself for a week if a sign-in is asked right after).
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
@@ -40,7 +36,7 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.14.3 (not released): polish pass and faxes that didn't download (Almas, Dec 30)
+## 3.14.3 (released Dec 30): polish pass and faxes that didn't download (Almas, Dec 30)
 - Softer: no pure white. Page, cards, windows, menus and writing boxes are warm cream, a step apart.
 - The open tab at the top is a solid teal tab instead of an underline.
 - Text, macOS-style (Almas): one font everywhere (no serif titles), three sizes (22, 14, 12) instead of four, two weights instead of six, even letter and word spacing. Headings inside a page are the normal size in semibold.
@@ -63,6 +59,16 @@ Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two
   - Doximity: the list moves on as soon as older faxes appear (up to 1.2 s saved per step); Retry and the regular check never download the same fax at once.
   - Tabs fit with three-digit counts at every width from 1040; Contacts keeps two columns in small windows; clearer keyboard outline; the clock works once a minute instead of every second.
 - A fax sender's capital C read as "(" is put back (new faxes).
+- The rest of the list, all in this build (Almas, Dec 30: "do everything"):
+  - Patient side panel: click a patient's name (Today, Schedule, Texts, Portal, Calls, Emails, RxNT Tasks) and their details slide in: next and last visit, phone, email, what's waiting, the last contacts, Message and Open Contact. It only shows; it changes nothing. A name two patients share isn't clickable where the app can't be sure.
+  - Team Chat: "Seen" under your newest message once the other person has had the chat open in front of them. It uses a small eyes reaction, which also shows in the Google Chat app.
+  - Contacts: opens charts from the letter's list already on screen instead of searching the letter again for each one. The chart number is still checked every time; if RxNT doesn't bring the list back, it searches as before.
+  - The hidden RxNT window closes after 3 quiet minutes outside office hours when nobody is in the app, and when the computer sleeps. If RxNT asks for a sign-in right after, it stops doing that for a week.
+  - Backups keep what was done with each fax (filed, done, not for a patient, spam, not sure), never the fax or its text. After a restore a filed fax isn't offered again and an unsure one says to check the chart first.
+  - Settings, Accounts: RxNT shows each part with its own time (Schedule, Prescriptions, Portal messages, Patients), the late one marked.
+  - Drawings on empty screens and the welcome screen.
+  - Faster badges: counting scheduled messages no longer unlocks email attachments.
+  - Code: faxes, emails and the clock split into smaller files; the prescription reader and received-email styles moved to their own places; unused .tile and .fx-bg styles removed.
 
 ## 3.14.2 (released Dec 26): one look; the shelf comes back, softly; colour on the left (Almas, Dec 26)
 - The Classic look is gone, with its start-up question and the Look card in Settings (Almas: "delete the old design and keep this one"). A computer still on Classic opens in this look after the update. Its code stays in git history (3.14.1).

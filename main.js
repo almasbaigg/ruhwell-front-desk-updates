@@ -346,7 +346,7 @@ ipcMain.handle('rxnt:signin', async () => {
   return ok;
 });
 ipcMain.handle('rxnt:logout', async () => { restartRxntReads('signed out'); await rxnt.logout(pid()); setRxntFlag(pid(), false); setUserOut('rxnt', true); return true; });
-const { dayCache, rx, rxQueue, addDays, loadDay, preload, loadDayCacheFile } = require('./main/reader')({ app, attended, cxOrMissed, diag, ipcMain, isMac, pid, rxnt, rxntSignedOut, rxtasks, send, setRxntFlag, store, userOut, ymd, get isDozing() { return isDozing; }, get recentMacInput() { return recentMacInput; }, get syncStatus() { return syncStatus; } });   // RxNT reading: one shared hidden RxNT window with a job queue, and loading a day's schedule (with the saved copy for a fast start).
+const { closeIdle, dayCache, rx, rxQueue, addDays, loadDay, preload, loadDayCacheFile } = require('./main/reader')({ app, attended, cxOrMissed, diag, ipcMain, isMac, pid, rxnt, rxntSignedOut, rxtasks, send, setRxntFlag, store, userOut, ymd, get isDozing() { return isDozing; }, get recentMacInput() { return recentMacInput; }, get syncStatus() { return syncStatus; }, get busyNow() { return busyNow; }, inUse: () => !!(win && !win.isDestroyed() && win.isVisible() && win.isFocused()) });   // RxNT reading: one shared hidden RxNT window with a job queue, and loading a day's schedule (with the saved copy for a fast start).
 ipcMain.handle('ringrx:login', async (_e, { username, password, otp }) => {
   try { const r = { ok: true, ...(await ringrx.login(pid(), username, password, otp)) }; activity.add('RingRx', 'sign-in', {}, true); setTimeout(() => runPart('comms', 'sign-in'), 500); return r; }
   catch (e) { activity.add('RingRx', 'sign-in', { reason: e.code || 'failed' }, false); return { ok: false, error: e.message, code: e.code }; }
@@ -442,7 +442,9 @@ ipcMain.handle('chat:signIn', async () => { const r = await chat.signIn(); if (r
 ipcMain.handle('chat:signOut', () => { chat.signOut(); send('chat', { unread: 0 }); return { ok: true }; });
 ipcMain.handle('chat:list', () => chat.list());
 ipcMain.handle('chat:post', async (_e, text, clientId) => { const r = await chat.post(text, clientId); send('chat', { unread: chat.unread() }); return r; });
-ipcMain.handle('chat:read', () => { chat.markRead(); send('chat', { unread: 0 }); return { ok: true }; });
+// A receipt goes out only when the chat is really on screen and the window is in front.
+const chatInFront = () => chatViewing && !!(win && !win.isDestroyed() && win.isFocused());
+ipcMain.handle('chat:read', () => { chat.markRead(); if (chatInFront()) chat.sendSeen().catch(() => {}); send('chat', { unread: 0 }); return { ok: true }; });
 ipcMain.handle('chat:addMember', (_e, email) => chat.addMember(email));
 ipcMain.on('chat:viewing', (_e, on) => { chatViewing = !!on; if (chatViewing) chatTick(true); });
 async function chatTick(now) {
@@ -455,7 +457,9 @@ async function chatTick(now) {
     const r = await chat.sync();
     if (r && r.ok) {
       if (r.fresh.length) diag('chat', 'received', { n: r.fresh.length, open: chatViewing && focused });
-      send('chat', { ok: true, unread: r.unread, fresh: r.fresh.length });
+      if (chatInFront()) await chat.sendSeen().catch(() => {});
+      const seen = chatViewing ? await chat.checkSeen().catch(() => false) : false;
+      send('chat', { ok: true, unread: r.unread, fresh: r.fresh.length, seen });
       if (r.fresh.length && !(chatViewing && focused)) {
         const from = [...new Set(r.fresh.map((m) => m.from))].join(' and ');
         notify(r.fresh.length > 1 ? `${r.fresh.length} new team messages` : 'New team message', `From ${from}`, () => { showWindow(); send('nav', 'chat'); });
@@ -586,6 +590,7 @@ app.whenReady().then(async () => {
 app.on('before-quit', () => { quitting = true; });
 
 // Stay signed in to RxNT across restarts and updates, and keep the session alive between syncs.
+app.whenReady().then(() => powerMonitor.on('suspend', () => { try { closeIdle('sleep'); } catch {} }));
 function rxntKeepAlive() { const id = pid(); if (id && !isDozing() && !userOut('rxnt') && !rxnt.blockedAuth(id) && store.settings.get().rxntConnected?.[id]) { rxnt.keepSignedIn(id); rxnt.ping(id); } }
 setInterval(rxntKeepAlive, 5 * 60000);
 // RingRx: refresh the sign-in before it expires, every 10 minutes, even when idle. A real sign-out is logged

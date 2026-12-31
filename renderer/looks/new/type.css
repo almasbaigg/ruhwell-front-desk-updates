@@ -23,7 +23,7 @@
     & body :is(.fx-miss, .fx-cat-tag, .fx-again) { font-style: normal !important; }
 
     /* section titles: panels, columns, the patient or message that is open, dates in the week strip */
-    & body :is(.ph, .group-title h2, .fx-title h2, .em-read-head h2, .pt-id h2, .card h3, .fx-side h3, .ch-empty h3, .empty-state h3, .ns-top b, .ws-day b, .convo-head h2, .convo-head .name, .convo-head b, .em-read-head h2, .tile b.num) { font-size: var(--t2) !important; font-weight: 600 !important; line-height: 1.3 !important; }
+    & body :is(.ph, .group-title h2, .fx-title h2, .em-read-head h2, .pt-id h2, .card h3, .fx-side h3, .ch-empty h3, .empty-state h3, .ns-top b, .ws-day b, .convo-head h2, .convo-head .name, .convo-head b, .em-read-head h2) { font-size: var(--t2) !important; font-weight: 600 !important; line-height: 1.3 !important; }
 
     /* the page's one title */
     & body :is(.view > header h1, #today-hello, #modal h2, #greet h1, .who-ask h2, .cu-t b, .cu-stat em, .ring b, .fcover b) { font-size: var(--t1) !important; font-weight: 600 !important; letter-spacing: -.01em !important; line-height: 1.2 !important; }

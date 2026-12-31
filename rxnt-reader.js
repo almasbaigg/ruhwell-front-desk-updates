@@ -214,6 +214,8 @@ function searchRead(letter) {
   if (rows.some((r) => !r.last.toLowerCase().startsWith(L))) return { state: 'loading' };   // still showing the previous letter
   return { state: 'ok', rows, total };
 }
+// From an open chart back to the search results (only ever within RxNT's scheduler page).
+function goBack() { if (!location.hash.includes('patientdashboard') || history.length < 2) return { ok: false }; history.back(); return { ok: true }; }
 function openRow(i) {
   const r = document.querySelectorAll('.dx-data-row')[i];
   if (!r) return { state: 'missing' };
@@ -320,8 +322,22 @@ async function listLetter(win, L) {
   if (r.dashboard) { const p = await waitDash(win); return p ? { rows: [{ ...p, detailAt: Date.now(), done: true }] } : { rows: [], timedOut: true }; }
   return { rows: r.rows || [], timedOut: !!r.timedOut };
 }
+// Searching the letter again for every chart is what made Contacts slow (3.14.3). The list on screen is used again when it
+// is still this letter's and has this chart: right after listLetter(), and after going back from the chart before. If going
+// back doesn't bring the list twice in a row, this window stops trying and searches as before. Either way the chart that
+// opens must show this patient's chart number.
+async function sameList(win, L, row) {
+  if (!row.chart) return null;
+  const has = (r) => r.state === 'ok' && r.rows.some((x) => x.chart === row.chart);
+  let r = await call(win, searchRead, L);
+  if (r.state === 'login') return { needsLogin: true };
+  if (has(r)) return r;
+  if (r.state !== 'dashboard' || (win.backMiss || 0) >= 2 || !(await call(win, goBack)).ok) return null;
+  for (let t = 0; t < 8; t++) { await sleep(400); r = await call(win, searchRead, L); if (r.state === 'login') return { needsLogin: true }; if (has(r)) { win.backMiss = 0; return r; } }
+  win.backMiss = (win.backMiss || 0) + 1; return null;
+}
 async function openPatient(win, L, i, row) {
-  const r = await runSearch(win, L);
+  const r = (await sameList(win, L, row)) || await runSearch(win, L);
   if (r.needsLogin) return { needsLogin: true };
   // Landed straight on one chart: only use it if it's this patient's chart (never mix two people's details).
   if (r.dashboard) { const p = row.chart ? await waitDash(win, row.chart) : null; return p ? { patient: { ...row, ...p, detailAt: Date.now() } } : { patient: row, failed: true }; }

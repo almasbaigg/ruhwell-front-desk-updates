@@ -1,6 +1,6 @@
 // 3.14.3: a fax that doesn't come down says why, everywhere it matters; the list and Settings show it.
 const assert = require('assert'); const fs = require('fs'); const path = require('path'); const vm = require('vm');
-const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n'), fx = R('faxes.js'), ui = R('renderer/js/faxes.js');
+const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n'), fx = R('faxes.js'), ui = require('./src-of')('renderer/js/faxes.js');
 const fails = new Set([...fx.matchAll(/fail: (?:gone === true \? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean));
 assert.deepStrictEqual([...fails].sort(), ['button', 'gone', 'page', 'signin', 'timeout', 'type']);
 for (const k of fails) assert.ok(new RegExp(`\\b${k}: ["']`).test(ui.slice(ui.indexOf('const FX_MISS'))), `the screen has words for "${k}"`);

@@ -11,10 +11,10 @@ body.mac:has(#shell:not(.hidden)) .dragbar { background: linear-gradient(to righ
 h1 { font: 700 30px/1.15 var(--display) !important; letter-spacing: -.022em; color: var(--ink) !important; }
 .eyebrow { color: var(--muted) !important; letter-spacing: .06em; font-weight: 600; }
 /* Surfaces: white, quiet, 16–20 px corners, no gradients */
-.card, .panel, .pane, .tile, .summary, .modal, .lane, .sync-card, .all-clear, .closing.open, .closing.clear, .next-strip,
+.card, .panel, .pane, .summary, .modal, .lane, .sync-card, .all-clear, .closing.open, .closing.clear, .next-strip,
 #view-today .panel.yourday, #view-today .panel.rxpanel, #view-today .panel.checklist, .panel.pad {
   background: #fff !important; border: 1px solid rgba(60, 60, 67, .07) !important; box-shadow: var(--shadow-2) !important; }
-.card, .panel, .pane, .tile, .summary { border-radius: 18px; }
+.card, .panel, .pane, .summary { border-radius: 18px; }
 .modal { border-radius: 22px !important; box-shadow: var(--shadow-3) !important; }
 /* Sidebar: frosted, like macOS/iOS sidebars */
 .sidebar { border-right: 1px solid rgba(60, 60, 67, .1) !important; }

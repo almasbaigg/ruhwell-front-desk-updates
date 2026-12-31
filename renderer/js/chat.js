@@ -36,13 +36,13 @@ function paintChat(st) {
   const foot = $('ch-foot');
   if (!st.signedIn) {
     foot.classList.add('hidden');
-    body.innerHTML = `<div class="ch-empty"><h3>Chat with the team</h3><p class="muted">Sign in once with your own @ruhwellmed.com account. It's for chat only: the app can't read or send email with it, and your Emails screen stays the same.</p><button class="btn primary" id="ch-signin">Sign In to Team Chat</button></div>`;
+    body.innerHTML = `<div class="ch-empty">${emptyArt('chat')}<h3>Chat with the team</h3><p class="muted">Sign in once with your own @ruhwellmed.com account. It's for chat only: the app can't read or send email with it, and your Emails screen stays the same.</p><button class="btn primary" id="ch-signin">Sign In to Team Chat</button></div>`;
     $('ch-signin').onclick = chatSignIn;
     return;
   }
   foot.classList.remove('hidden');
   $('ch-note').textContent = st.error ? st.error : '';
-  if (!chatItems.length && !chatPending.length) { chatSeen = new Set(); body.innerHTML = `<div class="ch-empty"><p class="muted">No messages yet. Say hello, or share an idea.</p></div>`; return; }
+  if (!chatItems.length && !chatPending.length) { chatSeen = new Set(); body.innerHTML = `<div class="ch-empty">${emptyArt('chat')}<p class="muted">No messages yet. Say hello, or share an idea.</p></div>`; return; }
   const atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 80;
   // Only messages that weren't on screen before pop in; opening the chat shows everything still.
   const fresh = new Set(chatSeen ? chatItems.filter((m) => !m.mine && !chatSeen.has(m.id)).map((m) => m.id) : []); chatSeen = new Set(chatItems.map((m) => m.id));
@@ -52,7 +52,7 @@ function paintChat(st) {
     const d = new Date(m.at), day = d.toDateString() === new Date().toDateString() ? 'Today' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
     const sep = day !== lastDay ? `<div class="day-sep">${esc(day)}</div>` : '';
     const showWho = !m.mine && (sep || m.who !== lastWho); lastDay = day; lastWho = m.mine ? '' : m.who;
-    return `${sep}<div class="bubble-row ${m.mine ? 'out' : 'in'}${fresh.has(m.id) ? ' ch-pop' : ''}">${showWho ? `<span class="meta-line ch-who">${esc(m.who)}</span>` : ''}<div class="bubble">${esc(m.text)}</div><span class="meta-line">${esc(fmtTime(d))}${m.edited ? ' · edited' : ''}</span></div>`;
+    return `${sep}<div class="bubble-row ${m.mine ? 'out' : 'in'}${fresh.has(m.id) ? ' ch-pop' : ''}">${showWho ? `<span class="meta-line ch-who">${esc(m.who)}</span>` : ''}<div class="bubble">${esc(m.text)}</div><span class="meta-line">${esc(fmtTime(d))}${m.edited ? ' · edited' : ''}${m.seen ? ' · Seen' : ''}</span></div>`;
   }).join('') + chatPending.map((p) => { const go = p.isNew; p.isNew = false;
     return `<div class="bubble-row out ${go ? 'ch-fly' : ''} ${p.failed ? 'ch-failed' : ''}"><div class="bubble">${esc(p.text)}</div><span class="meta-line">${p.failed ? `Not sent: ${esc(p.failed)} <button class="link-btn" data-again="${p.id}">Try Again</button> <button class="link-btn" data-drop="${p.id}">Remove</button>` : 'Sending…'}</span></div>`; }).join('');
   body.querySelectorAll('[data-again]').forEach((b) => (b.onclick = () => { const p = chatPending.find((x) => x.id === b.dataset.again); if (p) { p.failed = ''; paintChat(st); chatPost(p); } }));
@@ -88,7 +88,7 @@ $('ch-refresh').onclick = () => { window.api.chatViewing(true); setTimeout(loadC
 window.api.onChat((d) => {
   navBadge('nb-chat', view === 'chat' ? 0 : (d && d.unread) || 0);
   const errNow = !!(d && d.error), changed = errNow !== !!window.__chatErr; window.__chatErr = errNow;
-  if (view === 'chat' && d && (d.fresh || changed)) loadChat(true);
+  if (view === 'chat' && d && (d.fresh || d.seen || changed)) loadChat(true);
 });
 // Leaving the screen: the main side goes back to checking once a minute.
 document.addEventListener('click', (e) => { const n = e.target.closest('.nav[data-view]'); if (n && n.dataset.view !== 'chat') window.api.chatViewing(false); }, true);

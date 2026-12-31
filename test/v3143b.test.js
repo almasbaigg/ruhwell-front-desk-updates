@@ -18,7 +18,7 @@ const rd = require('../main/reader')({ app: { whenReady: () => Promise.resolve()
   // Who has the window is known, so a schedule time-out never closes it on Contacts.
   let who = ''; await rd.rxQueue(async () => { who = rd.rx.owner; }); assert.strictEqual(who, ''); assert.ok(/schedule: \(\) => \{ if \(rx\.busy && !\/\^schedule\/\.test\(rx\.owner \|\| ''\)\) return;/.test(R('main/sync.js')));
   // Screens: the fax preview belongs to one fax; notes are saved under the day on screen; a stale day never paints.
-  const fx = R('renderer/js/faxes.js'); assert.ok(!/fxView\.bytes = Uint8Array/.test(fx) && /if \(seq !== fxSeq \|\| fxOpen !== id\) return;\n  fxView\.id = id; fxView\.bytes = prev\.bytes/.test(fx) && /fxView\.bytes && fxView\.id === id/.test(fx));
+  const fx = require('./src-of')('renderer/js/faxes.js'); assert.ok(!/fxView\.bytes = Uint8Array/.test(fx) && /if \(seq !== fxSeq \|\| fxOpen !== id\) return;\n  fxView\.id = id; fxView\.bytes = prev\.bytes/.test(fx) && /fxView\.bytes && fxView\.id === id/.test(fx));
   const pad = R('renderer/js/pad.js'); assert.ok(/ntPending = \{ day: ntShown \|\| ntDay/.test(pad) && /if \(want !== ntShown\) box\.readOnly = true;/.test(pad));
   assert.ok(/if \(seq !== loadDay\.seq\) return;[^\n]*\n  \[history, patients, confirmed\] = base;/.test(R('renderer/js/schedule.js')));
   assert.ok(!/go\('visits'\); loadDay/.test(['schedule', 'shell', 'today'].map((f) => R(`renderer/js/${f}.js`)).join('')), 'one read when a day is opened');

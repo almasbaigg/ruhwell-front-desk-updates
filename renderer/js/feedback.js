@@ -10,7 +10,7 @@ document.addEventListener('click', (e) => {
   // A hidden button pressed by code (e.g. the clock's Stop pressing the old timer's Stop) is not what you clicked.
   if (!e.isTrusted || !b.getClientRects().length) return;
   // Moving around (sections, tabs, rows, days) isn't an action, even when opening a screen starts a quiet check.
-  if (b.closest('.nav, nav, .seg-toggle, .msg-switch, .ln-switch, .trow-btn, .ln-item, .ln-head, .ln-more, .lane-chip, .tile, .cat-chip, .pt-fold, .daynav, .week-strip, [data-view], .menu .grp, .lni-more, .row-more, .pane-back') || b.matches('[data-view], .trow-btn')) { FB.btn = null; return; }
+  if (b.closest('.nav, nav, .seg-toggle, .msg-switch, .ln-switch, .trow-btn, .ln-item, .ln-head, .ln-more, .lane-chip, .cat-chip, .pt-fold, .daynav, .week-strip, [data-view], .menu .grp, .lni-more, .row-more, .pane-back') || b.matches('[data-view], .trow-btn')) { FB.btn = null; return; }
   FB.btn = b; FB.at = Date.now(); FB.label = (b.textContent || '').replace(/\s+/g, ' ').trim();
 }, true);
 // Enter in a form presses its main button.

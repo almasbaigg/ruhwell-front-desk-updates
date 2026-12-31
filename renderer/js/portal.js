@@ -30,7 +30,7 @@ function renderPortal() {
     : `<div class="all-clear small-clear">${I.check}<b>${pmFilter === 'needs' ? 'Nothing waiting for a reply' : 'No portal messages yet'}</b></div>`;
   if ($('pm-see-all')) $('pm-see-all').onclick = () => document.querySelector('#pm-filter [data-f="all"]').click();
   $('pm-list').querySelectorAll('.trow-btn').forEach((b) => (b.onclick = () => openPortal(b.dataset.id)));
-  if (!pmOpen) $('pm-pane').innerHTML = `<div class="empty-state">${I.msg}<h3>Select a conversation</h3><p>Patient portal messages from RxNT. Open one to read and reply.</p></div>`;
+  if (!pmOpen) $('pm-pane').innerHTML = `<div class="empty-state">${emptyArt('pick')}<h3>Select a conversation</h3><p>Patient portal messages from RxNT. Open one to read and reply.</p></div>`;
 }
 const pmInitials = (t) => String(t || '?').split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 async function openPortal(id, keep) {
@@ -47,7 +47,7 @@ async function openPortal(id, keep) {
     const sep = day !== lastDay ? `<div class="day-sep">${esc(day)}</div>` : ''; lastDay = day;
     return `${sep}<div class="bubble-row ${m.mine ? 'out' : 'in'}"><div class="bubble">${esc(m.text)}</div><span class="meta-line">${esc(fmtTime(d))}${m.mine ? ' · RxNT admin' : ''}</span></div>`; }).join('');
   $('pm-pane').innerHTML = `
-    <div class="convo-head"><div class="ch-who"><span class="avatar">${esc(pmInitials(c.title))}</span><div><h2>${esc(c.title)}</h2><p class="muted small">RxNT portal</p></div></div>
+    <div class="convo-head"><div class="ch-who"><span class="avatar">${esc(pmInitials(c.title))}</span><div><h2><span${peekAttr(recByName(c.title))}>${esc(c.title)}</span></h2><p class="muted small">RxNT portal</p></div></div>
       <div class="row-gap">${c.done || !c.needsReply ? `<span class="done-pill">${I.check}Done</span>` : `<button class="btn" id="pm-done" title="Already handled (in RxNT or elsewhere)">${I.check}Mark Done</button>`}</div></div>
     <div class="convo-body" id="pm-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No messages yet.</p>'}</div>
     <div class="convo-foot"><textarea id="pm-text" rows="3" maxlength="4000" placeholder="Write a reply…"></textarea><div class="row-gap foot-actions"><span class="from-chip">${I.msg}Replies as ${esc(window.__rxntUser || 'your RxNT sign-in')}</span><span style="flex:1"></span><button class="btn primary" id="pm-review">${I.send}Send</button></div></div>`;

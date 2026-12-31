@@ -148,7 +148,7 @@ if (!['ask', 'asked', 'done'].includes(trkSub)) trkSub = 'ask';
   // One (i) beside the tabs says what the chosen tab holds.
   if (!help) { help = foot; foot = ''; }
   sub.innerHTML = (help ? `<i class="info trk-help" tabindex="0" data-tip="${esc(help)}">i</i>` : '') + subHtml;
-  L.innerHTML = html || `<div class="all-clear small-clear">${I.check}<b>${esc(q ? 'No matches' : empty[0])}</b>${!q && empty[1] ? `<span class="muted small">${esc(empty[1])}</span>` : ''}</div>`;
+  L.innerHTML = html || `<div class="all-clear small-clear">${emptyArt(q ? 'none' : 'clear')}<b>${esc(q ? 'No matches' : empty[0])}</b>${!q && empty[1] ? `<span class="muted small">${esc(empty[1])}</span>` : ''}</div>`;
   $('trk-note').textContent = note; $('trk-note').classList.toggle('hidden', !note);
   $('trk-foot').textContent = foot;
   bindTracking();

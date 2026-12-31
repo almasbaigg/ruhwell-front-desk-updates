@@ -134,3 +134,13 @@ html[data-look="new"] {
   & .overlay { background: rgba(20, 32, 30, .46) !important; }
   & #jobs-dot { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 }
+
+/* Empty screens and the patient side panel (3.14.3) */
+html[data-look="new"] {
+  & .gate-art svg { stroke: none; } & .empty-art svg { stroke: none; background: none !important; border-radius: 0 !important; opacity: 1 !important; }
+  & .peek { background: var(--card); border-left: 1px solid var(--line); box-shadow: var(--shadow-3); }
+  & .pk-head { border-bottom: 1px solid var(--line); } & .pk-foot { border-top: 1px solid var(--line); }
+  & .peek .pt-row { border: 0; background: none; } & .pk-rows > * + * { border-top: 1px solid var(--line-2) !important; }
+  & .peek-name:hover { color: var(--teal); text-decoration: underline; text-decoration-color: var(--sage); text-underline-offset: 3px; }
+  & .peek-name:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 4px; }
+}

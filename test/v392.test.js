@@ -37,9 +37,9 @@ for (const f of ORDER) { if (f.startsWith('theme/') || f === 'motion.css') conti
 
 // Feature code doesn't style itself: no inline colours, shadows or animations, except the few known places
 // (the motion helpers in feedback.js, the modal restart in core.js, and the HTML of outgoing emails).
-const ALLOW = { 'feedback.js': 3, 'core.js': 2, 'emails.js': 2, 'send.js': 1 };
+const ALLOW = { 'feedback.js': 3, 'core.js': 2, 'emails/compose.js': 2, 'send.js': 1 };
 const INLINE = /style=\\?"[^"]*(color|background|box-shadow|animation|transition|shadow)[^"]*"|\.style\.(color|background|backgroundColor|boxShadow|animation|transition|cssText)\b|style\.setProperty\(['"](color|background|box-shadow|animation|transition)/g;
-for (const f of fs.readdirSync(path.join(__dirname, '..', 'renderer/js'))) {
+for (const f of require('./src-of').allJs()) {
   const n = (R('renderer/js/' + f).match(INLINE) || []).length;
   assert.ok(n <= (ALLOW[f] || 0), `renderer/js/${f} sets its own colours/shadows/animation inline (${n}); use classes from the theme`);
 }

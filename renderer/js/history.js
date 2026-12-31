@@ -64,7 +64,7 @@ function renderHistory() {
       <div class="hi-t"><b>${esc(g.title)}${n > 1 ? ` <em class="hi-n">× ${n}</em>` : ''}</b>${g.main ? `<span>${esc(g.main)}</span>` : ''}</div>
       <span class="hi-end">${who}${res}</span>
       ${det}
-    </div>`; }).join('') : `<div class="empty-state"><b>Nothing here</b><span>${q ? 'No actions match that search.' : 'Nothing recorded in this period yet.'}</span></div>`;
+    </div>`; }).join('') : `<div class="empty-state">${emptyArt('none')}<b>Nothing here</b><span>${q ? 'No actions match that search.' : 'Nothing recorded in this period yet.'}</span></div>`;
   $('hi-list').querySelectorAll('.hi-row').forEach((el) => (el.onclick = (e) => { if (e.target.closest('.hi-det, .hi-sub')) return; const i = +el.dataset.i; hiOpen = hiOpen === i ? null : i; renderHistory(); }));
 }
 let hiRows = [];

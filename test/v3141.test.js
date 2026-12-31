@@ -21,11 +21,11 @@ vm.runInContext(src + '\nthis.X = { holdConfirm, progressButton };', ctx); const
   { let m = 0; const k = el(); k.disabled = true; holdConfirm(k, () => m++); k.fire('pointerdown'); await wait(90); assert.strictEqual(m, 0, 'a locked button stays locked'); }
   { const p = el(), g = progressButton(p, 'Sending 0 of 4'); assert.ok(p.disabled, 'cannot be pressed again'); g.set(9, 'x'); assert.ok(!p.classList.contains('prog-ok'), 'full is not done'); assert.strictEqual(+p.style['--done'], 1); g.done('4 sent'); assert.ok(p.classList.contains('prog-ok')); }
   // Where it's used, and done only after the answer.
-  const send = R('renderer/js/send.js'), fax = R('renderer/js/faxes.js'), up = R('rxnt/chart-upload.js');
+  const send = R('renderer/js/send.js'), fax = require('./src-of')('renderer/js/faxes.js'), up = R('rxnt/chart-upload.js');
   assert.ok(send.indexOf('bar.done(') > send.indexOf('await window.api.sendBatch('), 'sent only after the sender answered'); assert.ok(/if \(all\) \{ bar\.done/.test(send));
   assert.ok(/if \(res && res\.ok && live\(\) && bar\.here\(\)\) \{ bar\.done/.test(fax));
   for (const s of ['Opening the chart', 'Attaching the fax', 'Saving in RxNT', "Checking it's in the chart"]) assert.ok(up.includes(s) && fax.includes(s), `the step "${s}" moves the bar`);
-  assert.ok(/if \(quietNow\) holdConfirm\(\$\('m-now'\)/.test(send) && /holdConfirm\(\$\('qt-now'\)/.test(R('renderer/js/emails.js')) && /holdConfirm\(\$\('bn-del'\)/.test(R('renderer/js/tracking.js')) && /holdConfirm\(q\('\.t-del'\)/.test(R('renderer/js/settings.js')));
+  assert.ok(/if \(quietNow\) holdConfirm\(\$\('m-now'\)/.test(send) && /holdConfirm\(\$\('qt-now'\)/.test(require('./src-of')('renderer/js/emails.js')) && /holdConfirm\(\$\('bn-del'\)/.test(R('renderer/js/tracking.js')) && /holdConfirm\(q\('\.t-del'\)/.test(R('renderer/js/settings.js')));
   assert.ok(!/#[0-9a-f]{3,6}\b|keyframes|cubic-bezier/i.test(R('renderer/js/touches.js')), 'behaviour only: movement and colours are in styles/');
   console.log('v3141 ok');
 })().catch((e) => { console.error(e); process.exit(1); });

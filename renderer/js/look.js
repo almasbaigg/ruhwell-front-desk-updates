@@ -5,5 +5,8 @@ document.addEventListener('DOMContentLoaded', () => shelfSafe(shelfOn));
 
 // A click that changes the page moves from what was clicked to where it opens.
 function lookMove(fn, from) { shelfMove(fn, from); }
+// A drawing for an empty screen; if drawings didn't load, the words are enough.
+const emptyArt = (k) => { try { return `<span class="empty-art">${ART.empty[k] || ''}</span>`; } catch { return ''; } };
+document.addEventListener('DOMContentLoaded', () => shelfSafe(() => document.querySelectorAll('.gate-art').forEach((el) => { el.innerHTML = ART.welcome; })));
 function lookView(v) { if ($('sh-art')) shelfSafe(() => shelfView(v)); }
 function lookToday(d, counts) { shelfSafe(() => shelfToday(d, counts)); }

@@ -14,7 +14,7 @@
 .sidebar .nav:hover:not(.active) { background: rgba(70, 52, 30, .05) !important; }
 .sidebar .nav.active, .sidebar .nav.on { background: rgba(0, 87, 88, .1) !important; color: var(--teal-deep) !important; }
 /* Surfaces and lines in warm neutrals */
-.card, .panel, .pane, .tile, .summary, .modal, .lane, .sync-card, .all-clear, .next-strip, .nb-row, .call-row, .call-row.due,
+.card, .panel, .pane, .summary, .modal, .lane, .sync-card, .all-clear, .next-strip, .nb-row, .call-row, .call-row.due,
 #view-today .lane, #view-today .panel.yourday, #view-today .panel.rxpanel, #view-today .panel.checklist, #view-today .panel.notes, .panel.pad {
   border-color: rgba(70, 52, 30, .07) !important; }
 #view-today .ln-item + .ln-item::after { background: rgba(70, 52, 30, .08); }

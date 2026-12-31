@@ -5,6 +5,7 @@ const path = require('path');
 const store = require('./store');
 const checklist = require('./checklist');
 const tracking = require('./tracking');
+const faxRecords = require('./faxrecords');
 
 const DIR = 'Backups', KEEP = 14;
 const { ymd } = require('./shared');
@@ -22,6 +23,7 @@ function snapshot() {
       ...Object.entries((store.raw.readSecure('sendjournal.bin', { ops: {} }) || {}).ops || {}).flatMap(([opId, op]) => { const open = (op.items || []).filter((x) => ['sending', 'waiting'].includes(x.state));
         return open.length ? [{ id: `jr-${opId}`, kind: 'text', label: 'Sending when the backup was made', to: open.length === 1 ? open[0].name : `${open.length} patients`, status: 'uncertain', createdAt: op.at,
           payload: { items: open.map(({ state, ...x }) => x) }, error: 'This was being sent when the backup was made. Check Sent before sending again.' }] : []; })],
+    faxRecords: faxRecords.snapshot(store),   // which faxes were filed or finished (3.14.3), never the faxes themselves
     emailTemplates: store.emailTemplates.get(),
     savedFiles: (store.raw.readSecure('saved-files.bin', []) || []).map((m) => ({ ...m, b64: store.raw.readSecure(`savedfile-${m.id}.bin`, null) })).filter((m) => m.b64),
   };
@@ -90,6 +92,7 @@ function restore(b) {
     store.inbound.set({ ...b.inbound, ...now, optOut, optIn, confirmed: { ...(b.inbound.confirmed || {}), ...(now.confirmed || {}) } });
   }
   if (b.personal) checklist.importAll(b.personal);
+  faxRecords.restore(store, b.faxRecords);
   // Outbox items from a backup never send on their own: each comes back as "check this one" (it may have gone out
   // after the backup was made, or may still be needed), added only if this computer doesn't have it (3.9.8).
   if (Array.isArray(b.outbox) && b.outbox.length) {

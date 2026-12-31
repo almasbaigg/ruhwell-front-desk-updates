@@ -3,7 +3,7 @@ const path = require('path'), fs = require('fs'), assert = require('assert');
 const APP = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
 const main = require('./main-src')(), rr = read('ringrx.js'), gm = read('gmailapi.js'), rx = require('./rx-src')(), st = read('store.js') + read('defaults.js');
-const texts = read('renderer/js/texts.js'), emails = read('renderer/js/emails.js'), today = require('./today-src')(), faxesR = read('renderer/js/faxes.js'), html = read('renderer/index.html');
+const texts = read('renderer/js/texts.js'), emails = require('./src-of')('renderer/js/emails.js'), today = require('./today-src')(), faxesR = require('./src-of')('renderer/js/faxes.js'), html = read('renderer/index.html');
 
 // A history write that fails after RingRx accepted a text can't turn it into a failure (and a resend).
 assert.ok(/try \{ store\.log\.add\(\{ name: it\.name[\s\S]{0,400}catch \(e\) \{ diag\('send', 'history write failed'/.test(main), 'history write guarded');
@@ -33,5 +33,5 @@ assert.ok(html.indexOf('id="cl-list"') < html.indexOf('id="cl-form"'), 'add-task
 assert.ok(!/attn-toggle/.test(today) && /function textBackMissed/.test(today) && /audienceOf\(t\) === 'missed'/.test(today));
 assert.ok(/id="fx-print"/.test(faxesR) && /function printFax/.test(faxesR));
 // The needs-a-person banner and the one-time "who uses this computer".
-assert.ok(/function paintNeeds/.test(today) && /function askWhoUses/.test(read('renderer/js/shell.js')));
+assert.ok(/function paintNeeds/.test(today) && /function askWhoUses/.test(require('./src-of')('renderer/js/shell.js')));
 console.log('3.1 OK');

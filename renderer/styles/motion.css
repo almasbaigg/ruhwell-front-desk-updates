@@ -130,7 +130,7 @@ i.info::before { transition: opacity .15s; }
 .view.entering .list-pane .scroll > *:nth-child(4), .view.entering #visit-list > *:nth-child(4) { animation-delay: 90ms; }
 .view.entering .list-pane .scroll > *:nth-child(5), .view.entering #visit-list > *:nth-child(5) { animation-delay: 120ms; }
 .view.entering .list-pane .scroll > *:nth-child(n+6), .view.entering #visit-list > *:nth-child(n+6) { animation-delay: 150ms; }
-.btn, .icon-btn, .tile, .seg-toggle button, .cat-chip, .ws-day { transition: transform .14s cubic-bezier(.32,.72,0,1), background-color .15s, box-shadow .15s, border-color .15s, color .15s; }
+.btn, .icon-btn, .seg-toggle button, .cat-chip, .ws-day { transition: transform .14s cubic-bezier(.32,.72,0,1), background-color .15s, box-shadow .15s, border-color .15s, color .15s; }
 .cl-item .check input:checked + span { animation: tick-pop .32s cubic-bezier(.32,.72,0,1); }
 @keyframes tick-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
 .cl-item.done .txt { animation: strike .35s ease both; }

@@ -70,7 +70,7 @@ async function loadDay(date, force) {
   $('refresh').classList.remove('spin');
   if (r.needsLogin) {
     paintConnections();
-    $('visit-list').innerHTML = `<div class="empty-state"><h3>RxNT signed you out</h3><p style="margin:6px 0 14px">Sign in again to continue.</p><button class="btn primary" id="relogin">Sign in to RxNT</button></div>`;
+    $('visit-list').innerHTML = `<div class="empty-state">${emptyArt('key')}<h3>RxNT signed you out</h3><p style="margin:6px 0 14px">Sign in again to continue.</p><button class="btn primary" id="relogin">Sign in to RxNT</button></div>`;
     $('relogin').onclick = async () => { if (await window.api.rxntSignIn()) { paintConnections(); loadDay(currentDate, true); } };
     return;
   }
@@ -137,7 +137,7 @@ function renderVisits() {
     .sort((a, b) => String(a.start).localeCompare(String(b.start)) || (a.t === 'block' ? -1 : 1));
   if (!visits.length) {
     const why = visits.closed ? 'Closed' : emptyReason(blocks, H) || 'No visits';
-    L.innerHTML = rows.map((r) => `<div class="trow">${rowHTML(r)}</div>`).join('') + `<div class="empty-state">${I.cal}<h3>${esc(why)}</h3><p>${visits.closed ? 'RxNT doesn\'t show this day on the schedule.' : 'Nothing booked in RxNT for this day.'}</p></div>`;
+    L.innerHTML = rows.map((r) => `<div class="trow">${rowHTML(r)}</div>`).join('') + `<div class="empty-state">${emptyArt('day')}<h3>${esc(why)}</h3><p>${visits.closed ? 'RxNT doesn\'t show this day on the schedule.' : 'Nothing booked in RxNT for this day.'}</p></div>`;
     updateBar(); return;
   }
   L.innerHTML = '';
@@ -151,7 +151,7 @@ function renderVisits() {
     const twin = rows.filter((x) => x.v && !x.v.movedTo && x.v.cat !== 'cancelled' && (x.v.patientId || fullName(x.v)) === (v.patientId || fullName(v)));
     if (twin.length > 1 && twin[0].v !== v && !v.why) v.why = '2nd visit today';
     if (v.movedTo) {   // cancelled and booked again: muted, compact, nothing to send
-      wrap.innerHTML = `<div class="tcol"><b>${esc(fmtTime(v.start))}</b></div><div class="item moved-item"><span></span><div class="avatar">${esc(initials(v))}</div><div class="main"><p class="name">${esc(fullName(v))} ${typeTag(v.visitType)}</p><p class="sub-line"><span class="moved-tag">${esc(movedLabel(v.movedTo, v.start))}</span></p></div><div class="actions"></div></div>`;
+      wrap.innerHTML = `<div class="tcol"><b>${esc(fmtTime(v.start))}</b></div><div class="item moved-item"><span></span><div class="avatar">${esc(initials(v))}</div><div class="main"><p class="name"><span${peekAttr(v.rec || recordFor(v))}>${esc(fullName(v))}</span> ${typeTag(v.visitType)}</p><p class="sub-line"><span class="moved-tag">${esc(movedLabel(v.movedTo, v.start))}</span></p></div><div class="actions"></div></div>`;
       L.appendChild(wrap); continue;
     }
     const dnt = !!(v.rec && v.rec.dnt), hasPhone = digits(v.phone).length === 10;
@@ -163,7 +163,7 @@ function renderVisits() {
         ${selectable ? `<label class="check"><input type="checkbox" ${v.selected ? 'checked' : ''}><span></span></label>` : '<span></span>'}
         <div class="avatar">${esc(initials(v))}</div>
         <div class="main">
-          <p class="name">${esc(fullName(v))} ${typeTag(v.visitType)}</p>
+          <p class="name"><span${peekAttr(v.rec || recordFor(v))}>${esc(fullName(v))}</span> ${typeTag(v.visitType)}</p>
           <p class="sub-line">${hasPhone ? `<span class="phone">${esc(fmtPhone(v.phone))}</span>` : `<span class="phone"><input placeholder="Add a phone number" value="${esc(v.phone)}"></span>`}${stateTag(v.confirmed && st === 'booked' ? 'confirmed' : st === 'seen' && VisitStatus.rxntStatus(v) !== 'seen' ? 'came' : st)}${st === 'notin' ? NOTIN_HELP + `<button class="link-btn act-seen">Mark as Seen</button>` : v.seenHere && VisitStatus.rxntStatus(v) !== 'seen' ? `<i class="info" tabindex="0" data-tip="${v.seenHere === 'signed' ? 'RxNT still says Booked, but the visit note is signed.' : 'Marked as seen here. RxNT still says Booked.'}">i</i>${v.seenHere === 'staff' ? '<button class="link-btn act-unseen">Undo</button>' : ''}` : ''}</p>
           ${v.movedFrom ? `<div class="why-line">Moved from ${esc(new Date(v.movedFrom).toDateString() === new Date(v.start).toDateString() ? fmtTime(v.movedFrom) : fmtDateShort(v.movedFrom))}</div>` : ''}${v.why ? `<div class="why-line">${esc(v.why)}</div>` : ''}<div class="meta">${v.encounter && !v.encounter.started && /check-?in completed/i.test(v.statusText || '') ? '<span class="pill red">Chart not started</span>' : ''}${st === 'notin' && v.noteOpen ? '<span class="pill">Note started</span>' : ''}${phoneBadge(v, v.rec)}${minorBadge(v, v.rec)}${dnt ? '<span class="pill red">Do Not Text</span>' : ''}${(() => { const c = lastCall(v.phone); return c && new Date(c.at) >= parseYmd(currentDate) ? `<span class="pill">${I.phone}${c.missed ? 'Missed call' : c.inbound ? 'Called in' : 'Called'} ${esc(fmtTime(c.at))}</span>` : ''; })()}${v.review ? `<span class="pill teal">Google review asked ${esc(v.review.toLocaleDateString([], { month: 'short', day: 'numeric' }))}</span>` : ''}</div>
           ${v.editing ? composerHTML(v) : v.open ? `<div class="preview">${esc(finalMessage(v)) || '<span class="muted">No message</span>'}</div>` : ''}

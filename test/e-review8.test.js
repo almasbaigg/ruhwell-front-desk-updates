@@ -11,7 +11,7 @@ const no = () => {};
     const at = ctx.doneMap()['t:5125550101']; assert.ok(at <= seen + 1 && at > seen - 5, 'done stops at the last message seen');
     ctx.markDone('t', '5125550101', seen - 30000); assert.strictEqual(ctx.doneMap()['t:5125550101'], at, 'never moves back'); }
   // Skipped duplicates aren't counted as waiting.
-  { const ctx = { all: () => [{ kind: 'text', status: 'scheduled', payload: { items: [{ skippedAt: 1 }, {}] } }] };
+  { const ctx = { light: () => [{ kind: 'text', status: 'scheduled', payload: { items: [{ skippedAt: 1 }, {}] } }] };
     assert.strictEqual(vm.runInNewContext(part('outbox.js', 'const size =', 'const pending =').replace(/const pending =$/, '') + ';counts().text', ctx), 1); }
   // Quick Capture: Return that picks an input-method suggestion isn't taken; more typed while saving stays.
   { const t = { value: 'x', focus: no }, h = { textContent: '' }; let calls = 0, done;

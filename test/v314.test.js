@@ -39,7 +39,7 @@ assert.ok(/c\[k\] > 0 \? 'wait' : shelf\.unsure\[k\] \? 'unsure' : 'done'/.test(
 assert.ok(!/api\.(snooze|markDone|send|rx|fax|outbox)/i.test(shelf + motion), 'the look never changes anything');
 assert.ok(/skipTransition/.test(motion) && /safe = el\.closest\('\.nav, \.shelf-tab, \.shelf-box, \.sh-back'\); if \(safe\) safe\.dispatchEvent/.test(motion) && (motion.match(/dispatchEvent/g) || []).length === 1, 'a click during a move is handed on to tabs only, never to a button that does something');
 assert.ok(/shelfSafe\(shelfOn\)/.test(look), 'a drawing that fails never stops the app');
-const shell = R('renderer/js/shell.js');
+const shell = require('./src-of')('renderer/js/shell.js');
 assert.ok(/lookView\(v\);/.test(shell) && /lookToday\(d, counts\);/.test(R('renderer/js/today-lanes.js')), 'the hooks are in place');
 // The second clock is readable at every hour (it was near-white on beige from 6 PM).
 assert.ok(!/\.dc-zone\.late b/.test(R('renderer/styles/theme/base.css')) && /late = isNight\(h\)/.test(shell));

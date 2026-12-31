@@ -47,7 +47,11 @@ html[data-look="new"]::view-transition-new(root) { animation: nl-in .38s cubic-b
 @keyframes nl-out { to { opacity: 0; } }
 @keyframes nl-in { from { opacity: 0; transform: translateY(20px); } }
 
+/* Patient side panel: slides in from the edge, no bounce. */
+html[data-look="new"] .peek { transform: translateX(102%); transition: transform .22s cubic-bezier(.22, .8, .24, 1); }
+html[data-look="new"] .peek.open { transform: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  html[data-look="new"] :is(.shelf, .shelf *, .shelf-box, .shelf-box *, .sidebar, .convo.swap > *, #view-today.entering *) { animation: none !important; transition: none !important; }
+  html[data-look="new"] :is(.shelf, .shelf *, .shelf-box, .shelf-box *, .sidebar, .convo.swap > *, .peek, #view-today.entering *) { animation: none !important; transition: none !important; }
   html[data-look="new"]::view-transition-group(*), html[data-look="new"]::view-transition-old(*), html[data-look="new"]::view-transition-new(*) { animation: none !important; }
 }

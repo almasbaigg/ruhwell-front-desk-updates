@@ -270,7 +270,9 @@ async function paintSyncTimes() {
   const fx = st.faxes || {};
   const ev = st.every || {}, mins = (n) => n ? (n >= 60 ? `${Math.round(n / 60)} h` : `${n} min`) : '';
   const P = st.patients || {};
-  $('sx-rxnt').textContent = line(A.rxnt, P.running ? ' · Patients updating…' : P.at ? ` · Patients ${minsAgo(P.at)}` : '');
+  // RxNT is read in parts: each with its own time, the late one marked, so "Needs a look" says which part (3.14.3).
+  const pts = [...((A.rxnt || {}).parts || []).map((p) => ({ t: `${p.label} ${p.at ? minsAgo(p.at) : 'not read yet'}`, late: p.level === 'amber' })), P.running ? { t: 'Patients updating…' } : P.at ? { t: `Patients ${minsAgo(P.at)}`, late: !!P.error } : null].filter(Boolean);
+  $('sx-rxnt').innerHTML = line(A.rxnt) && pts.length ? pts.map((p) => (p.late ? `<span class="warn-text">${esc(p.t)}</span>` : esc(p.t))).join(' · ') : esc(line(A.rxnt));
   $('sx-comms').textContent = line(A.ringrx);
   $('sx-gmail').textContent = line(A.gmail);
   $('sx-dox').textContent = line(A.doximity, fx.lastNewAt ? ` · last new fax ${minsAgo(fx.lastNewAt)}` : '');

@@ -15,12 +15,12 @@ assert.ok(/todoFailed: !todoL \|\| partial/.test(R('gmailapi.js')));
 // Contacts: every patient is listed (no 600 cut).
 assert.ok(!/list\.slice\(0, 600\)/.test(R('renderer/js/patients.js')));
 // Reduce Motion: the timer wedge never waits on an animation.
-assert.ok(/reduced-motion: reduce\)'\)\.matches \? 1 : \(Date/.test(R('renderer/js/shell.js')));
+assert.ok(/reduced-motion: reduce\)'\)\.matches \? 1 : \(Date/.test(require('./src-of')('renderer/js/shell.js')));
 // "Not sure" sends stay on Today, red, and open Scheduled; they are never sent by themselves.
 assert.ok(/status === 'uncertain'\)\) \{/.test(data) && /sec: 'unsure'/.test(data) && /if \(i\.sec === 'unsure'\) return 'red';/.test(data));
 // Morning readiness line and the end-of-day checkout (the evening pop-up opens it).
 assert.ok(/function paintReady\(d, sync\)/.test(data) && /async function openCheckout\(\)/.test(data));
-assert.ok(/send\('nav', 'checkout'\)/.test(require('./main-src')()) && /v === 'checkout'/.test(R('renderer/js/shell.js')));
+assert.ok(/send\('nav', 'checkout'\)/.test(require('./main-src')()) && /v === 'checkout'/.test(require('./src-of')('renderer/js/shell.js')));
 assert.ok(/id="today-ready"/.test(R('renderer/index.html')) && /id="today-checkout"/.test(R('renderer/index.html')));
 // Texts: no spinner flash on a quick open, the old conversation can't be used while the new one loads.
 const tx = R('renderer/js/texts.js');

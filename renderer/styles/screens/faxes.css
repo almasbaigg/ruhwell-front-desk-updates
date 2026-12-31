@@ -55,8 +55,6 @@
 .fx-referral { display: grid; gap: 6px; padding: 12px; margin-bottom: 6px; }
 .fx-sheet:not(.open) { visibility: hidden; }
 .fx-sheet.open { visibility: visible; }
-.fx-bg { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 28px 18px; }
-.fx-bg svg { width: 34px; height: 34px; }
 .fx-field { display: grid; gap: 4px; margin: 8px 0; }
 #fx-pane > .fx-head { position: relative; z-index: 6; }
 .fx-nomatch{display:grid;gap:4px;padding:12px 14px;margin-bottom:10px}

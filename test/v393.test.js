@@ -147,7 +147,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const today = require('./today-src')();
   assert.ok(/toast\(safe\(loud\[0\]\)/.test(today) && !/toast\(loud\[0\]\.text/.test(today), 'schedule pop-ups use the no-names wording');
   // A returning user is never sent back to the setup screen.
-  const shell = fs.readFileSync(APP + '/renderer/js/shell.js', 'utf8');
+  const shell = require('./src-of')('renderer/js/shell.js');
   assert.ok(!/showOnboarding\(\); \}\n    return;/.test(shell) && /const returning = !!settings\.setupDone/.test(shell));
   // Review 3: today's backup that can't be read is kept aside, never written over (#13).
   const bk = require(APP + '/backups');

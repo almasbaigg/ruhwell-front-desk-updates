@@ -52,7 +52,7 @@ function callRow(c, due, group) {
   return `<div class="call-row ${due ? 'due' : ''}${urg}" data-id="${esc(c.id)}" data-phone="${esc(c.phone || '')}">
     <div class="c-time"><b>${esc(fmtTime(new Date((calls.length > 1 ? first : c).at)))}</b><span>${esc(due ? waitLabel(c.at) : calls.length > 1 ? calls.length + ' calls' : dayLabel(c.at))}</span></div>
     <div class="who">
-      <div class="c-name"><b>${esc(whoName(c.who, c.phone))}</b>${c.voicemail && !c.heardAt && !c.spam ? '<i class="dot-new"></i>' : ''}${whoTag(c.who)}${callStatus(c)}</div>
+      <div class="c-name"><b><span${peekAttr(c.who.kind === 'patient' && idx.phoneN[c.phone] === 1 ? idx.byPhone[c.phone] : null)}>${esc(whoName(c.who, c.phone))}</span></b>${c.voicemail && !c.heardAt && !c.spam ? '<i class="dot-new"></i>' : ''}${whoTag(c.who)}${callStatus(c)}</div>
       <div class="c-sub">${whoName(c.who, c.phone) === fmtPhone(c.phone) ? '' : `<span class="c-phone">${esc(fmtPhone(c.phone))}</span>`}${calls.length > 1 ? '' : `<span class="c-kind ${kindCls(c)}">${callIcon(c)}${esc(callDetail(c))}</span>`}${c.voicemail && c.heardAt ? (c.heardAt === 'ringrx' ? '<span class="stamp">Listened in RingRx</span>' : stamp('Listened', c.heardAt)) : ''}${c.doneAt ? stamp('Done', c.doneAt) : ''}</div>
       ${trail}
       ${c.transcription ? `<em class="vm">“${esc(c.transcription)}”</em>` : ''}
@@ -71,7 +71,7 @@ function renderCalls() {
   const tb = $('ca-textall'), missed = due.filter((c) => c.phone && !c.spam);
   tb.classList.toggle('hidden', !(caFilter === 'needs' && missed.length > 1));
   tb.onclick = () => textBackMissed(missed.map((c) => ({ phone: c.phone, voicemail: !!c.voicemail, title: c.who.name || fmtPhone(c.phone), sub: c.voicemail ? 'Voicemail' : 'Missed call' })));
-  $('ca-due').innerHTML = caFilter === 'needs' ? (due.length ? `<div class="list">${due.map((c) => callRow(c, true)).join('')}</div>` : (q ? `<div class="all-clear small-clear no-match"><b>No matches for “${esc(q)}”</b><span>Try part of the name or number.</span></div>` : `<div class="all-clear small-clear">${I.check}<b>No calls waiting for a callback</b></div>`)) : '';
+  $('ca-due').innerHTML = caFilter === 'needs' ? (due.length ? `<div class="list">${due.map((c) => callRow(c, true)).join('')}</div>` : (q ? `<div class="all-clear small-clear no-match">${emptyArt('none')}<b>No matches for “${esc(q)}”</b><span>Try part of the name or number.</span></div>` : `<div class="all-clear small-clear">${emptyArt('clear')}<b>No calls waiting for a callback</b></div>`)) : '';
   if (caFilter === 'needs') { $('ca-list').innerHTML = ''; bindCallRows(); return; }
   const F = { all: (c) => !c.spam, sent: (c) => !c.inbound, spam: (c) => c.spam, unread: (c) => !c.spam && c.voicemail && !c.heardAt };
   const list = caData.filter((c) => (F[caFilter] || F.all)(c) && (!q || (c.who.name || '').toLowerCase().includes(q) || (qd.length >= 3 && c.phone.includes(qd))));
@@ -80,7 +80,7 @@ function renderCalls() {
   for (const c of list.slice(0, caShow)) { const day = new Date(c.at).toDateString() === new Date().toDateString() ? 'Today' : dayLabel(c.at); if (!days.length || days[days.length - 1].day !== day) days.push({ day, calls: [] }); days[days.length - 1].calls.push(c); }
   let html = days.map((d) => `<div class="group-head">${esc(d.day)} · ${d.calls.length} call${d.calls.length === 1 ? '' : 's'}</div>` + groupCalls(d.calls).map((g) => callRow(g.main, false, g)).join('')).join('');
   if (list.length > caShow) html += `<button class="btn ca-more" id="ca-more">Show ${Math.min(150, list.length - caShow)} more of ${list.length - caShow}</button>`;
-  $('ca-list').innerHTML = list.length ? html : `<div class="all-clear small-clear">${I.check}<b>${{ unread: 'No new voicemails', sent: 'No outgoing calls in this range', spam: 'No spam calls' }[caFilter] || 'No calls in this range'}</b></div>`;
+  $('ca-list').innerHTML = list.length ? html : `<div class="all-clear small-clear">${emptyArt('clear')}<b>${{ unread: 'No new voicemails', sent: 'No outgoing calls in this range', spam: 'No spam calls' }[caFilter] || 'No calls in this range'}</b></div>`;
   if ($('ca-more')) $('ca-more').onclick = () => { caShow += 150; renderCalls(); };
   bindCallRows();
 }

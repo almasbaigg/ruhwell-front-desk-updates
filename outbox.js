@@ -8,7 +8,17 @@ let senders = {}, onChange = () => {}, timer = null, busy = false, canSend = () 
 
 const inFlight = new Set();   // ids being sent right now (so a stuck one can be told apart)
 const all = () => store.raw.readSecure(FILE, { items: [] }).items || [];
-const save = (items) => { store.raw.writeSecure(FILE, { items }); onChange(); };
+// The same list without emails' text and attachments, for counts and lists (3.14.3): kept until the file changes, so a badge
+// or a sync doesn't unlock megabytes of attachments each time.
+let lightKept = null;
+function light() {
+  let k = ''; try { const s = require('fs').statSync(store.raw.file(FILE)); k = `${s.mtimeMs}|${s.size}`; } catch {}
+  if (k && lightKept && lightKept.k === k) return lightKept.items;
+  const items = all().map((x) => ({ ...x, payload: x.kind === 'email' ? { subject: x.payload && x.payload.subject } : x.payload }));
+  lightKept = k && items.length ? { k, items } : null; return items;
+}
+const save = (items) => { lightKept = null; saveNow(items); };
+const saveNow = (items) => { store.raw.writeSecure(FILE, { items }); onChange(); };
 const quiet = () => ({ start: 8, end: 20, days: [1, 2, 3, 4, 5, 6], ...(store.settings.get().quietHours || {}) });
 
 // Allowed to send at this moment? (start/end in hours, local time; days 0 = Sunday)
@@ -53,16 +63,16 @@ function reschedule(id, when) { const it = all().find((x) => x.id === id); if (!
 // Shown in the Scheduled list: everything waiting, plus the last 7 days of results.
 function list() {
   const week = Date.now() - 7 * 864e5;
-  return all().filter((x) => x.status === 'scheduled' || x.status === 'uncertain' || new Date(x.doneAt || x.createdAt) > week)
+  return light().filter((x) => x.status === 'scheduled' || x.status === 'uncertain' || new Date(x.doneAt || x.createdAt) > week)
     .map(({ payload, ...x }) => ({ ...x, preview: payload && (payload.subject || (payload.items && payload.items[0] && payload.items[0].message) || '') }))
     .sort((a, b) => (a.status === 'scheduled') - (b.status === 'scheduled') || new Date(a.sendAt) - new Date(b.sendAt));
 }
 // Counts messages, not jobs: a batch of three scheduled texts counts as 3.
 const size = (x) => (x.kind !== 'email' && x.payload && Array.isArray(x.payload.items) ? x.payload.items.filter((i) => !i.sentAt && !i.uncertainAt && !i.skippedAt).length : 1);   // still to go (3.9.6; skipped duplicates aren't, 3.11)
 // All three counts from one read of the outbox (3.10, review 7: six reads of the same file per change).
-function counts() { const sch = all().filter((x) => x.status === 'scheduled'); const n = (f) => sch.filter(f).reduce((a, x) => a + size(x), 0);
+function counts() { const sch = light().filter((x) => x.status === 'scheduled'); const n = (f) => sch.filter(f).reduce((a, x) => a + size(x), 0);
   return { pending: n(() => true), email: n((x) => x.kind === 'email'), text: n((x) => x.kind !== 'email') }; }
-const pending = (kind) => all().filter((x) => x.status === 'scheduled' && (!kind || (kind === 'email' ? x.kind === 'email' : x.kind !== 'email'))).reduce((n, x) => n + size(x), 0);
+const pending = (kind) => light().filter((x) => x.status === 'scheduled' && (!kind || (kind === 'email' ? x.kind === 'email' : x.kind !== 'email'))).reduce((n, x) => n + size(x), 0);
 
 async function tick() {
   if (busy) return; busy = true;

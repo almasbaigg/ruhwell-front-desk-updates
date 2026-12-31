@@ -65,7 +65,7 @@ function groups(rx, portal) {
 
 function rxRowHTML(r, id) {
   return `<div class="rx-row u-${r.urg}" data-title="${esc(String(r.title || '').toLowerCase())}"><span class="ic">${r.icon}</span>
-    <div class="body"><p class="t">${esc(r.title)}${r.tag ? `<span class="pill ${r.urg === 'red' ? 'red' : r.urg === 'amber' ? 'amber' : ''}">${esc(r.tag)}</span>` : ''}${r.c2 ? '<span class="pill c2">Schedule II · needs Dr. Baig, see patient first</span>' : ''}</p><p class="d">${esc(r.sub)}</p></div>
+    <div class="body"><p class="t"><span${peekAttr(recByName(r.title))}>${esc(r.title)}</span>${r.tag ? `<span class="pill ${r.urg === 'red' ? 'red' : r.urg === 'amber' ? 'amber' : ''}">${esc(r.tag)}</span>` : ''}${r.c2 ? '<span class="pill c2">Schedule II · needs Dr. Baig, see patient first</span>' : ''}</p><p class="d">${esc(r.sub)}</p></div>
     ${r.wait ? `<span class="wait u-${r.urg}">waiting ${esc(waitLabel(r.wait))}</span>` : '<span></span>'}
     <div class="row-gap"><button class="btn soft" data-open="${r.open}">Open in RxNT</button>${r.done || r.doneHere ? `<button class="btn soft" title="${r.done ? 'Mark done' : 'Dismiss here (still open in RxNT)'}" data-done="${id}">${I.check}${r.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
 }
@@ -74,7 +74,7 @@ function renderWork(rx, portal) {
   const c = rx.counts || {};
   if (!rx.available) {
     $('rx-sub').textContent = '';
-    $('rx-groups').innerHTML = `<div class="empty-state">${I.pill}<h3>${rxProblem(rx)}</h3><p>${rx.error === 'signin' ? 'RxNT signed you out. Reconnect in Settings.' : rx.error ? 'RxNT didn\'t load in time. It tries again shortly, or press Check now.' : 'Unfinished RxNT work shows here.'}</p><button class="btn" id="rx-retry">Check now</button></div>`;
+    $('rx-groups').innerHTML = `<div class="empty-state">${emptyArt(rx.error === 'signin' ? 'key' : 'clear')}<h3>${rxProblem(rx)}</h3><p>${rx.error === 'signin' ? 'RxNT signed you out. Reconnect in Settings.' : rx.error ? 'RxNT didn\'t load in time. It tries again shortly, or press Check now.' : 'Unfinished RxNT work shows here.'}</p><button class="btn" id="rx-retry">Check now</button></div>`;
     $('rx-retry').onclick = () => loadRx(true); $('rx-history').classList.add('hidden'); return;
   }
   const gs = groups(rx, portal), all = gs.flatMap((g) => g.rows), done = [];

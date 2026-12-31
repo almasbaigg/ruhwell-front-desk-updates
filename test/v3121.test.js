@@ -19,6 +19,6 @@ const g = R('gmailapi.js'); assert.ok(g.includes("metadataHeaders=List-Unsubscri
 assert.ok(html.includes('id="today-focusmode"') && html.indexOf('js/today.js') < html.indexOf('js/today-focus.js'));
 const f = R('renderer/js/today-focus.js'); assert.ok(f.includes("recall('focus-day', '') === ymd()") && f.includes('focusOpen.add(k)'));
 // Settings always opens on Connections; Team Chat doesn't ask for a new check from its own update.
-assert.ok(R('renderer/js/shell.js').includes("showSettingsTab('connections'); return loadSettings();"));
+assert.ok(require('./src-of')('renderer/js/shell.js').includes("showSettingsTab('connections'); return loadSettings();"));
 assert.ok(R('renderer/js/chat.js').includes('if (!fromUpdate) window.api.chatViewing(true);'));
 console.log('v3121 ok');

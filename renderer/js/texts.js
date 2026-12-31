@@ -35,7 +35,7 @@ async function loadTexts(keep) {
   filterCounts('tx-filter', { needs: txData.filter((t) => t.needs).length, unread: txData.filter((t) => !t.spam && t.unread).length });
   renderTextList();
   if (txOpen && keep) openThread(txOpen, true);
-  else if (!txOpen) $('tx-pane').innerHTML = `<div class="empty-state">${I.msg}<h3>Select a conversation</h3><p>Texts from patients, and the texts you send from here or the RingRx app.</p></div>`;
+  else if (!txOpen) $('tx-pane').innerHTML = `<div class="empty-state">${emptyArt('pick')}<h3>Select a conversation</h3><p>Texts from patients, and the texts you send from here or the RingRx app.</p></div>`;
 }
 function renderTextList() {
   const q = $('tx-search').value.trim().toLowerCase(), qd = digits(q);
@@ -115,8 +115,8 @@ async function openThread(phone, keepDraft) {
   const comp0 = $('tx-comp'), keep = same && !!comp0 && comp0.dataset.phone === phone && !(rec && rec.dnt);
   pane.inert = false; pane.classList.remove('opening'); pane.classList.toggle('refresh', same);   // a refresh of the open conversation doesn't fade in again
   const viewHTML = `
-    <div class="convo-head"><${rec ? 'button class="ch-who" id="tx-patient" title="Open contact"' : 'div class="ch-who"'}><span class="avatar ${unknown ? 'unk' : ''}">${whoInitials(t.who)}</span>
-      <div><h2>${esc(whoName(t.who, phone))} ${whoTag(t.who)}</h2>${unknown ? '' : `<p class="muted small">${esc(fmtPhone(phone))}</p>`}</div></${rec ? 'button' : 'div'}>
+    <div class="convo-head"><div class="ch-who"><span class="avatar ${unknown ? 'unk' : ''}">${whoInitials(t.who)}</span>
+      <div><h2><span${peekAttr(rec)}>${esc(whoName(t.who, phone))}</span> ${whoTag(t.who)}</h2>${unknown ? '' : `<p class="muted small">${esc(fmtPhone(phone))}</p>`}</div></div>
       <div class="row-gap">${t.lastIn && !t.spam ? (t.needs ? (nextNeeding(phone) ? '<button class="btn primary" id="tx-done-next" title="Mark done and open the next conversation that needs a reply">' + I.check + 'Done &amp; Next</button>' : `<button class="btn" id="tx-done">${I.check}Mark Done</button>`) : t.doneAt ? `<span class="done-pill">${I.check}Done</span>` : '') : ''}${unknown ? `<button class="btn" id="tx-who">${I.user}Link Contact</button>` : ''}<div class="more-wrap"><button class="btn" id="tx-more">More ▾</button><div class="more-menu hidden" id="tx-menu">${t.needs && t.lastIn && !t.spam && nextNeeding(phone) ? '<button id="tx-done">Mark Done (stay here)</button>' : ''}<button id="tx-unread">Mark Unread</button>${t.spam ? '<button id="tx-notspam">Not Spam</button><button id="tx-block">Block in RingRx</button>' : '<button id="tx-spam">Mark as Spam</button>'}</div></div></div></div>
     ${t.closer && !t.doneAt ? `<div class="receipt-line soft-hint">Probably no reply needed. <button class="link-btn" id="tx-closer-done">Mark Done</button></div>` : t.doneAt ? `<div class="receipt-line">${stamp('Done', t.doneAt)}</div>` : ''}
     <div class="convo-body" id="tx-body">${bubbles || '<p class="muted small center-text" style="margin-top:30px">No texts yet.</p>'}</div>`;
@@ -151,7 +151,6 @@ async function openThread(phone, keepDraft) {
   };
   if ($('tx-done')) $('tx-done').onclick = async () => { await window.api.markDone('t', phone, doneThrough()); bumpDone(); toast('Marked done'); loadTexts(true); };
   if ($('tx-closer-done')) $('tx-closer-done').onclick = async () => { await window.api.markDone('t', phone, doneThrough()); bumpDone(); toast('Marked done'); loadTexts(true); };
-  if ($('tx-patient')) $('tx-patient').onclick = () => { go('patients'); openPatient(rec); };
   $('tx-more').onclick = (e) => { e.stopPropagation(); $('tx-menu').classList.toggle('hidden'); };
   $('tx-unread').onclick = async () => { await window.api.markUnseen(phone); txOpen = null; toast('Marked unread', async () => { await window.api.markSeen(phone); loadTexts(true); }); loadTexts(true); };
   if ($('tx-spam')) $('tx-spam').onclick = () => markSpamFlow(t, () => { txOpen = null; loadTexts(true); });

@@ -32,17 +32,34 @@ module.exports = function setup($) {
     send('rx-busy', { high: rx.high.length + (next.priority === 'high' ? 1 : 0), low: rx.low.length + (next.priority === 'low' ? 1 : 0) });
     let timer;
     const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('RxNT took too long. Retrying shortly.')), 90000); });
-    try { next.resolve(await Promise.race([next.job(reader()), limit])); }
+    try {
+      const r = await Promise.race([next.job(reader()), limit]);
+      // The first read after an idle close was asked to sign in: closing isn't worth that, so it stops for a week.
+      if (rx.reopened) { rx.reopened = false; if (r && r.needsLogin) { store.syncState.set({ idleCloseOff: Date.now() + 7 * 864e5 }); diag('rxnt', 'idle close off', { why: 'signin after it' }); } }
+      next.resolve(r);
+    }
     catch (e) {
       // A stuck page: throw away the hidden RxNT window so the next job starts fresh.
       if (rx.win && !rx.win.isDestroyed() && (/too long/.test(e.message) || rx.win.webContents.isCrashed())) { rx.win.destroy(); rx.win = null; }
       next.reject(e);
     }
     clearTimeout(timer);
-    rx.busy = false; rx.owner = '';
+    rx.busy = false; rx.owner = ''; rx.lastUse = Date.now();
     if (!rx.high.length && !rx.low.length) send('rx-busy', { high: 0, low: 0 });
     pump();
   }
+  /* The hidden RxNT window is a whole web page kept in memory. Outside office hours, with nobody in the app and nothing
+     waiting, it's closed after 3 quiet minutes (and when the computer goes to sleep); the next read opens a fresh one with the
+     same saved session. Never during a read. */
+  const IDLE = 3 * 60000;
+  function closeIdle(why) {
+    if (!rx.win || rx.win.isDestroyed() || rx.busy || rx.high.length || rx.low.length) return false;
+    if (((store.syncState.get() || {}).idleCloseOff || 0) > Date.now() || rxnt.manualActive(pid())) return false;
+    if (why !== 'sleep' && (Date.now() - (rx.lastUse || 0) < IDLE || !$.busyNow || $.busyNow() || ($.inUse && $.inUse()))) return false;
+    if (rxnt.keepSignedIn) Promise.resolve(rxnt.keepSignedIn(pid())).catch(() => {});
+    const w = rx.win; rx.win = null; rx.reopened = true; w.destroy(); return true;
+  }
+  const idleT = setInterval(() => { try { closeIdle('idle'); } catch {} }, 60000); if (idleT.unref) idleT.unref();
   const inFlight = {};
 
   // Day cache: visits + provider blocks per date, refreshed in the background.
@@ -174,5 +191,5 @@ module.exports = function setup($) {
     return out;
   });
 
-  return { dayCache, rx, rxQueue, addDays, loadDay, preload, loadDayCacheFile };
+  return { closeIdle, dayCache, rx, rxQueue, addDays, loadDay, preload, loadDayCacheFile };
 };

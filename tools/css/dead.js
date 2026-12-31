@@ -1,6 +1,6 @@
 const postcss = require('postcss'), fs = require('fs'), path = require('path');
 const APP = process.argv[2], css = fs.readFileSync(process.argv[3], 'utf8');   // usage: node dead.js <app> <in.css> [out.css]
-const code = [APP + '/renderer/index.html', APP + '/renderer/capture.html', ...fs.readdirSync(APP).filter((f) => f.endsWith('.js')).map((f) => APP + '/' + f), ...fs.readdirSync(APP + '/renderer/js').map((f) => APP + '/renderer/js/' + f)].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+const code = [APP + '/renderer/index.html', APP + '/renderer/capture.html', ...fs.readdirSync(APP).filter((f) => f.endsWith('.js')).map((f) => APP + '/' + f), ...fs.readdirSync(APP + '/renderer/js', { recursive: true }).filter((f) => String(f).endsWith('.js')).map((f) => APP + '/renderer/js/' + f)].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 const alive = (tok) => {
   if (code.includes(tok)) return true;
   // dynamic names like `u-${x}` / 'c-' + x: a prefix ending in '-' that is followed by an interpolation

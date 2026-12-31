@@ -315,8 +315,10 @@ module.exports = function setup($) {
     const g = mail.status(), fx = faxes.status(), rr = id ? ringrx.status(id) : { connected: false };
     const rxOn = !!store.settings.get().rxntConnected?.[id];
     const fxSet = (store.settings.get().faxes || {}).signedIn || faxes.savedLogin();
+    // RxNT is read in parts; Settings shows each one (3.14.3).
+    const need = rxnt.blockedAuth(id) || (rxOn ? '' : $.rxntNeeds || 'signin'), part = (k, label) => { const l = lvl(label, [k], need); return { key: k, label, level: l.level, state: l.state, at: l.at }; };
     return {
-      rxnt: lvl('RxNT', ['schedule', 'rx', 'portal'], rxnt.blockedAuth(id) || (rxOn ? '' : $.rxntNeeds || 'signin')),
+      rxnt: { ...lvl('RxNT', ['schedule', 'rx', 'portal'], need), parts: [part('schedule', 'Schedule'), part('rx', 'Prescriptions'), part('portal', 'Portal messages')] },
       ringrx: lvl('RingRx', ['comms'], rr.connected ? '' : rr.needsCode ? 'code' : 'signin'),
       gmail: lvl('Gmail', ['gmail'], g.error === 'signin' || (!g.connected && !lastOk.gmail) ? 'signin' : ''),
       doximity: userOut('faxes') ? { level: 'off', state: 'off', why: 'signed out', short: '' } : !fxSet ? { level: 'off', state: 'off', why: 'not set up', short: '' }

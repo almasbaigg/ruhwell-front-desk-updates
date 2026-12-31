@@ -16,7 +16,7 @@ async function loadPatients(keep) {
   indexPatients(patients); history = await window.api.history(); await refreshCallsCache().catch(() => {});
   if (keep && activePatient) { const r = patients.find((p) => p.key === activePatient.key); if (r) Object.assign(activePatient, { ...r, text: activePatient.text, templateId: activePatient.templateId }); }
   renderPatients();
-  if (!activePatient) $('p-compose').innerHTML = `<div class="empty-state"><h3>Select a patient</h3><p>Search by name or number, or press ${isMac ? '⌘F' : 'Ctrl+F'}.</p></div>`;
+  if (!activePatient) $('p-compose').innerHTML = `<div class="empty-state">${emptyArt('pick')}<h3>Select a patient</h3><p>Search by name or number, or press ${isMac ? '⌘F' : 'Ctrl+F'}.</p></div>`;
 }
 document.querySelectorAll('#p-tabs button').forEach((b) => (b.onclick = () => { pTab = b.dataset.tab; pFilter = 'all'; document.querySelectorAll('#p-tabs button').forEach((x) => x.classList.toggle('on', x === b)); renderPatients(); }));
 // Same phone + similar last name = probably the same person entered twice (siblings sharing a parent's phone differ by name).

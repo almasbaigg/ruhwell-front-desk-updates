@@ -2,8 +2,8 @@
 const path = require('path'), fs = require('fs'), assert = require('assert');
 const APP = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
-const today = require('./today-src')(), shell = read('renderer/js/shell.js'), core = read('renderer/js/core.js'), html = read('renderer/index.html'), main = require('./main-src')();
-const js = fs.readdirSync(path.join(APP, 'renderer/js')).map((f) => read('renderer/js/' + f)).join('\n');
+const today = require('./today-src')(), shell = require('./src-of')('renderer/js/shell.js'), core = read('renderer/js/core.js'), html = read('renderer/index.html'), main = require('./main-src')();
+const js = require('./src-of').allJs().map((f) => read('renderer/js/' + f)).join('\n');
 
 // Lanes in a fixed order; lane counts drive the sidebar badges (and the sync's numbers only when Today's are stale).
 const order = [...today.matchAll(/\{ k: '(\w+)', name: '/g)].map((m) => m[1]);
@@ -44,7 +44,7 @@ assert.ok(!/class="set-more"/.test(html) && /id="b-now">Back Up Now/.test(html) 
 assert.ok(/<span class="nl">Contacts<\/span>/.test(html));
 // 3.3.1 (outside review): fax Print draws every page of the open fax; switching faxes clears the old controls;
 // risky confirms start on Cancel and Enter acts on the focused button; lanes open To Do; menus stay on screen.
-const fax = read('renderer/js/faxes.js');
+const fax = require('./src-of')('renderer/js/faxes.js');
 assert.ok(/for \(let n = 1; n <= doc\.numPages; n\+\+\)[\s\S]{0,400}srcs\.push/.test(fax) && /srcs\.length !== doc\.numPages/.test(fax));
 assert.ok(/Opening fax…/.test(fax));
 assert.ok(/opts\.danger \|\| opts\.safe \? '\.ask-no' : '\.ask-ok'/.test(core) && /document\.activeElement/.test(core));

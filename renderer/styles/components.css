@@ -99,12 +99,6 @@ input[type=checkbox], input[type=radio] { height: auto; }
 .ic { display: grid; place-items: center; flex: none; }
 .todo .ic { width: 30px; height: 30px; }
 .todo .ic svg { width: 15px; height: 15px; }
-.tile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 12px; text-align: left; padding: 12px 14px 10px; min-width: 0; }
-.tile .ic { grid-row: 1 / 3; width: 38px; height: 38px; }
-.tile .ic svg { width: 18px; height: 18px; }
-.tile b { align-self: end; }
-.tile .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile .s { grid-column: 1 / 3; margin-top: 8px; padding-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .todo { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; }
 .todo { position: relative; }
 .todo::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; }
@@ -221,7 +215,6 @@ input[type=checkbox], input[type=radio] { height: auto; }
 .ring.sm, .ring.sm svg { width: 40px; height: 40px; }
 ::-webkit-scrollbar-track { margin-top: 40px; }
 @media (max-width: 1180px) {
-  .tile .s { display: none; }
   }
 .health { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; padding: 2px 9px; vertical-align: 1px; }
 .health:empty { display: none; }
@@ -344,8 +337,6 @@ input[type=checkbox], input[type=radio] { height: auto; }
 .chan-tabs button svg { width: 15px; height: 15px; }
 .fresh { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .fresh .spinner { width: 11px; height: 11px; }
-@media (max-width: 1240px), (max-height: 780px) { .tile .s { display: none; } .tile { padding-top: 10px; padding-bottom: 10px; } }
-@media (max-width: 1240px) { .tile .ic { display: none; } .tile { grid-template-columns: 1fr; } }
 .to-chip { white-space: nowrap; }
 @media (max-height: 800px) {
   .brand-foot { display: none; }
@@ -536,10 +527,8 @@ i.info::before { content: ""; width: 15px; height: 15px; }
 .modal .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 12px; }
 .shell { overflow: clip; }
 .btn:active:not(:disabled), .icon-btn:active:not(:disabled), .seg-toggle button:active, .cat-chip:active { transform: scale(.95); }
-.tile:hover { transform: translateY(-2px); }
-.tile:active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) {
-  .btn:active, .icon-btn:active, .tile:hover { transform: none !important; }
+  .btn:active, .icon-btn:active { transform: none !important; }
 }
 .jp-head { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 16px 10px; }
 .jp-list { overflow: auto; padding: 6px; }

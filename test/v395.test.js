@@ -14,6 +14,6 @@ assert.ok(/@media \(max-width: 1440px\) \{ #view-today \.board\.board3\.board4 \
 const pkg = require('../package.json');
 assert.ok(/^\^45\./.test(pkg.devDependencies.electron), 'Electron 45');
 assert.ok(/Notification\.prototype\.show = function/.test(main) && /send\('notice'/.test(main));
-assert.ok(/onNotice: \(cb\) => ipcRenderer\.on\('notice'/.test(R('preload.js')) && /window\.api\.onNotice/.test(R('renderer/js/shell.js')));
+assert.ok(/onNotice: \(cb\) => ipcRenderer\.on\('notice'/.test(R('preload.js')) && /window\.api\.onNotice/.test(require('./src-of')('renderer/js/shell.js')));
 assert.ok(!/openAsHidden:/.test(main), 'openAsHidden was removed in Electron 44');
 console.log('v395 ok');
