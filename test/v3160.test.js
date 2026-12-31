@@ -35,4 +35,14 @@ assert.ok(/brief: `\$\{name\} is late`/.test(R('main/sync.js')) && /A\[amber\]\.
   assert.ok(/:not\(\.closing\)`\)\) return;/.test(later) && (later.match(/later-pop:not\(\.closing\)/g) || []).length >= 2); assert.ok(/\.list-pane \[id\$="-list"\]/.test(fb));
   const fw = new Function(sh.match(/const footWords = [^\n]*/)[0] + ' return footWords;')(); assert.deepStrictEqual(["Can't reach RxNT · retrying", 'RingRx sign-in needed', 'Saved data locked · restart the app', 'Backup failed · see Settings', 'RxNT is late', ''].map(fw), ['RxNT retrying…', 'Sign-in needed', 'Restart the app', 'Backup failed', 'RxNT is late', '']);
   assert.ok(/\.unread'\) \? 'unread'/.test(R(D + 'pictures.js')) && /header\.lean \.eyebrow/.test(l)); assert.ok(/foot-row">.*report-btn.*nav-settings/.test(html)); assert.ok(!/OPEN_FIRST/.test(R('renderer/js/faxes/list.js')), 'faxes: opening marks it read, so never by itself'); }
+// ---- Every file the page loads must at least parse (a broken feedback.js once passed every other test).
+for (const m of html.matchAll(/<script src="([^"]+)"/g)) { try { new vm.Script(R('renderer/' + m[1]), { filename: m[1] }); } catch (e) { assert.fail(m[1] + ': ' + e.message); } }
+// ---- Second review (Dec 31): fixes that must stay.
+{ const m = R(D + 'motion.css'), l = R(D + 'layout.css'), fx = R('renderer/js/faxes/list.js'), later = R('renderer/js/later.js'), core = R('renderer/js/core.js'), sh = R(D + 'shelf.js');
+  assert.ok(!/fx-av/.test(fx) && /class="nm">\$\{esc\(fxFrom\(f\)\)\}<\/span>/.test(fx) && !/#fx-list \.trow-btn \.avatar \{ display: none/.test(l), 'a fax has no hidden initials, so its unread letter shows');
+  assert.ok(/max-width: 760px\) \{ html\[data-look="new"\] \.split\.comms > \.pane \{ grid-column: 1 \/ -1/.test(l), 'one pane takes the whole width');
+  for (const r of m.matchAll(/\.shelf-rest[^{]*\{[^}]*paused/g)) assert.ok(!/\.shelf \*|\.dw \*|art \*|plant \*/.test(r[0]), 'low battery never pauses an entrance: ' + r[0].slice(0, 80));
+  assert.ok(/\.hop > :not\(\.sh-ink\)/.test(m) && /\.next-strip\.moves-in/.test(m) && /\.just-in :is\(\.em-av/.test(m) && !/data-swap-left/.test(m + R('renderer/js/feedback.js')));
+  assert.ok(/my !== laterSeq/.test(later) && /function hideLater\(\) \{ laterSeq\+\+;/.test(later)); assert.ok(/--ct/.test(core) && /var\(--ct, none\)/.test(m)); assert.ok(/turnAt/.test(sh));
+  for (const f of ['js/patients.js', 'js/rx.js', 'js/today-lanes.js']) assert.ok(!/behavior: 'smooth'/.test(R('renderer/' + f)), f + ' asks Reduce Motion first'); }
 console.log('v3160 ok');

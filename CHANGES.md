@@ -46,6 +46,17 @@ Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two
 - Foot of the sidebar: the gear moved up beside Problem or Idea, so the logo and status have room; short words that fit ("RxNT retrying…"), full sentence on hover.
 - Page top line: when it's tight, the small text goes first, then the word on Scheduled, and only then the words on the tabs.
 - RxNT Tasks: three full-height columns; a clear one is narrower with a drawing. The empty right side of Texts, Portal, Emails and Faxes has no box around it, and (not in Faxes, where opening marks it read) a button opens the first one. The long Gmail note is one quiet line.
+- Second review (ChatGPT, Dec 31, on bff8d72), each checked in the running app:
+  - Faxes: the unread letter was hidden with the old printer icon; it shows after the sender now, also with a long name.
+  - One pane at a time (a wide right panel): it takes the whole width; it used to keep one column and waste up to 438 px.
+  - Texts: in a narrow list the name has its own line above the status. Notes: the search button always stays inside the pad.
+  - Low battery rests only what moves by itself; it could leave the tabs invisible for up to 0.9 s.
+  - Next up moves in only for a different task, not when a waiting time changes. Unread letters no longer replay at each refresh. The opened conversation slides in once, when it's loaded. The teal under the tabs no longer travels diagonally.
+  - A window closed while it's still opening folds back from where it is. A quick second tab press plays in full. Later can't open twice or on the wrong page.
+  - Reduce Motion also covers the scrolling to a letter, call or task, and Later's fade. Row heights are read once per frame and only when needed.
+  - Slightly quicker: lists and conversations 240 ms, Later 180, tab teal 280, large rows 180. Small gaps moved onto the 4/8/12/16/24 scale. Tabs fit with three-digit counts at the smallest size. RxNT panels wrap later.
+  - Left as they are: window and page speeds (Almas likes them), and four of the five small ideas (panel reset, search results, notes search, count colours).
+  - New test: every file the page loads must parse.
 
 ## 3.16.0 (released Dec 31): drawings everywhere, menus redone, panels you can resize (Almas, Dec 31)
 - **Menus:** every pop-up menu is one card (they were a box inside a box), opens with one movement, and its rows have drawings. The two calendars match. "Left today" shows new and older apart (Faxes 2 · 22 older); warm only when something is late.

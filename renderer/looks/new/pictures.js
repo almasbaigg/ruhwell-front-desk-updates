@@ -52,7 +52,7 @@ function picFit(h) {
   if (full()) T.forEach((s) => { s.classList.add('tight'); s.querySelectorAll('button').forEach((b) => { if (!b.title) b.title = picWords(b); }); });
 }
 // The tabs on the shelf keep their pictures whenever they really fit.
-function picTabs() { const T = $('sh-tabs'); if (!T || !T.offsetWidth) return; T.classList.remove('tight'); if (T.scrollWidth > T.clientWidth + 1) T.classList.add('tight'); }
+function picTabs() { const T = $('sh-tabs'); if (!T || !T.offsetWidth) return; T.classList.remove('tight', 'tight2'); const over = () => T.scrollWidth > T.clientWidth + 1; if (over()) T.classList.add('tight'); if (over()) T.classList.add('tight2'); }
 function picturesOn() {
   picAll(document.body);
   new MutationObserver((ms) => { const seen = new Set();

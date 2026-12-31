@@ -241,7 +241,7 @@ body.timeup-glow::after { animation: glow-beat 4s ease-in-out infinite; }
 .sidebar .nav { transition: background .2s ease, color .2s ease; }
 .pt-row { transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease !important; }
 #rx-groups .rx-row { transition: box-shadow .25s ease; }
-.later-pop { animation: lp-in .22s cubic-bezier(.2,.9,.3,1) both; }
+.later-pop { animation: lp-in .18s cubic-bezier(.2,.9,.3,1) both; }
 .later-pop.closing { animation: lp-out .18s ease both; }
 @keyframes lp-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes lp-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
@@ -290,7 +290,7 @@ details.history { transition: height .3s var(--glide); }
 @keyframes press-in-big { to { scale: .992; } }
 @keyframes press-out-big { from { scale: .992; } to { scale: 1; } }
 .press-big.is-pressing { animation: press-in-big .1s var(--glide) forwards !important; }
-.press-big.was-pressed { animation: press-out-big .25s var(--glide) both !important; }
+.press-big.was-pressed { animation: press-out-big .18s var(--glide) both !important; }
 
 /* Reduce Motion (review 2): last, and strong enough to win over menus and popovers that set their own animation. */
 @media (prefers-reduced-motion: reduce) {

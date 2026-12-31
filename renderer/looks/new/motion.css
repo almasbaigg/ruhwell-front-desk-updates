@@ -8,15 +8,15 @@ html[data-look="new"] {
   & :is(.sky, .hill-a, .hill-b) { transition: fill 1.6s ease, opacity 1.6s ease; }
   & .sh-obj { transition: opacity .6s ease; } & .sh-obj.land svg { animation: nl-land .75s cubic-bezier(.4, 0, .3, 1) .35s backwards; transform-origin: 50% 100%; }
   & .shelf.unfold .sh-row { animation: nl-rise .5s cubic-bezier(.22, .8, .24, 1) backwards; } & .shelf.unfold .sh-window { animation: nl-drop .5s cubic-bezier(.22, .8, .24, 1) backwards; }
-  & .hop > * { animation: nl-hop .42s cubic-bezier(.22, .8, .24, 1) backwards; }
+  & .hop > :not(.sh-ink) { animation: nl-hop .42s cubic-bezier(.22, .8, .24, 1) backwards; }
   & .sh-tabs.hop > :nth-child(2) { animation-delay: .03s; } & .sh-tabs.hop > :nth-child(3) { animation-delay: .07s; } & .sh-tabs.hop > :nth-child(4) { animation-delay: .11s; } & .sh-tabs.hop > :nth-child(5) { animation-delay: .15s; } & .sh-tabs.hop > :nth-child(6) { animation-delay: .19s; }
   & .shelf-box { transition: transform .2s cubic-bezier(.22, .8, .24, 1), background-color .4s ease; } & .shelf-box:hover { transform: translateY(-5px); } & .shelf-box:active { transform: scale(.97); }
   & .shelf-box svg { transition: transform .3s cubic-bezier(.22, .8, .24, 1); } & .shelf-box:hover svg { transform: translateY(-2px) rotate(-2.5deg) scale(1.05); }
-  & .shelf-tab { transition: color .24s ease, background-color .24s ease; } & .st-ic, & .shelf-tab i { transition: background-color .24s ease, color .24s ease; } & .sh-ink { transition: transform .32s cubic-bezier(.22, .8, .24, 1), width .32s cubic-bezier(.22, .8, .24, 1), opacity .2s ease; } & .sh-ink.still { transition: none; } & .shelf-tab svg { transition: transform .25s cubic-bezier(.22, .8, .24, 1); } & .shelf-tab:hover svg { transform: translateY(-3px); }
+  & .shelf-tab { transition: color .24s ease, background-color .24s ease; } & .st-ic, & .shelf-tab i { transition: background-color .24s ease, color .24s ease; } & .sh-ink { transition: transform .28s cubic-bezier(.22, .8, .24, 1), width .28s cubic-bezier(.22, .8, .24, 1), opacity .2s ease; } & .sh-ink.still { transition: none; } & .shelf-tab svg { transition: transform .25s cubic-bezier(.22, .8, .24, 1); } & .shelf-tab:hover svg { transform: translateY(-3px); }
   & .tick { animation: nl-tick .35s cubic-bezier(.22, .8, .24, 1); }
   & #view-today.entering :is(#today-next, .board, .shelf-box) { animation: nl-rise .45s cubic-bezier(.22, .8, .24, 1) backwards; }
   & #view-today.entering .board { animation-delay: .04s; } & #view-today.entering .shelf-box:nth-child(1) { animation-delay: .06s; } & #view-today.entering .shelf-box:nth-child(2) { animation-delay: .1s; } & #view-today.entering .shelf-box:nth-child(3) { animation-delay: .14s; } & #view-today.entering .shelf-box:nth-child(4) { animation-delay: .18s; } & #view-today.entering .shelf-box:nth-child(5) { animation-delay: .22s; }
-  & .convo.swap > * { animation: nl-slide .32s cubic-bezier(.22, .8, .24, 1); }
+  & .convo.swap > * { animation: nl-slide .24s cubic-bezier(.22, .8, .24, 1); }
 
   /* Quiet life */
   & .sway { transform-origin: 50% 100%; animation: nl-sway 3.4s ease-in-out infinite alternate; }
@@ -26,7 +26,8 @@ html[data-look="new"] {
   & .w-stars { animation: nl-twinkle 3.8s ease-in-out infinite alternate; }
   & .sh-obj:not(.on) * { animation-play-state: paused; }
 }
-html[data-look="new"].shelf-rest .shelf * { animation-play-state: paused !important; }
+/* Resting pauses only what moves by itself. Never an entrance: those start invisible, and a paused one would stay that way. */
+html[data-look="new"].shelf-rest :is(.sh-obj:not(.land), .sh-window, .sh-art, .sh-scene, .pad-plant:not(.grow), .empty-art) :is(.sway, .steam, .breathe, .cloud, .w-stars, .w-stars *, .bird, .bird path) { animation-play-state: paused !important; }
 @keyframes nl-land { 0% { opacity: 0; transform: translateY(-170px) rotate(-5deg); } 68% { opacity: 1; transform: none; } 82% { transform: scale(1.04, .95); } 100% { transform: none; } }
 @keyframes nl-hop { from { opacity: 0; transform: translateY(30px); } }
 @keyframes nl-rise { from { opacity: 0; transform: translateY(18px); } }
@@ -53,20 +54,21 @@ html[data-look="new"] .peek.open { transform: none; }
 
 /* 3.15 · more life. Windows grow out of the button that opened them and fold back into it. No bounce. */
 html[data-look="new"] {
-  & #overlay:not(.hidden):not(.ov-closing) { animation: nl-in-soft .2s ease both; } & #overlay.ov-closing { animation: nl-out .2s ease both !important; }
+  & #overlay:not(.hidden):not(.ov-closing) { animation: nl-in-soft .2s ease both; } & #overlay.ov-closing { animation: nl-veil-out .2s ease both !important; }
   & #overlay:not(.ov-closing) #modal { animation: none; } & #overlay:not(.hidden):not(.ov-closing) #modal.m-open { animation: nl-window .34s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 50%; } & #overlay:not(.hidden):not(.ov-closing) #modal.m-swap { animation: nl-in-soft .2s ease both; } & #overlay.ov-closing #modal { animation: nl-window-out .2s cubic-bezier(.5, 0, .8, .4) both !important; }
   & .sub-overlay { animation: nl-in-soft .18s ease both; } & .sub-modal, & .ec-prev { animation: nl-rise .26s cubic-bezier(.2, .8, .2, 1) both; }
   & .pick-pop { transform-origin: 50% 0; animation: nl-unroll .18s cubic-bezier(.2, .8, .2, 1) both; } & .pick-pop.up { transform-origin: 50% 100%; } & .pick-pop.gone { animation: nl-out .13s ease both; } & .pick-pop button { transition: background-color .12s ease; }
   & .need-line { animation: nl-drop .3s cubic-bezier(.2, .8, .2, 1) both; }
 
   /* Lists: the side you're heading to is where the new list comes from */
-  & .swap-in { animation: nl-from-right .28s cubic-bezier(.2, .8, .2, 1) both !important; } &[data-swap-left] .swap-in { animation-name: nl-from-left !important; }
+  & .swap-in { animation: nl-from-right .24s cubic-bezier(.2, .8, .2, 1) both !important; } & .swap-in.to-left { animation-name: nl-from-left !important; }
   & :is(.trow-btn, .prow, .call-row, .em-row, .rx-row, .trk-row, .item, .ns-then button, .pt-row, .btn, .nav, .cat-chip) { transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
   & :is(.trow-btn, .em-row) :is(.avatar, .em-av) { transition: transform .2s cubic-bezier(.2, .8, .2, 1); } & :is(.trow-btn, .em-row):hover :is(.avatar, .em-av) { transform: scale(1.06); } & .btn.primary:hover svg { transform: translateX(2px); } & .btn svg { transition: transform .18s ease; }
+  & .rx-group.just-clear .rx-end .empty-art svg { animation: nl-rise .5s cubic-bezier(.2, .8, .2, 1) both; } & .rx-group:not(.just-clear) .rx-end .empty-art svg { animation: none; }
   & .rx-fold > summary svg { transition: transform .2s ease; } & .rx-fold[open] > summary svg { transform: rotate(180deg); }
   & .fold-away { overflow: hidden; pointer-events: none; animation: nl-fold .3s cubic-bezier(.4, 0, .2, 1) both !important; }
   & .just-in { animation: nl-arrive .45s cubic-bezier(.2, .8, .2, 1) both; transition: background-color 1.6s ease .4s !important; }
-  & .next-strip.leaving { animation: nl-next-out .22s ease both; } & #today-next .next-strip:not(.leaving) .ns-w { animation: nl-rise .3s cubic-bezier(.2, .8, .2, 1) both; }
+  & .next-strip.leaving { animation: nl-next-out .22s ease both; } & #today-next .next-strip.moves-in:not(.leaving) .ns-w { animation: nl-rise .3s cubic-bezier(.2, .8, .2, 1) both; }
 
   /* The right panel */
   & .sidepad .cl-item .txt { transition: color .3s ease; } & .sidepad .cl-item.inked { animation: nl-ink .5s ease both; } & .pad-plant .sway { transform-origin: 50% 80%; } & .pad-plant.grow .newest { transform-origin: 50% 60%; animation: nl-leaf .7s cubic-bezier(.2, .8, .2, 1) both; }
@@ -77,10 +79,11 @@ html[data-look="new"] {
   & .empty-art svg { animation: nl-rise .5s cubic-bezier(.2, .8, .2, 1) both; } & .empty-art .sway { animation-duration: 4.2s; } & .pt-now i { transition: transform 1s ease; } & .pt-row.next.soon { animation: nl-soon 2.4s ease-in-out infinite alternate; }
   & .w-stars circle:nth-child(2n) { animation: nl-twinkle 2.6s ease-in-out infinite alternate; } & .sh-obj.on:hover svg { transform: rotate(-2deg) scale(1.03); } & .sh-obj svg { transition: transform .35s cubic-bezier(.2, .8, .2, 1); transform-origin: 50% 100%; }
 }
-html[data-look="new"].shelf-rest :is(.pad-plant *, .empty-art *, .pt-row.soon, #jobs-dot .dot) { animation-play-state: paused !important; }
+html[data-look="new"].shelf-rest :is(.pt-row.soon, #jobs-dot .dot) { animation-play-state: paused !important; }
+@keyframes nl-veil-out { from { opacity: var(--co, 1); } to { opacity: 0; } }
 @keyframes nl-in-soft { from { opacity: 0; } }
 @keyframes nl-window { from { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 24px)) scale(var(--ds, .94)); } 45% { opacity: 1; } to { opacity: 1; transform: none; } }
-@keyframes nl-window-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 24px)) scale(var(--ds, .94)); } }
+@keyframes nl-window-out { from { opacity: var(--co, 1); transform: var(--ct, none); } to { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 24px)) scale(var(--ds, .94)); } }
 @keyframes nl-unroll { from { opacity: 0; transform: scaleY(.7); } }
 @keyframes nl-from-right { from { opacity: 0; transform: translateX(26px); } }
 @keyframes nl-from-left { from { opacity: 0; transform: translateX(-26px); } }
@@ -95,7 +98,7 @@ html[data-look="new"].shelf-rest :is(.pad-plant *, .empty-art *, .pt-row.soon, #
 @keyframes nl-glow { from { opacity: .3; } to { opacity: .6; } }
 @keyframes nl-soon { to { opacity: .72; } }
 
-html[data-look="new"] :is(.em-av, .avatar, .dot-new) > .dw { animation: nl-pic .4s cubic-bezier(.2, .8, .2, 1); }
+html[data-look="new"] .just-in :is(.em-av, .avatar, .dot-new) > .dw { animation: nl-pic .4s cubic-bezier(.2, .8, .2, 1); }   /* only on a row that just arrived, not at every refresh */
 /* 3.16 · the small drawings. Pointing at a button moves the part of its picture that would move in real life: the plane
    lifts off, the lid opens, the bell rings. Opening a tab plays it once. Nothing moves by itself except a running timer. */
 html[data-look="new"] {
@@ -127,7 +130,7 @@ html[data-look="new"] {
   & .bird { animation: nl-bird 46s linear 4s infinite both; } & .bird path { transform-box: fill-box; transform-origin: 50% 100%; animation: nl-flap .5s ease-in-out infinite alternate; }
   & .rz::before { transition: background-color .15s ease, transform .2s cubic-bezier(.2, .8, .2, 1); } & .rz:is(:hover, .on)::before { transform: scaleY(1.4); }
 }
-html[data-look="new"].shelf-rest .sidebar .dw * { animation-play-state: paused !important; }
+html[data-look="new"].shelf-rest #dc-timer .flip { animation-play-state: paused !important; }
 html[data-look="new"].rz-now :is(.sidepad *, .split *) { transition: none !important; }
 @keyframes nl-ring { 20% { transform: rotate(10deg); } 45% { transform: rotate(-8deg); } 70% { transform: rotate(4deg); } }
 @keyframes nl-pic { from { transform: translateY(3px) scale(.86); opacity: .4; } }

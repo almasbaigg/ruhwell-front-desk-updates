@@ -4,7 +4,7 @@
 // Lanes open their section on To Do (whatever filter was left on), and an item opens that exact item.
 const FILTER_OF = { calls: 'ca-filter', texts: 'tx-filter', emails: 'em-filter', faxes: 'fx-filter', portal: 'pm-filter' };
 function goTodo(v) { go(v); const f = FILTER_OF[v]; if (!f) return; const b = document.querySelector(`#${f} [data-f="needs"]`); if (b && !b.classList.contains('on')) setTimeout(() => b.click(), 30); }
-function focusCall(phone) { goTodo('calls'); let n = 0; const t = setInterval(() => { const r = document.querySelector(`#view-calls .call-row[data-phone="${phone}"]`); if (r || ++n > 20) { clearInterval(t); if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } } }, 150); }
+function focusCall(phone) { goTodo('calls'); let n = 0; const t = setInterval(() => { const r = document.querySelector(`#view-calls .call-row[data-phone="${phone}"]`); if (r || ++n > 20) { clearInterval(t); if (r) { r.scrollIntoView({ block: 'center', behavior: glide() }); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } } }, 150); }
 // Same order as the sidebar (Almas, Dec 2): Calls, Messages (Texts | Patient Portal), Faxes, Emails, RxNT Tasks.
 const LANES_ALL = [
   { k: 'calls', name: 'Calls', ic: () => I.phone, view: 'calls' },
@@ -99,12 +99,12 @@ const itemPic = (i) => pic(i.voicemail ? 'voicemail' : i.kind === 'call' ? 'call
 function paintNext(d) {
   const el = $('today-next'), waiting = d.items.filter((i) => i.lane !== 'day' && !i.info), top = waiting.find((i) => nextPick && i.key === nextPick) || waiting[0] || null;
   const then = waiting.filter((i) => i !== top && i.key).slice(0, Math.max(3, Math.min(16, Math.floor((innerHeight - 560) / 36))));
-  if (!top) { el.innerHTML = ''; el.dataset.sig = ''; return; }
+  if (!top) { el.innerHTML = ''; el.dataset.sig = ''; el.dataset.top = ''; return; }
   const quick = MINS[top.kind] && MINS[top.kind] <= 2 ? 'about 2 min' : '';
   const waited = top.at && !top.noAge && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
   const sig = [top.key, top.title, top.sub, waited || quick, !!top.action, !!top.done, !!top.doneHere, ...then.map((i) => i.key + i.title + waitLabel(i.at))].join('|');
-  if (el.dataset.sig === sig && el.firstElementChild) return; el.dataset.sig = sig;
-  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">${itemPic(top)}Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(nextSub(top.sub, waited))}</span></div>${then.length ? `<div class="ns-then">${then.map((i) => `<button type="button" data-n="${esc(i.key)}">${itemPic(i)}<span>${esc(i.title)}</span><em>${i.at && !i.noAge ? esc(waitLabel(i.at)) : ''}</em></button>`).join('')}</div>` : ''}
+  if (el.dataset.sig === sig && el.firstElementChild) return; el.dataset.sig = sig; const fresh = el.dataset.top !== top.key; el.dataset.top = top.key || '';   // it moves in only when it's a different task, not when a waiting time changes
+  el.innerHTML = `<div class="next-strip u-${top.urg}${fresh ? ' moves-in' : ''}"><span class="ns-tag">${itemPic(top)}Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(nextSub(top.sub, waited))}</span></div>${then.length ? `<div class="ns-then">${then.map((i) => `<button type="button" data-n="${esc(i.key)}">${itemPic(i)}<span>${esc(i.title)}</span><em>${i.at && !i.noAge ? esc(waitLabel(i.at)) : ''}</em></button>`).join('')}</div>` : ''}
     <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key && !top.unsure ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}${top.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
   el.querySelectorAll('.ns-then button').forEach((b) => (b.onclick = () => { nextPick = b.dataset.n; paintNext(d); }));
   if (top.action) el.querySelector('.act').onclick = top.action[1];

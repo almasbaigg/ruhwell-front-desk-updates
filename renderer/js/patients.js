@@ -54,7 +54,7 @@ function renderPatients() {
   let jump = $('p-jump'); if (!jump) { $('p-list').insertAdjacentHTML('afterend', '<nav class="p-jump" id="p-jump"></nav>'); jump = $('p-jump'); }
   const groups = [...$('p-list').querySelectorAll('.p-group')]; jump.style.top = `${$('p-list').offsetTop + 6}px`;
   jump.innerHTML = groups.length > 3 ? groups.map((g) => `<button data-g="${esc(g.dataset.g)}">${esc(pSort === 'dob' ? g.dataset.g.replace(/^\d\d(\d\d)–\d\d$/, '’$1').replace('No DOB', '—') : g.dataset.g)}</button>`).join('') : '';
-  jump.querySelectorAll('button').forEach((b) => (b.onclick = () => { const t = groups.find((g) => g.dataset.g === b.dataset.g); if (t) $('p-list').scrollTo({ top: t.offsetTop - $('p-list').offsetTop, behavior: 'smooth' }); }));
+  jump.querySelectorAll('button').forEach((b) => (b.onclick = () => { const t = groups.find((g) => g.dataset.g === b.dataset.g); if (t) $('p-list').scrollTo({ top: t.offsetTop - $('p-list').offsetTop, behavior: glide() }); }));
   $('p-list').querySelectorAll('.prow').forEach((r) => (r.onclick = () => { const rec = patients.find((p) => p.key === r.dataset.key); activePatient = { ...rec, text: '', templateId: null }; renderPatients(); renderCompose(); }));
   if (activePatient && !patients.find((p) => p.key === activePatient.key)) activePatient = null;
 }

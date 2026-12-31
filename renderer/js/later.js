@@ -34,13 +34,14 @@ function laterHTML(rows, counts) {
       <div class="lp-acts"><button class="btn soft small" data-a="back">Bring Back Now</button>${it.done || it.doneHere ? `<button class="btn small" data-a="done">${it.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`; }).join('')
     : `<div class="lp-empty">${I.check}<b>Nothing put off here</b><span>Use Later on anything you want to come back to; it shows up here until its time.</span></div>`;
 }
+let laterSeq = 0;   // a newer press, another tab or another page cancels an opening that is still waiting for its data
 async function showLater(sec, keepOpen) {
   const S = LATER_SECS[sec], tab = document.querySelector(`#${S.f} [data-f="later"]`);
   let pane = keepOpen && document.querySelector(`.later-pop[data-sec="${sec}"]`);
   const fill = (d, counts) => {
     const rows = (d.later || []).filter(S.pick), html = laterHTML(rows, counts), body = pane.querySelector('.lp-body');
     if (body.dataset.html === html) return; const first = !body.dataset.html; body.dataset.html = html;
-    if (first) body.innerHTML = html; else { body.classList.add('swap'); setTimeout(() => { body.innerHTML = html; body.classList.remove('swap'); bind(rows); }, 120); return; }
+    if (first) body.innerHTML = html; else { body.classList.add('swap'); setTimeout(() => { body.innerHTML = html; body.classList.remove('swap'); bind(rows); }, glide() === 'auto' ? 0 : 120); return; }
     bind(rows);
   };
   const bind = (rows) => pane.querySelectorAll('.lp-row').forEach((row) => {
@@ -55,9 +56,9 @@ async function showLater(sec, keepOpen) {
   const fresh = () => Promise.all([gatherToday(loadToday.seq || 0).then((d) => d || { later: todayLater || [] }).catch(() => ({ later: [] })), window.api.laterCounts().catch(() => ({}))]);
   const refresh = async () => { const [d, c] = await fresh(); laterCounts0 = c; if (pane && pane.isConnected) fill(d, c); };
   if (!pane) {
-    hideLater();
+    hideLater(); const my = laterSeq;
     // Nothing cached yet (first open after starting): wait for the data before showing the window at all.
-    let d = window.__lastGather, c = laterCounts0; if (!d) [d, c] = await fresh();
+    let d = window.__lastGather, c = laterCounts0; if (!d) { [d, c] = await fresh(); if (my !== laterSeq || !tab.classList.contains('on') || !tab.offsetWidth) return; }
     pane = document.createElement('div'); pane.className = 'later-pop'; pane.dataset.sec = sec;
     pane.innerHTML = `<div class="lp-head"><div><b>Waiting until later</b><span>Each comes back to To Do by itself at its time.</span></div><button class="lp-x" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div><div class="lp-body"></div>`;
     const place = () => { const r = tab.getBoundingClientRect(), w = Math.min(460, innerWidth - 24); pane.style.width = w + 'px'; pane.style.left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + 'px'; pane.style.top = (r.bottom + 10) + 'px'; pane.style.maxHeight = (innerHeight - r.bottom - 30) + 'px'; };
@@ -66,7 +67,7 @@ async function showLater(sec, keepOpen) {
   }
   refresh();
 }
-function hideLater() { document.querySelectorAll('.later-pop').forEach((p) => { p.classList.add('closing'); setTimeout(() => p.remove(), 180); }); }
+function hideLater() { laterSeq++; document.querySelectorAll('.later-pop').forEach((p) => { p.classList.add('closing'); setTimeout(() => p.remove(), 180); }); }
 // Closing returns the tabs to what you were looking at before.
 function closeLater(sec) { hideLater(); const f = $(LATER_SECS[sec].f); if (!f) return; const prev = f.dataset.prev || 'needs'; f.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.f === prev)); }
 addEventListener('resize', () => document.querySelectorAll('.later-pop').forEach((p) => p._place && p._place()));
@@ -77,7 +78,7 @@ for (const [sec, S] of Object.entries(LATER_SECS)) {
   // Capture first: "Later" is handled here (the section's own handler never sees it); any other tab closes it.
   f.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-f]'); if (!b) return;
-    if (b.dataset.f === 'later') { e.stopImmediatePropagation(); e.preventDefault(); if (document.querySelector(`.later-pop[data-sec="${sec}"]:not(.closing)`)) return;   /* already open: it stays, like any tab (Almas, Dec 31); ×, Esc, another tab or a press outside closes it */ const cur = f.querySelector('button.on'); f.dataset.prev = cur && cur.dataset.f !== 'later' ? cur.dataset.f : 'needs'; f.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); showLater(sec); return; }
+    if (b.dataset.f === 'later') { e.stopImmediatePropagation(); e.preventDefault(); if (document.querySelector(`.later-pop[data-sec="${sec}"]:not(.closing)`)) return;   /* already open: it stays, like any tab (Almas, Dec 31); ×, Esc, another tab or a press outside closes it */ const cur = f.querySelector('button.on'); f.dataset.prev = cur && cur.dataset.f !== 'later' ? cur.dataset.f : f.dataset.prev || 'needs'; f.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); showLater(sec); return; }
     hideLater(); if (sec === 'rx') f.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
   }, true);
 }

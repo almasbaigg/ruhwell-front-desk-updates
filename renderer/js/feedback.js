@@ -171,10 +171,9 @@ document.addEventListener('click', (e) => {
   if (b.classList.contains('on') || b.classList.contains('active') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // the tab already shown, or Reduce Motion: nothing moves (3.9.6)
   // From the side you're heading to: a tab further right brings its list in from the right.
   const sib = [...b.parentElement.children], was = sib.findIndex((x) => x !== b && (x.classList.contains('on') || x.classList.contains('active'))), left = was > sib.indexOf(b);
-  document.documentElement.toggleAttribute('data-swap-left', left);
   setTimeout(() => { const v = document.querySelector('.view:not(.hidden)'); if (!v) return;
     // Only the list itself moves: the search box, the sort and the open item beside it stay still (Almas, Dec 31).
-    const lists = v.querySelectorAll('.list-pane [id$="-list"]'); (lists.length ? lists : v.querySelectorAll(':scope > :not(header)')).forEach((x) => { x.classList.remove('swap-in'); void x.offsetWidth; x.classList.add('swap-in'); setTimeout(() => x.classList.remove('swap-in'), 320); }); }, 0);
+    const lists = v.querySelectorAll('.list-pane [id$="-list"]'); (lists.length ? lists : v.querySelectorAll(':scope > :not(header)')).forEach((x) => { clearTimeout(x.swapT); x.classList.remove('swap-in', 'to-left'); void x.offsetWidth; x.classList.add('swap-in'); x.classList.toggle('to-left', left); /* a quick second press starts clean */ x.swapT = setTimeout(() => x.classList.remove('swap-in', 'to-left'), 280); }); }, 0);
 }, true);
 // Tab groups (To Do / All / Sent…, Day / Week, settings tabs): one coloured thumb slides and stretches from the old tab
 // to the new one, taking on the new tab's colour on the way, like iOS segmented controls.

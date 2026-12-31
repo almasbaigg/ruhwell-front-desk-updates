@@ -83,9 +83,14 @@ function openModal(html) { const M = $('modal'), o = $('overlay'), was = !o.clas
 let pressAt = null;
 document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#overlay, .pick-pop, .sub-overlay, .ask-overlay')) return; const b = e.target.closest && e.target.closest('button, .btn, a, [role=button], .ev, .item') || null; if (!b) return; const r = b.getBoundingClientRect(); pressAt = { x: r.left + r.width / 2, y: r.top + r.height / 2, at: Date.now() }; }, true);
 function aimModal(M, keep) { if (keep) return; const r = M.getBoundingClientRect(), p = pressAt && Date.now() - pressAt.at < 2500 ? pressAt : null, x = p ? p.x - (r.left + r.width / 2) : 0, y = p ? p.y - (r.top + r.height / 2) : 24; M.style.setProperty('--dx', Math.round(x) + 'px'); M.style.setProperty('--dy', Math.round(y) + 'px'); M.style.setProperty('--ds', p ? '.16' : '.94'); }
+// Scrolling to something glides, except with Reduce Motion (asked each time, so changing the setting counts at once).
+const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 function closeModal() {
   const o = $('overlay'); if (o.classList.contains('hidden')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { o.classList.add('hidden'); return; }
+  if (o.classList.contains('ov-closing')) return;
+  // Closed while still opening: it folds back from where it is now, not from fully open.
+  { const M = $('modal'), c = getComputedStyle(M), v = getComputedStyle(o); M.style.setProperty('--ct', c.transform || 'none'); M.style.setProperty('--co', c.opacity || '1'); o.style.setProperty('--co', v.opacity || '1'); }
   $('modal').classList.remove('m-open', 'm-swap'); o.classList.add('ov-closing'); clearTimeout(closeModal.t); closeModal.t = setTimeout(() => { o.classList.add('hidden'); o.classList.remove('ov-closing'); }, 210);
 }
 const modalLocked = () => !!$('modal').querySelector('.ring.counting, .send-list.live, .em-compose') || !!document.querySelector('.sub-overlay, .ec-prev-wrap');

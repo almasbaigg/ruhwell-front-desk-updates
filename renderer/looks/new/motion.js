@@ -39,10 +39,12 @@ document.addEventListener('click', (e) => {
   document.addEventListener('input', () => { switched = Date.now(); }, true);   // searching isn't finishing
   for (const id of ['tx-list', 'pm-list', 'em-list', 'fx-list', 'ca-due', 'ca-list', 'rx-groups']) {
     const h = document.getElementById(id); if (!h) continue; let was = null;
-    const read = () => [...h.querySelectorAll(ROW)].filter((r) => !r.classList.contains('row-ghost')).map((el) => ({ el, key: keyOf(el), h: el.offsetHeight }));
+    const read = () => [...h.querySelectorAll(ROW)].filter((r) => !r.classList.contains('row-ghost')).map((el) => ({ el, key: keyOf(el), h: 0 }));
+    // Heights are only read when a fold could need them, together, once per frame.
+    let due = 0; const size = () => { if (due) return; due = requestAnimationFrame(() => { due = 0; if (!was || calmMotion.matches || document.hidden || was.length > 150 || !h.offsetParent) return; for (const r of was) r.h = r.el.offsetHeight; }); };
     new MutationObserver((ms) => {
       if (ms.every((m) => [...m.addedNodes, ...m.removedNodes].every((n) => n.classList && n.classList.contains('row-ghost')))) return;
-      const now = read(), old = was; was = now;
+      const now = read(), old = was; was = now; size();
       if (!old || !old.length || calmMotion.matches || document.hidden || now.length > 150 || Date.now() - switched < 900 || !h.offsetParent) return;
       const nk = new Set(now.map((r) => r.key)), ok = new Set(old.map((r) => r.key)), gone = old.filter((r) => r.key && !nk.has(r.key)), fresh = now.filter((r) => r.key && !ok.has(r.key));
       if (gone.length && gone.length <= 2 && !fresh.length) for (const g of gone) {

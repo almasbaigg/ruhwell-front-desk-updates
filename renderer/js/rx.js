@@ -91,10 +91,11 @@ function renderWork(rx, portal) {
   $('rx-sub').textContent = `${all.length ? all.length + ' need you' : 'All caught up'} · updated ${minsAgo(rx.at)}`;
   const rows = (l) => l.map((r) => { if (r.done || r.doneHere) done.push(r.done || rxDoneHere(r.key)); return rxRowHTML(r, done.length - 1); }).join('');
   const payFold = (l) => (l.length < 3 ? rows(l) : `<details class="rx-fold"${rxPayOpen ? ' open' : ''}><summary><span>${l.length} payments to review</span><em>${esc(l.slice(0, 3).map((r) => String(r.title).split(',')[0]).join(', '))}${l.length > 3 ? '…' : ''}</em>${I.down}</summary><div class="list">${rows(l)}</div></details>`);
+  const had = rxHad; rxHad = {}; gs.forEach((g) => { rxHad[g.key] = g.rows.length; });   // the last thing in a panel was just finished: its drawing comes in once
   $('rx-groups').innerHTML = gs.map((g) => {
     const red = g.rows.filter((r) => r.urg === 'red').length;
     const head = `<div class="group-title"><h2>${g.label}</h2>${g.rows.length ? `<span class="gcount ${red ? 'red' : 'amber'}">${g.rows.length}</span>` : `<span class="gclear">${I.check}All clear</span>`}${g.info ? `<em>${esc(g.info)}</em>` : ''}</div>`;
-    return `<section class="rx-group g-${g.key}${g.rows.length ? '' : ' clear'}${g.rows.length > 2 && g.rows.length === Math.max(...gs.map((x) => x.rows.length)) ? ' most' : ''}">${head}${g.rows.length ? `<div class="list">${rows(g.rows.filter((r) => !r.pay))}${payFold(g.rows.filter((r) => r.pay))}</div>` : ''}${g.rows.length ? '' : `<div class="rx-end">${emptyArt('clear')}</div>`}${g.key === 'rx' ? histHTML : ''}</section>`;
+    return `<section class="rx-group g-${g.key}${g.rows.length ? '' : ' clear'}${!g.rows.length && had[g.key] ? ' just-clear' : ''}${g.rows.length > 2 && g.rows.length === Math.max(...gs.map((x) => x.rows.length)) ? ' most' : ''}">${head}${g.rows.length ? `<div class="list">${rows(g.rows.filter((r) => !r.pay))}${payFold(g.rows.filter((r) => r.pay))}</div>` : ''}${g.rows.length ? '' : `<div class="rx-end">${emptyArt('clear')}</div>`}${g.key === 'rx' ? histHTML : ''}</section>`;
   }).join('');
   $('rx-groups').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => window.api.openRxnt(b.dataset.open)));
   $('rx-groups').querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => { b.disabled = true; b.closest('.rx-row').classList.add('leaving'); const r = await done[+b.dataset.done]().catch(() => ({ error: true })); toast(r && r.error ? "Couldn't mark that done." : b.title.startsWith('Dismiss') ? 'Dismissed here. Still open in RxNT.' : 'Marked done', null, r && r.error ? 'bad' : 'ok'); setTimeout(loadRx, 280); }));
@@ -104,4 +105,5 @@ function renderWork(rx, portal) {
 $('rx-open').onclick = () => window.api.openRxnt();
 
 // Opened from Today: scroll to that row and flash it.
-function focusRx(title) { const t = String(title || '').toLowerCase(); let n = 0; const iv = setInterval(() => { const r = [...document.querySelectorAll('#rx-groups .rx-row')].find((x) => x.dataset.title === t); if (r || ++n > 30) { clearInterval(iv); if (r) { const fo = r.closest('.rx-fold'); if (fo) fo.open = true; r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } } }, 150); }
+let rxHad = {};
+function focusRx(title) { const t = String(title || '').toLowerCase(); let n = 0; const iv = setInterval(() => { const r = [...document.querySelectorAll('#rx-groups .rx-row')].find((x) => x.dataset.title === t); if (r || ++n > 30) { clearInterval(iv); if (r) { const fo = r.closest('.rx-fold'); if (fo) fo.open = true; r.scrollIntoView({ block: 'center', behavior: glide() }); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } } }, 150); }

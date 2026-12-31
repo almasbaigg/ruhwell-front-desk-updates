@@ -119,4 +119,6 @@ function shelfSky() {
 }
 
 // Picking another conversation, email or fax slides it in (a refresh of the same one doesn't move).
-document.addEventListener('click', (e) => { const r = e.target.closest('.trow-btn:not(.active), .prow:not(.active)'); if (!r) return; const p = r.closest('.split'); const c = p && p.querySelector('.convo, .compose'); if (c) shelfPlay(c, 'swap', 420); }, true);
+// The opened conversation slides in once, when it's really there: not the old one on its way out, not the "Opening…" line.
+document.addEventListener('click', (e) => { const r = e.target.closest('.trow-btn:not(.active), .prow:not(.active)'), p = r && r.closest('.split'), c = p && p.querySelector('.convo, .compose'); if (!c) return; c.turnAt = Date.now();
+  if (!c.turnEye) (c.turnEye = new MutationObserver(() => { if (!c.turnAt || c.classList.contains('opening') || !c.firstElementChild || c.querySelector(':scope > .fx-loading')) return; const ok = Date.now() - c.turnAt < 8000; c.turnAt = 0; if (ok) shelfPlay(c, 'swap', 260); })).observe(c, { childList: true }); }, true);
