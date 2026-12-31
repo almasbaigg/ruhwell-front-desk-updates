@@ -38,7 +38,7 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
-## 3.16.1 (built, not released): spacing and small fixes on 3.16.0 (Almas, Dec 31)
+## 3.16.1 (released Dec 31): spacing and small fixes on 3.16.0 (Almas, Dec 31)
 - Next up: the highlighted row and its time were cut off on the right (the highlight sat outside the list). Rows no longer slide sideways when pointed at; the same slide trimmed 2 px in Texts, Emails and Faxes.
 - Later pressed again flipped back to To Do. It now stays open like any tab; the x, Esc, another tab or a press outside closes it.
 - Contacts sort, and every tab with a list: only the list moves. The search box, the sort and the open item stay still.
