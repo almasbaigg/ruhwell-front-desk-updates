@@ -38,6 +38,15 @@ Still to build:
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
 
+## 3.16.1 (built, not released): spacing and small fixes on 3.16.0 (Almas, Dec 31)
+- Next up: the highlighted row and its time were cut off on the right (the highlight sat outside the list). Rows no longer slide sideways when pointed at; the same slide trimmed 2 px in Texts, Emails and Faxes.
+- Later pressed again flipped back to To Do. It now stays open like any tab; the x, Esc, another tab or a press outside closes it.
+- Contacts sort, and every tab with a list: only the list moves. The search box, the sort and the open item stay still.
+- Unread: a small sealed letter on the initials (after the sender in Faxes) instead of the terracotta dot.
+- Foot of the sidebar: the gear moved up beside Problem or Idea, so the logo and status have room; short words that fit ("RxNT retrying…"), full sentence on hover.
+- Page top line: when it's tight, the small text goes first, then the word on Scheduled, and only then the words on the tabs.
+- RxNT Tasks: three full-height columns; a clear one is narrower with a drawing. The empty right side of Texts, Portal, Emails and Faxes has no box around it, and (not in Faxes, where opening marks it read) a button opens the first one. The long Gmail note is one quiet line.
+
 ## 3.16.0 (released Dec 31): drawings everywhere, menus redone, panels you can resize (Almas, Dec 31)
 - **Menus:** every pop-up menu is one card (they were a box inside a box), opens with one movement, and its rows have drawings. The two calendars match. "Left today" shows new and older apart (Faxes 2 · 22 older); warm only when something is late.
 - **Drawings:** about 65 small ones in the style of the shelf, one per meaning, on tabs, switches, buttons, menus, window titles, settings, the sidebar, visit states, fax types, templates, Today's rows, calls and the activity log. They are back on the shelf tabs whenever they fit. On a narrow page the closed tabs of a switch show only their drawing.

@@ -62,7 +62,7 @@ html[data-look="new"] {
   /* Lists: the side you're heading to is where the new list comes from */
   & .swap-in { animation: nl-from-right .28s cubic-bezier(.2, .8, .2, 1) both !important; } &[data-swap-left] .swap-in { animation-name: nl-from-left !important; }
   & :is(.trow-btn, .prow, .call-row, .em-row, .rx-row, .trk-row, .item, .ns-then button, .pt-row, .btn, .nav, .cat-chip) { transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
-  & :is(.trow-btn, .prow, .em-row, .ns-then button, .pt-row):hover { transform: translateX(2px); } & :is(.trow-btn, .em-row) :is(.avatar, .em-av) { transition: transform .2s cubic-bezier(.2, .8, .2, 1); } & :is(.trow-btn, .em-row):hover :is(.avatar, .em-av) { transform: scale(1.06); } & .btn.primary:hover svg { transform: translateX(2px); } & .btn svg { transition: transform .18s ease; }
+  & :is(.trow-btn, .em-row) :is(.avatar, .em-av) { transition: transform .2s cubic-bezier(.2, .8, .2, 1); } & :is(.trow-btn, .em-row):hover :is(.avatar, .em-av) { transform: scale(1.06); } & .btn.primary:hover svg { transform: translateX(2px); } & .btn svg { transition: transform .18s ease; }
   & .rx-fold > summary svg { transition: transform .2s ease; } & .rx-fold[open] > summary svg { transform: rotate(180deg); }
   & .fold-away { overflow: hidden; pointer-events: none; animation: nl-fold .3s cubic-bezier(.4, 0, .2, 1) both !important; }
   & .just-in { animation: nl-arrive .45s cubic-bezier(.2, .8, .2, 1) both; transition: background-color 1.6s ease .4s !important; }
@@ -95,6 +95,7 @@ html[data-look="new"].shelf-rest :is(.pad-plant *, .empty-art *, .pt-row.soon, #
 @keyframes nl-glow { from { opacity: .3; } to { opacity: .6; } }
 @keyframes nl-soon { to { opacity: .72; } }
 
+html[data-look="new"] :is(.em-av, .avatar, .dot-new) > .dw { animation: nl-pic .4s cubic-bezier(.2, .8, .2, 1); }
 /* 3.16 · the small drawings. Pointing at a button moves the part of its picture that would move in real life: the plane
    lifts off, the lid opens, the bell rings. Opening a tab plays it once. Nothing moves by itself except a running timer. */
 html[data-look="new"] {

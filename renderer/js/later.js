@@ -70,14 +70,14 @@ function hideLater() { document.querySelectorAll('.later-pop').forEach((p) => { 
 // Closing returns the tabs to what you were looking at before.
 function closeLater(sec) { hideLater(); const f = $(LATER_SECS[sec].f); if (!f) return; const prev = f.dataset.prev || 'needs'; f.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.f === prev)); }
 addEventListener('resize', () => document.querySelectorAll('.later-pop').forEach((p) => p._place && p._place()));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const p = document.querySelector('.later-pop'); if (p) closeLater(p.dataset.sec); } });
-document.addEventListener('mousedown', (e) => { const p = document.querySelector('.later-pop'); if (p && !p.contains(e.target) && !e.target.closest('[data-f="later"]')) closeLater(p.dataset.sec); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const p = document.querySelector('.later-pop:not(.closing)'); if (p) closeLater(p.dataset.sec); } });
+document.addEventListener('mousedown', (e) => { const p = document.querySelector('.later-pop:not(.closing)'); if (p && !p.contains(e.target) && !e.target.closest('[data-f="later"]')) closeLater(p.dataset.sec); }, true);
 for (const [sec, S] of Object.entries(LATER_SECS)) {
   const f = $(S.f); if (!f) continue;
   // Capture first: "Later" is handled here (the section's own handler never sees it); any other tab closes it.
   f.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-f]'); if (!b) return;
-    if (b.dataset.f === 'later') { e.stopImmediatePropagation(); e.preventDefault(); if (document.querySelector(`.later-pop[data-sec="${sec}"]`)) { closeLater(sec); return; } const cur = f.querySelector('button.on'); f.dataset.prev = cur && cur.dataset.f !== 'later' ? cur.dataset.f : 'needs'; f.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); showLater(sec); return; }
+    if (b.dataset.f === 'later') { e.stopImmediatePropagation(); e.preventDefault(); if (document.querySelector(`.later-pop[data-sec="${sec}"]:not(.closing)`)) return;   /* already open: it stays, like any tab (Almas, Dec 31); ×, Esc, another tab or a press outside closes it */ const cur = f.querySelector('button.on'); f.dataset.prev = cur && cur.dataset.f !== 'later' ? cur.dataset.f : 'needs'; f.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); showLater(sec); return; }
     hideLater(); if (sec === 'rx') f.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
   }, true);
 }

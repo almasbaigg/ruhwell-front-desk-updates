@@ -223,6 +223,8 @@ const minsAgo = (iso) => { if (!iso) return ''; const m = Math.round((Date.now()
 function navBadge(id, n) { const el = $(id); if (!el) return; const was = el.textContent; el.textContent = n || ''; el.classList.toggle('hidden', !n); if (was && String(n || '') !== was) { el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll'); } }
 // Emails waiting = inbox emails from the last 14 days that aren't ours or promotions (same as Emails → To Do and Today's Emails lane).
 const emailTodo = (st) => { const G = (st && st.gmail) || {}; return G.connected && G.hasKey ? (G.todo != null ? G.todo : G.unread || 0) : 0; };
+// The foot has room for two or three words; the full sentence is its hover label and in Settings.
+const footWords = (t) => t && t.replace(/^Can't reach (\w+).*$/, '$1 retrying…').replace(/^Saved data locked.*$/, 'Restart the app').replace(/^(\w+) sign-in needed$/, 'Sign-in needed').replace(/\s*·.*$/, '');
 function paintSync(st) {
   if (st) lastSync = st; st = lastSync; if (!st) return;
   const N = st.needs || {};
@@ -249,7 +251,7 @@ function paintSync(st) {
   $('status-line').className = 'status-line ' + (issue ? 'warn' : working ? 'busy' : 'on');
   // "Synced" only with a real, confirmed read behind it; until then it says it's still checking.
   const proven = (st.fresh || {}).schedule, pendingAcc = Object.keys(NAMES).find((k) => ['checking', 'retrying'].includes((A[k] || {}).state));
-  $('status-text').textContent = (red && issue === accProblem ? 'Sign-in needed' : issue) || (working ? 'Syncing…' : !proven ? 'Checking…' : pendingAcc ? (A[pendingAcc].short || 'Checking…') : `${notSetUp.length ? 'Synced · ' + notSetUp.join(', ') + ' not set up ·' : 'Synced'} ${minsAgo(new Date(proven).toISOString())}`); $('status-line').title = red || amber ? (A[red || amber].short || $('status-text').textContent) : $('status-text').textContent;
+  $('status-text').textContent = (red && issue === accProblem ? 'Sign-in needed' : footWords(issue)) || (working ? 'Syncing…' : !proven ? 'Checking…' : pendingAcc ? (A[pendingAcc].short || 'Checking…') : `${notSetUp.length ? 'Synced · ' + notSetUp.join(', ') + ' not set up ·' : 'Synced'} ${minsAgo(new Date(proven).toISOString())}`); $('status-line').title = red || amber ? (A[red || amber].short || $('status-text').textContent) : issue || $('status-text').textContent;
   paintNeedLine(st);
 }
 

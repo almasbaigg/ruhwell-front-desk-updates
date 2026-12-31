@@ -42,6 +42,7 @@
 @layer nl-type {
   html[data-look="new"] {
     & body .shell .view .seg-toggle.seg-toggle.tight > button:not(.on):not(.x-a):not(.x-b) { font-size: 0 !important; }
+    & body .shell .view > header.lean2 .btn.sched-count.sched-count:not(.x-a):not(.x-b) { font-size: 0 !important; }
     & body .side-foot.side-foot :is(#status-text, .jd-t):not(.x-a):not(.x-b) { font-size: var(--t3) !important; line-height: 1.3; }
     & body .side-foot.side-foot .jd-name:not(.x-a):not(.x-b) { font-weight: 600 !important; line-height: 1.3; }
     & body #jobs-pane#jobs-pane :is(.jp-acc span, .jp-ver) { font-size: var(--t3) !important; }

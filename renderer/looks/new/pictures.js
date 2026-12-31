@@ -20,13 +20,15 @@ const picFor = (words) => { const m = words && PIC_WORDS.find(([re]) => re.test(
 const PIC_FAX = [[/^lab/i, 'lab'], [/^imaging/i, 'imaging'], [/^(patient chart|external|records?|medical rec)/i, 'chart'], [/^insurance/i, 'card'], [/^(patient consent|advanced dir|prior auth|forms?)/i, 'sign'], [/^(consult|referral)/i, 'person'], [/^notice/i, 'bell'], [/^refill|pharmacy/i, 'pharmacy'], [/./, 'faxes']];
 const PIC_TPL = [[/review/i, 'review'], [/remind/i, 'bell'], [/welcome|new patient|next steps/i, 'sprout'], [/voicemail/i, 'voicemail'], [/missed/i, 'missed'], [/new time|resched|book/i, 'schedule'], [/waiting room|join/i, 'signin'], [/referral|introduc/i, 'person'], [/form|consent/i, 'sign'], [/bill|payment|balance/i, 'billing'], [/./, 'template']];
 const picOf = (list, w) => (list.find(([re]) => re.test(w)) || [])[1] || '';
-const PIC_AT = '.tpl-chip:not(.more), .fx-chips button[data-c], .fx-cat-tag, .seg-toggle > button, .chan-tabs > button, .btn, #popover .menu > button, .more-menu > button, .nav, .icon-btn[title], #modal h2, .view .card h3, #rx-groups h2, .sidepad .ph';
+const PIC_AT = '.em-av, .trow-btn .avatar, .dot-new, .tpl-chip:not(.more), .fx-chips button[data-c], .fx-cat-tag, .seg-toggle > button, .chan-tabs > button, .btn, #popover .menu > button, .more-menu > button, .nav, .icon-btn[title], #modal h2, .view .card h3, #rx-groups h2, .sidepad .ph';
 // A few buttons are plain on purpose: Cancel and Close, number ranges, and anything that is working or showing its result.
-const picSkip = (b) => b._fb || b.closest('#hi-days, .daynav, .tm-picks, .popover-actions, .ap-cards, #jobs-pane, .sh-tabs, .pick-pop, .zone-menu, .pt-card .linkbtn, .nt-cal');
+const picSkip = (b) => b._fb || b.closest('#hi-days, .daynav, .tm-picks, .popover-actions, .ap-cards, #jobs-pane, .sh-tabs, .pick-pop, .zone-menu, .pt-card .linkbtn, .nt-cal') || 'openFirst' in b.dataset;
 const TITLE_PIC = [[/^spam/i, 'spam'], [/^(save as a patient|link)/i, 'person'], [/^done/i, 'done'], [/^print/i, 'print'], [/^(refresh|sync)/i, 'sync']];
 function picPut(b) {
   if (!b.isConnected || picSkip(b)) return; let name = '';
-  if (b.classList.contains('nav')) name = b.id === 'report-btn' ? 'idea' : PIC_VIEW[b.dataset.view];
+  if (b.matches('.em-av, .avatar')) name = b.closest('.unread') ? 'unread' : '';   // not read yet: a sealed letter on the initials
+  else if (b.classList.contains('dot-new')) name = b.closest('.trow-btn') && !b.closest('.trow-btn').querySelector('.avatar') ? 'unread' : '';
+  else if (b.classList.contains('nav')) name = b.id === 'report-btn' ? 'idea' : PIC_VIEW[b.dataset.view];
   else if (b.classList.contains('tpl-chip')) name = b.dataset.more || b.dataset.clear || !(b.dataset.tpl || b.dataset.t) ? '' : picOf(PIC_TPL, picWords(b));
   else if (b.classList.contains('fx-cat-tag') || b.closest('.fx-chips')) name = b.dataset.c === '' ? 'all' : picOf(PIC_FAX, picWords(b));
   else if (b.classList.contains('icon-btn')) { const t = TITLE_PIC.find(([re]) => re.test(b.title)); if (!t || picWords(b)) return; name = t[1]; }
@@ -41,11 +43,13 @@ function picPut(b) {
   if (old) old.replaceWith(s); else b.prepend(s);
 }
 function picAll(root) { try { if (root.matches && root.matches(PIC_AT)) picPut(root); root.querySelectorAll(PIC_AT).forEach(picPut); } catch {} }
-// Switches on a page's top line: every picture and word when there's room; when the line would wrap, only the open one keeps its
-// word (the others keep theirs as the hover label).
+// A page's top line, when it would wrap, gives things up in this order and stops as soon as it fits: the small text beside the
+// title, the word on the scheduled button, then the words of the closed tabs (each keeps its word as the hover label).
 function picFit(h) {
   const T = h.querySelectorAll('.comm-filter, #trk-tabs, #set-tabs'); if (!T.length || !h.offsetWidth) return;
-  T.forEach((s) => s.classList.remove('tight')); if (h.offsetHeight > 48) T.forEach((s) => { s.classList.add('tight'); s.querySelectorAll('button').forEach((b) => { if (!b.title) b.title = picWords(b); }); });
+  T.forEach((s) => s.classList.remove('tight')); h.classList.remove('lean', 'lean2'); const full = () => h.offsetHeight > 48;
+  if (full()) h.classList.add('lean'); if (full()) { h.classList.add('lean2'); h.querySelectorAll('.sched-count').forEach((b) => { if (!b.title) b.title = picWords(b); }); }
+  if (full()) T.forEach((s) => { s.classList.add('tight'); s.querySelectorAll('button').forEach((b) => { if (!b.title) b.title = picWords(b); }); });
 }
 // The tabs on the shelf keep their pictures whenever they really fit.
 function picTabs() { const T = $('sh-tabs'); if (!T || !T.offsetWidth) return; T.classList.remove('tight'); if (T.scrollWidth > T.clientWidth + 1) T.classList.add('tight'); }

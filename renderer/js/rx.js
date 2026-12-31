@@ -94,7 +94,7 @@ function renderWork(rx, portal) {
   $('rx-groups').innerHTML = gs.map((g) => {
     const red = g.rows.filter((r) => r.urg === 'red').length;
     const head = `<div class="group-title"><h2>${g.label}</h2>${g.rows.length ? `<span class="gcount ${red ? 'red' : 'amber'}">${g.rows.length}</span>` : `<span class="gclear">${I.check}All clear</span>`}${g.info ? `<em>${esc(g.info)}</em>` : ''}</div>`;
-    return `<section class="rx-group g-${g.key}${g.rows.length ? '' : ' clear'}${g.rows.length > 2 && g.rows.length === Math.max(...gs.map((x) => x.rows.length)) ? ' most' : ''}">${head}${g.rows.length ? `<div class="list">${rows(g.rows.filter((r) => !r.pay))}${payFold(g.rows.filter((r) => r.pay))}</div>` : ''}${g.key === 'rx' ? histHTML : ''}</section>`;
+    return `<section class="rx-group g-${g.key}${g.rows.length ? '' : ' clear'}${g.rows.length > 2 && g.rows.length === Math.max(...gs.map((x) => x.rows.length)) ? ' most' : ''}">${head}${g.rows.length ? `<div class="list">${rows(g.rows.filter((r) => !r.pay))}${payFold(g.rows.filter((r) => r.pay))}</div>` : ''}${g.rows.length ? '' : `<div class="rx-end">${emptyArt('clear')}</div>`}${g.key === 'rx' ? histHTML : ''}</section>`;
   }).join('');
   $('rx-groups').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => window.api.openRxnt(b.dataset.open)));
   $('rx-groups').querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => { b.disabled = true; b.closest('.rx-row').classList.add('leaving'); const r = await done[+b.dataset.done]().catch(() => ({ error: true })); toast(r && r.error ? "Couldn't mark that done." : b.title.startsWith('Dismiss') ? 'Dismissed here. Still open in RxNT.' : 'Marked done', null, r && r.error ? 'bad' : 'ok'); setTimeout(loadRx, 280); }));

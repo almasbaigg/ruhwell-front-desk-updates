@@ -173,7 +173,8 @@ document.addEventListener('click', (e) => {
   const sib = [...b.parentElement.children], was = sib.findIndex((x) => x !== b && (x.classList.contains('on') || x.classList.contains('active'))), left = was > sib.indexOf(b);
   document.documentElement.toggleAttribute('data-swap-left', left);
   setTimeout(() => { const v = document.querySelector('.view:not(.hidden)'); if (!v) return;
-    v.querySelectorAll(':scope > :not(header)').forEach((x) => { x.classList.remove('swap-in'); void x.offsetWidth; x.classList.add('swap-in'); setTimeout(() => x.classList.remove('swap-in'), 320); }); }, 0);
+    // Only the list itself moves: the search box, the sort and the open item beside it stay still (Almas, Dec 31).
+    const lists = v.querySelectorAll('.list-pane [id$="-list"]'); (lists.length ? lists : v.querySelectorAll(':scope > :not(header)')).forEach((x) => { x.classList.remove('swap-in'); void x.offsetWidth; x.classList.add('swap-in'); setTimeout(() => x.classList.remove('swap-in'), 320); }); }, 0);
 }, true);
 // Tab groups (To Do / All / Sent…, Day / Week, settings tabs): one coloured thumb slides and stretches from the old tab
 // to the new one, taking on the new tab's colour on the way, like iOS segmented controls.
