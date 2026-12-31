@@ -11,7 +11,7 @@
 #view-patients .split { container-type: inline-size; }
 @container (max-width: 760px) {
   #view-patients .split { grid-template-columns: 1fr; }
-  #view-patients .split:not(.open-item) > :last-child { display: none !important; }
+  #view-patients .split:not(.open-item) > :not(.list-pane) { display: none !important; }
   #view-patients .split.open-item > :first-child { display: none !important; }
 }
 #view-patients .split { position: relative; }

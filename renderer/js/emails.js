@@ -25,7 +25,7 @@ function cleanHtml(html) {
   t.content.querySelectorAll('*').forEach((el) => {
     for (const a of [...el.attributes]) {
       const n = a.name.toLowerCase();
-      if (n.startsWith('on') || !['href', 'style', 'color', 'target', 'data-sig'].includes(n)) el.removeAttribute(a.name);
+      if (n.startsWith('on') || !['href', 'style', 'color', 'target', 'data-sig', 'colspan', 'rowspan'].includes(n) || (/span$/.test(n) && !/^[1-9]\d?$/.test(a.value.trim()))) el.removeAttribute(a.name);
       else if (n === 'href' && !/^(https?:|mailto:|tel:)/i.test(a.value.trim())) el.removeAttribute(a.name);
       else if (n === 'style') el.setAttribute('style', a.value.split(';').filter((r) => /^\s*(color|font-weight|font-style|text-decoration|background-color)\s*:/i.test(r) && !/url\(|expression/i.test(r)).join(';'));
     }
@@ -44,11 +44,13 @@ function mailView(raw) {
   const filled = (n) => /[^\s\u00a0\u200b-\u200f\u034f\u00ad\ufeff]/.test(n.textContent || '');
   root.querySelectorAll('img, svg, center:empty, hr + hr').forEach((n) => n.remove());   // pictures never load here
   root.querySelectorAll('[style], font[color]').forEach((n) => { n.removeAttribute('color'); const keep = (n.getAttribute('style') || '').split(';').filter((x) => /^\s*(font-weight|font-style|text-decoration)\s*:/i.test(x)).join(';'); if (keep) n.setAttribute('style', keep); else n.removeAttribute('style'); });
-  [...root.querySelectorAll('table, tbody, thead, tr, td, th, div, p, span, a, ul, li, h1, h2, h3, h4')].reverse().forEach((n) => { if (!filled(n) && !n.querySelector('hr') && !(/^(P|DIV)$/.test(n.tagName) && n.querySelector('br'))) n.remove(); });
+  // A real table is found first, before anything empty goes: an empty cell keeps its place, or "Booked" would slide under
+  // another heading. Real: no table inside it, and at least two rows with two or more filled cells.
+  root.querySelectorAll('table').forEach((tb) => { if (!tb.querySelector('table') && [...tb.rows].filter((x) => [...x.cells].filter(filled).length > 1).length > 1) tb.setAttribute('data-real', '1'); });
+  [...root.querySelectorAll('table, tbody, thead, tr, td, th, div, p, span, a, ul, li, h1, h2, h3, h4')].reverse().forEach((n) => { if (n.closest('[data-real]') && /^(TD|TH|TBODY|THEAD|TABLE)$/.test(n.tagName)) return; if (!filled(n) && !n.querySelector('hr') && !(/^(P|DIV)$/.test(n.tagName) && n.querySelector('br'))) n.remove(); });
   [...root.querySelectorAll('table')].reverse().forEach((tb) => {
-    const rows = [...tb.rows], data = rows.length > 1 && !tb.querySelector('table, p, div, ul, h1, h2, h3') && rows.filter((x) => [...x.cells].filter(filled).length > 1).length >= Math.ceil(rows.length / 2);
-    if (data) { tb.setAttribute('data-real', '1'); return; }
-    const box = document.createElement('div');
+    if (tb.hasAttribute('data-real')) return;
+    const rows = [...tb.rows], box = document.createElement('div');
     for (const row of rows) { const cells = [...row.cells].filter(filled); if (!cells.length) continue; const line = document.createElement('div'); line.setAttribute('data-row', '1'); for (const c of cells) { const d = document.createElement('div'); d.append(...c.childNodes); line.append(d); } box.append(line); }
     tb.replaceWith(box);
   });
@@ -441,7 +443,8 @@ async function openEmail(id) {
     const html = m.html ? mailView(m.html) : `<pre style="white-space:pre-wrap;font:14px Arial">${esc(m.text)}</pre>`;
     fr.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;overflow:hidden}body{padding:4px 2px 8px;max-width:680px;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#102b2a}a{color:#005758}img{max-width:100%;height:auto}[data-row]{margin:0 0 10px}h1,h2,h3{font-size:16px;line-height:1.4;margin:12px 0 6px}table{max-width:100%;border-collapse:collapse;margin:8px 0}td,th{padding:5px 14px 5px 0;border-bottom:1px solid #e3dbcd;text-align:left;vertical-align:top;font-size:14px}blockquote,.gmail_quote blockquote{margin:6px 0 6px 4px!important;padding:0 0 0 10px!important;border-left:2px solid #d9e4e2!important;color:#4d6260}.rw-q{display:none}.rw-q.on{display:block}.rw-qbtn{display:inline-flex;align-items:center;gap:6px;margin:6px 0;padding:3px 10px;border:1px solid #d9e4e2;border-radius:999px;background:#f6f3ee;color:#005758;font:600 12px -apple-system,Segoe UI,sans-serif;cursor:pointer}</style><body>${readable(html)}</body>`;
     // The message takes its natural height (no box with its own scrollbar); the pane scrolls as a whole.
-    const fit = () => { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch { fr.style.height = '480px'; } };
+    // Measured on the text itself, not on the frame: a frame never reports less than its own height, so it kept growing.
+    const fit = () => { try { const h = Math.ceil(fr.contentDocument.body.getBoundingClientRect().height) + 4 + 'px'; if (fr.style.height !== h) fr.style.height = h; } catch { fr.style.height = '480px'; } };
     // Shown only once it has its real height, so the message doesn't grow downward after it appears.
     el.classList.add('fitting');
     // Earlier replies quoted at the bottom ("On Tue … wrote:") fold behind one small button, so each message

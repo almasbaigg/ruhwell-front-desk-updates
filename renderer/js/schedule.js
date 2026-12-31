@@ -50,10 +50,14 @@ async function paintWeekStrip(date) {
   draw();
   try { const r = await window.api.rxntRange(mon, 7); for (const [d, v] of Object.entries(r || {})) { knownDays[d] = (v.items || []).filter((x) => category(x) !== 'cancelled').length; knownCancels[d] = (v.items || []).some((x) => category(x) === 'cancelled'); } draw(); } catch {}
 }
+// Opens the Schedule on a day, with one read (go() loads the current day itself).
+function openDay(d) { currentDate = d; go('visits'); }
 async function loadDay(date, force) {
   currentDate = date; paintDayHeader(); paintWeekStrip(date); paintDayChanges();
   const seq = (loadDay.seq = (loadDay.seq || 0) + 1);
-  [history, patients, confirmed] = await Promise.all([window.api.history(), window.api.patients(), window.api.confirmed(), refreshCallsCache().catch(() => {})]);
+  const base = await Promise.all([window.api.history(), window.api.patients(), window.api.confirmed(), refreshCallsCache().catch(() => {})]);
+  if (seq !== loadDay.seq) return;   // another day was picked meanwhile: leave its page alone
+  [history, patients, confirmed] = base;
   indexPatients(patients);
   if (!force) {
     visits = []; $('summary').innerHTML = '';
@@ -291,7 +295,7 @@ function renderWeek() {
     cols += c + '</div>';
   });
   $('week').innerHTML = head + `<div class="wk-body">${times}${cols}</div>`;
-  $('week').querySelectorAll('.wk-day').forEach((x) => (x.onclick = () => { go('visits'); loadDay(x.dataset.d); }));
+  $('week').querySelectorAll('.wk-day').forEach((x) => (x.onclick = () => openDay(x.dataset.d)));
   $('week').querySelectorAll('.ev').forEach((x) => (x.onclick = () => {
     const v = (weekData[x.dataset.d].items || []).find((i) => String(i.appointmentId) === x.dataset.id); if (!v) return;
     const rec = recordFor(v), cat = category(v);
@@ -299,7 +303,7 @@ function renderWeek() {
       <div class="meta">${stateTag(stateOf(v))}${v.encounter && !v.encounter.started && /check-?in completed/i.test(v.statusText || '') ? '<span class="pill red">Chart not started</span>' : ''}${v.visitType ? `<span class="pill">${esc(v.visitType)}</span>` : ''}${phoneBadge(v, rec)}${minorBadge(v, rec, false)}${rec && rec.dnt ? '<span class="pill red">Do Not Text</span>' : ''}${isConfirmed(v.phone, `${v.first || ''} ${v.last || ''}`.trim()) ? `<span class="pill green">${I.check}Confirmed</span>` : ''}</div>
       <p>${esc(fmtPhone(v.phone) || 'No phone in RxNT')}</p>
       <div class="actions"><button class="btn" id="ev-day">Open day</button>${rec && rec.dnt ? '' : `<button class="btn primary" id="ev-msg">${I.msg}Message</button>`}</div>`);
-    $('ev-day').onclick = () => { closeModal(); go('visits'); loadDay(x.dataset.d); };
+    $('ev-day').onclick = () => { closeModal(); openDay(x.dataset.d); };
     if ($('ev-msg')) $('ev-msg').onclick = () => messageModal({ ...v, cat, rec }, cat === 'cancelled' ? 'reschedule' : null);
   }));
 }

@@ -184,6 +184,7 @@ document.querySelectorAll('.sched-toggle button').forEach((b) => (b.onclick = ()
 function go(v) {
   if (v === 'alerts' || v === 'desk') v = 'today';
   if (typeof uiLog === 'function') { uiLog('screen', { name: v }); clearTimeout(go._lc); go._lc = setTimeout(() => layoutCheck(v), 2000); }
+  if (view === 'faxes' && v !== 'faxes') leaveFaxes();
   view = v; hidePopover();
   // Lists slide in one after another when a screen opens (skipped with Reduce Motion).
   try { const el = document.getElementById('view-' + v); if (el) { el.classList.remove('entering'); void el.offsetWidth; el.classList.add('entering'); clearTimeout(go._en); go._en = setTimeout(() => el.classList.remove('entering'), 900); } } catch {}
@@ -200,7 +201,7 @@ function go(v) {
   ({ today: loadToday, visits: () => loadDay(currentDate), calendar: () => loadWeek(weekStart || mondayOf(currentDate)), patients: () => loadPatients(), history: () => loadHistory(), tracking: () => loadTracking(), chat: () => loadChat(), texts: loadTexts, portal: loadPortal, emails: () => loadEmails(), calls: loadCalls, rx: loadRx, faxes: loadFaxes, settings: () => { if (typeof showSettingsTab === 'function') showSettingsTab('connections'); return loadSettings(); } }[v] || (() => {}))();
 }
 window.api.onNav((v) => { if (v === 'checkout') { go('today'); openCheckout(); } else go(v); });   // Wrap Up waits for Today itself (3.10)
-window.api.onNavDate((d) => { go('visits'); loadDay(d); });
+window.api.onNavDate((d) => openDay(d));
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault();
@@ -486,9 +487,14 @@ function paintClock() {
   rot('dl-h', (h % 12) * 30 + m / 2); rot('dl-m', m * 6 + sec / 10); rot('dl-s', sec * 6);
   paintDialSky(now);
   { const lbl = clockAway(c) ? tzCity(hereTz()) : c.home; if ($('dc-city').textContent !== lbl) $('dc-city').textContent = lbl; }
+  // Everything below changes with the minute, the day's schedule or the clock's settings, not every second.
+  const today = ((typeof dayStore !== 'undefined' && dayStore[ymd()]) || {}), tl = typeof tmLast !== 'undefined' ? tmLast : {};
+  paintDialTimer(); if (tl.running) paintZones();
+  const sig = [Math.floor(now / 60000), JSON.stringify(c), !!tl.running, !!tl.paused, typeof tmUp !== 'undefined' && !!tmUp].join('|');
+  if (paintClock.sig === sig && paintClock.day === today.items) return; paintClock.sig = sig; paintClock.day = today.items;
   $('clock-date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-  paintZones(); paintDialTimer();
-  const next = (((typeof dayStore !== 'undefined' && dayStore[ymd()]) || {}).items || [])
+  paintZones();
+  const next = (today.items || [])
     .filter((v) => ['booked', 'confirmed'].includes(stateOf(v)) && new Date(v.start) > now - 5 * 60000)
     .sort((a, b) => new Date(a.start) - new Date(b.start))[0];
   const el = $('clock-next');

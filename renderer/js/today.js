@@ -42,7 +42,7 @@ async function paintDay(d, dayItems) {
     + (!upcoming.length && nextDay ? `<button class="pt-next" data-day="${nextDay}">Next visits: ${esc(nextDay === addDays(ymd(), 1) ? 'tomorrow' : parseYmd(nextDay).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }))} · ${tdItems(nextDay).filter((v) => category(v) !== 'cancelled').length}<span>→</span></button>` : '')
     + fold('seen', seen.length, 'seen', seen.map(row).join(''))
     + fold('gone', gone.length, gone.some((v) => v.movedTo) ? 'cancelled or moved' : 'cancelled', gone.map((v) => `<button class="pt-row x" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b>${esc(fullName(v))}</b><i class="pt-tag">${esc(v.movedTo ? movedLabel(v.movedTo, v.start).replace(/^Cancelled · moved/, 'moved') : 'cancelled')}</i></button>`).join(''));
-  el.querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => { go('visits'); loadDay(b.dataset.day); }));
+  el.querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => openDay(b.dataset.day)));
   el.querySelectorAll('.pt-fold').forEach((b) => (b.onclick = () => { dayFold[b.dataset.f] = !dayFold[b.dataset.f]; paintDay(d, dayItems); }));
   if ($('pt-review')) $('pt-review').onclick = () => sendList(groups, d, dayItems);
 }
@@ -105,7 +105,7 @@ function visitBrief(v) {
 async function paintDone() {}   // the focus meter shows done today
 async function bumpDone(n = 1) { await window.api.doneBump(n); if (view === 'today') paintDone(); }
 
-$('tv-open').onclick = () => { go('visits'); loadDay(ymd()); };
+$('tv-open').onclick = () => openDay(ymd());
 
 $('today-refresh').onclick = async () => {
   $('today-refresh').classList.add('spin');

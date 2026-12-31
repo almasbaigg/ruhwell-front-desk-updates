@@ -45,6 +45,7 @@ module.exports = function setup($) {
     // Details are re-read every 14 days, and once for anyone whose email hasn't been looked for yet.
     const needsDetail = (row) => { const c = byChart[row.chart]; return !c || !c.detailAt || !c.emailChecked || Date.now() - c.detailAt > FRESH || (row.listedPhone && row.listedPhone !== c.listedPhone); };
     let count = 0, error = null;
+    let pass = null;   // what this run has finished so far, kept even if it stops on an error
     try {
       const started = Date.now(), LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
       // Picks up where the last run stopped (a slow day can't keep skipping the later letters), and letters that
@@ -54,7 +55,7 @@ module.exports = function setup($) {
       const doneLetters = new Set(prevState.cursor ? prevState.doneLetters || [] : []), missed = [];
       // Only letters still outstanding in this pass (missed ones first); finished letters aren't read again.
       const order = [...new Set([...(prevState.missed || []), ...LETTERS.slice(startAt), ...LETTERS.slice(0, startAt)])].filter((L) => !doneLetters.has(L));
-      let pendingCharts = 0;
+      let pendingCharts = 0; pass = { doneLetters, missed, LETTERS };
       let cursor = null, streak = 0;
       for (const [i, L] of order.entries()) {
         if (Date.now() - started > 30 * 60000) { error = 'took too long; continues next time'; cursor = L; diag('patients', 'time limit', { letter: L }); break; }
@@ -86,7 +87,7 @@ module.exports = function setup($) {
       const complete = !error && LETTERS.every((L) => doneLetters.has(L));
       store.syncState.set({ patients: { ...(store.syncState.get().patients || {}), pendingCharts, ...(complete ? { at: new Date().toISOString(), cursor: null, doneLetters: [] } : { cursor: cursor || LETTERS.find((L) => !doneLetters.has(L)) || 'A', doneLetters: [...doneLetters] }), missed, error: error || (missed.length ? `${missed.length} letter${missed.length > 1 ? 's' : ''} didn't load; tried again next time` : null) } });
       if (!error && missed.length) error = `${missed.length} letters didn't load`;
-    } catch (e) { error = e.message; store.syncState.set({ patients: { ...(store.syncState.get().patients || {}), error } }); }
+    } catch (e) { error = e.message; store.syncState.set({ patients: { ...(store.syncState.get().patients || {}), ...(pass && pass.doneLetters.size ? { doneLetters: [...pass.doneLetters], missed: pass.missed, cursor: pass.LETTERS.find((L) => !pass.doneLetters.has(L)) || 'A' } : {}), error } }); }
     patientSync = { running: false, progress: null }; send('sync', syncStatus());
     // Patients sign themselves up through the RxNT portal: alert on anyone new since the last check. Also after a read
     // that stopped early: the new charts it found are real, and the next read would count them as already known.
@@ -152,7 +153,8 @@ module.exports = function setup($) {
   // One run per part at a time: the timer, Sync now, wake and the sync card all share it and get its real result.
   const inflight = {}, runGen = {};   // runGen: bumped when a run starts or times out; late results from an older run are dropped
   // When a part gives up (time limit or a long sleep), its hidden window is closed so the next run isn't "busy".
-  const ABORT = { rx: () => rxnt.abortPending(), faxes: () => faxes.abort(), schedule: () => { if (rx.win && !rx.win.isDestroyed()) rx.win.destroy(); rx.win = null; } };
+  const ABORT = { rx: () => rxnt.abortPending(), faxes: () => faxes.abort(), schedule: () => { if (rx.busy && !/^schedule/.test(rx.owner || '')) return;   // Contacts or another read has the window: not ours to close
+    if (rx.win && !rx.win.isDestroyed()) rx.win.destroy(); rx.win = null; } };
   // Signing RxNT out or in: reads already running belong to the old session and would wait out their time limit
   // (4 min seen Dec 1). They're ended at once (not counted as failures) so fresh reads can start right away.
   function restartRxntReads(why) { for (const k of ['schedule', 'rx', 'portal']) { const m = runMeta[k]; if (m && m.expire) { diag(k, 'stopped', { why }); m.expire(why, true); } } }
@@ -348,7 +350,9 @@ module.exports = function setup($) {
     // How heavy the app is over the day (memory and CPU, totals only), every 15 minutes.
     // 3.11.1: memory split by kind of process (app, pages, graphics, helpers) and how many windows are open (shown and
     // hidden), so a peak can be traced to the hidden RxNT/Doximity readers or to the app itself. Counts only.
-    setInterval(() => { try { const m = app.getAppMetrics(), mb = (l) => Math.round(l.reduce((n, x) => n + ((x.memory && x.memory.workingSetSize) || 0), 0) / 1024);
+    // Between those: the highest point, looked at every 20 seconds, and which reads were running then (3.14.3).
+    let peak = { mb: 0, during: '' }; setInterval(() => { try { const t = Math.round(app.getAppMetrics().reduce((n, x) => n + ((x.memory && x.memory.workingSetSize) || 0), 0) / 1024); if (t > peak.mb) peak = { mb: t, during: Object.keys(inflight).join('+') || 'idle' }; } catch {} }, 20000).unref?.();
+    setInterval(() => { try { if (peak.mb) { diag('app', 'peak', { peakMB: peak.mb, during: peak.during }); peak = { mb: 0, during: '' }; } const m = app.getAppMetrics(), mb = (l) => Math.round(l.reduce((n, x) => n + ((x.memory && x.memory.workingSetSize) || 0), 0) / 1024);
       const wins = require('electron').BrowserWindow.getAllWindows(), shown = wins.filter((w) => !w.isDestroyed() && w.isVisible()).length;
       diag('app', 'usage', { memMB: mb(m), cpu: Math.round(m.reduce((n, x) => n + ((x.cpu && x.cpu.percentCPUUsage) || 0), 0)), pagesMB: mb(m.filter((x) => x.type === 'Tab')), pages: m.filter((x) => x.type === 'Tab').length, gpuMB: mb(m.filter((x) => x.type === 'GPU')), appMB: mb(m.filter((x) => x.type === 'Browser')), windows: wins.length, hidden: wins.length - shown }); } catch {} }, 15 * 60000);
     powerMonitor.on('lock-screen', () => diag('app', 'locked'));

@@ -28,7 +28,11 @@ Still to build:
   22. One look since 3.14.2. Next: watch smoothness and memory on Maria's MacBook in the daily checks. Later: the base styles still carry rules only Classic showed; thin them out carefully, screen by screen.
   25. Spacing review (Dec 30): built in 3.14.3, except opening the first fax by itself (left out: opening a fax marks it as read).
   26. Fax downloads that fail: 3.14.3 says and records why. Next: read the reasons in the daily check (Almas's PC had 4, Dec 10-18) and fix the cause.
-  27. Waiting: ChatGPT's second review (sizing, speed, memory). Check each point against the code first.
+  27. From ChatGPT's second review (Dec 30), checked against the code. Built in 3.14.3: 1-13, 15, 16, 17 and half of 14. Left for later:
+      14b. Contacts: reuse the letter's search results when opening several charts (saves 10-40 s; must keep the chart-number check).
+      18. Close the shared RxNT window after 15 quiet minutes outside office hours: only after a few days of the new peak-memory line, since it can mean more sign-ins.
+      19. Split the big files one feature at a time, each in its own build (faxes first: list, preview, filing, print); the prescription reader out of rxnt/chart-upload.js; the received-email styles out of emails.js.
+      20. Remove the old .tile rules (no screen makes one) in a change of its own, with before/after pictures.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
@@ -48,6 +52,16 @@ Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two
 - Checklist: circles line up with the title; "since" stays on the line when it fits. More room around "Las Vegas".
 - Faxes that didn't download: the row says so with a Retry button; the app says why (asked to sign in, page didn't open, no download button, took too long, not a PDF or TIF, no longer there). Doximity shows "Working · 4 faxes not downloaded". The daily check counts them and the reasons, no patient details. A second way to find Doximity's download button.
 - Emails: newsletter-style emails fell apart into loose white boxes with big gaps. They now show as clean text in one column; hidden preview lines are left out, real tables stay tables. An email always opens at the sender's line.
+- From ChatGPT's second review (all confirmed in the code first):
+  - Faxes: a file that arrived late, for a fax no longer open, could be kept and printed under the open one. It's now dropped. (Saving to a chart always used the right file.)
+  - Notes: typing right after switching days could save that text under the new day. The box now waits for the new day's page, saves run one at a time, and a failed save keeps its day.
+  - Emails: an empty cell in a real table keeps its place (values could slide under the wrong heading); the message no longer leaves a growing blank space.
+  - Schedule: a slow, older day could wipe the newer one and leave it "Loading". Opening a day reads it once, not twice.
+  - A click during a page change is only handed on to the app's own tabs and text boxes, never to Send, Delete, Done, a checkbox or Save to Chart.
+  - RxNT: one read per day shared by the background and a click; clicking through days doesn't pile up read-aheads; a schedule time-out no longer closes the window while Contacts is using it; Contacts keeps finished letters even when it stops on an error.
+  - Memory: fax pages far from the screen give their picture back, and leaving Faxes frees the document. The daily check now says which read was running at the memory peak (looked at every 20 seconds).
+  - Doximity: the list moves on as soon as older faxes appear (up to 1.2 s saved per step); Retry and the regular check never download the same fax at once.
+  - Tabs fit with three-digit counts at every width from 1040; Contacts keeps two columns in small windows; clearer keyboard outline; the clock works once a minute instead of every second.
 - A fax sender's capital C read as "(" is put back (new faxes).
 
 ## 3.14.2 (released Dec 26): one look; the shelf comes back, softly; colour on the left (Almas, Dec 26)

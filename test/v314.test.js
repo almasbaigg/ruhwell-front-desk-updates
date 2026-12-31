@@ -37,7 +37,7 @@ assert.ok(Math.abs(moonPhase(Date.UTC(2026, 11, 24, 1, 28)) - .5) < .03, 'full m
 const shelf = R(D + 'shelf.js'), motion = R(D + 'motion.js');
 assert.ok(/c\[k\] > 0 \? 'wait' : shelf\.unsure\[k\] \? 'unsure' : 'done'/.test(shelf), 'a box that could not be checked never says Done');
 assert.ok(!/api\.(snooze|markDone|send|rx|fax|outbox)/i.test(shelf + motion), 'the look never changes anything');
-assert.ok(/elementFromPoint/.test(motion) && /skipTransition/.test(motion), 'a click during a move ends it and is handed on');
+assert.ok(/skipTransition/.test(motion) && /safe = el\.closest\('\.nav, \.shelf-tab, \.shelf-box, \.sh-back'\); if \(safe\) safe\.dispatchEvent/.test(motion) && (motion.match(/dispatchEvent/g) || []).length === 1, 'a click during a move is handed on to tabs only, never to a button that does something');
 assert.ok(/shelfSafe\(shelfOn\)/.test(look), 'a drawing that fails never stops the app');
 const shell = R('renderer/js/shell.js');
 assert.ok(/lookView\(v\);/.test(shell) && /lookToday\(d, counts\);/.test(R('renderer/js/today-lanes.js')), 'the hooks are in place');

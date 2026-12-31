@@ -50,6 +50,7 @@ async function loadFaxes() {
   else if (!fxOpen) fxEmpty();
 }
 function fxEmpty() {
+  disposeFaxPreview();
   fxShown = null; fxPane++;
   const st = (window.__lastSync || {}).accounts || {};
   const dx = st.doximity || {}, needSign = dx.why === 'not set up' || dx.why === 'signed out' || dx.level === 'red';
@@ -101,24 +102,36 @@ async function fxRetry(id, b) {
   toast(ok ? 'Downloaded' : `Still not downloaded. ${fxWhyNot(f)} You can open it in Doximity.`);
 }
 // Fax preview: pages drawn by the bundled PDF viewer (pdf.js), straight from memory. Zoom and rotate.
-let fxView = { zoom: 'fit', rot: 0, doc: null };
+// Everything the preview holds belongs to one fax (fxView.id). A file that arrives late, for a fax that is no longer open,
+// is dropped, never stored: it could otherwise be printed or turned under another fax's name.
+let fxView = { id: null, zoom: 'fit', rot: 0, doc: null, bytes: null }, fxPrinting = false;
+function disposeFaxPreview(keepView) {
+  if (fxView.lazy) fxView.lazy.disconnect();
+  document.querySelectorAll('#fx-pages canvas').forEach((c) => c._free && c._free());
+  if (fxView.doc) try { fxView.doc.destroy(); } catch {}
+  fxView = { id: keepView ? fxView.id : null, zoom: keepView ? fxView.zoom : 'fit', rot: keepView ? fxView.rot : 0, doc: null, bytes: null };
+}
+// Leaving Faxes frees the open document (it's drawn again on return), unless something is still being done with it.
+function leaveFaxes() {
+  const sh = $('fx-sheet'); if (!fxOpen || fxPrinting || fxBusy.size || (sh && sh.classList.contains('open'))) return;
+  ++fxSeq; disposeFaxPreview(true); fxShown = null; $('fx-pane').innerHTML = '<div class="fx-loading"><span class="spin"></span>Opening fax…</div>';
+}
 async function previewHTML(f) {
   const file = await window.api.faxPdf(f.id);
   if (fxUrl) { URL.revokeObjectURL(fxUrl); fxUrl = null; }
-  if (!file) return `<div class="fx-noprev">${f.download === 'failed' ? `This fax isn't on this computer yet. ${esc(fxWhyNot(f))}` : f.download === 'pending' ? 'Downloading from Doximity…' : "This fax couldn't be loaded."} <div class="row-gap">${f.download !== 'done' ? '<button class="btn small" id="fx-retry-dl">Retry download</button>' : ''}<button class="btn small" id="fx-dox">Open in Doximity</button></div></div>`;
-  if (file.mime !== 'application/pdf') return '<div class="fx-noprev">This fax came as a TIF image, which can\'t be previewed here. It can still be added to the chart. <button class="btn small" id="fx-dox">Open in Doximity</button></div>';
-  fxView.bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
-  return `<div class="fx-tools"><button class="icon-btn" id="fx-zo" title="Zoom out">−</button><span id="fx-zv">Fit</span><button class="btn small" id="fx-fit">Fit Width</button><button class="icon-btn" id="fx-zi" title="Zoom in">+</button><button class="icon-btn" id="fx-rot" title="Rotate">⟳</button><span class="muted small" id="fx-pg"></span></div><div class="fx-pages" id="fx-pages"><div class="fx-loading"><span class="spin"></span>Opening the fax…</div></div>`;
+  if (!file) return { html: `<div class="fx-noprev">${f.download === 'failed' ? `This fax isn't on this computer yet. ${esc(fxWhyNot(f))}` : f.download === 'pending' ? 'Downloading from Doximity…' : "This fax couldn't be loaded."} <div class="row-gap">${f.download !== 'done' ? '<button class="btn small" id="fx-retry-dl">Retry download</button>' : ''}<button class="btn small" id="fx-dox">Open in Doximity</button></div></div>` };
+  if (file.mime !== 'application/pdf') return { html: '<div class="fx-noprev">This fax came as a TIF image, which can\'t be previewed here. It can still be added to the chart. <button class="btn small" id="fx-dox">Open in Doximity</button></div>' };
+  return { bytes: Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0)), html: `<div class="fx-tools"><button class="icon-btn" id="fx-zo" title="Zoom out">−</button><span id="fx-zv">Fit</span><button class="btn small" id="fx-fit">Fit Width</button><button class="icon-btn" id="fx-zi" title="Zoom in">+</button><button class="icon-btn" id="fx-rot" title="Rotate">⟳</button><span class="muted small" id="fx-pg"></span></div><div class="fx-pages" id="fx-pages"><div class="fx-loading"><span class="spin"></span>Opening the fax…</div></div>` };
 }
 async function drawPages(seq) {
-  const host = $('fx-pages'); if (!host || !window.pdfjsLib || !fxView.bytes) return;
+  const host = $('fx-pages'); if (!host || !window.pdfjsLib || !fxView.bytes || fxView.id !== fxOpen) return;
   try {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
     const doc = fxView.doc && fxView.docFor === fxOpen ? fxView.doc : await pdfjsLib.getDocument({ data: fxView.bytes.slice(), isEvalSupported: false }).promise;
-    if (seq !== fxSeq) return;
+    if (seq !== fxSeq) { if (doc !== fxView.doc) try { doc.destroy(); } catch {} return; }
     fxView.doc = doc; fxView.docFor = fxOpen;
     if (fxView.lazy) fxView.lazy.disconnect();
-    const lazy = fxView.lazy = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && seq === fxSeq) { lazy.unobserve(e.target); e.target._draw(); } }), { root: host.closest('.fx-pages') || host, rootMargin: '800px 0px' });
+    const lazy = fxView.lazy = new IntersectionObserver((es) => es.forEach((e) => { if (seq !== fxSeq) return; if (e.isIntersecting) e.target._draw(); else e.target._free(); }), { root: host.closest('.fx-pages') || host, rootMargin: '1600px 0px' });
     host.innerHTML = ''; $('fx-pg').textContent = `${doc.numPages} page${doc.numPages > 1 ? 's' : ''}`;
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n); if (seq !== fxSeq) return;
@@ -128,17 +141,19 @@ async function drawPages(seq) {
       if (n === 1) $('fx-zv').textContent = `${Math.round(scale * 100)}%`;
       const vp = page.getViewport({ scale: scale * (window.devicePixelRatio || 1), rotation: rot });
       // Speed: every page gets its space at once, but only pages on (or near) screen are drawn; the rest as you scroll.
-      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.width = `${vp.width / (window.devicePixelRatio || 1)}px`; c.style.height = `${vp.height / (window.devicePixelRatio || 1)}px`; c.className = 'fx-page-wait';
+      // Pages far from the screen give their picture back (a page is about 10 MB on a Retina screen) and are drawn again when near.
+      const c = document.createElement('canvas'); c.width = c.height = 1; c.style.width = `${vp.width / (window.devicePixelRatio || 1)}px`; c.style.height = `${vp.height / (window.devicePixelRatio || 1)}px`; c.className = 'fx-page-wait';
+      c._draw = () => { if (c._task) return c._task.promise.catch(() => {}); c.width = vp.width; c.height = vp.height; const t = c._task = page.render({ canvasContext: c.getContext('2d'), viewport: vp }); return t.promise.then(() => { if (c._task === t) c.classList.remove('fx-page-wait'); }).catch(() => {}); };
+      c._free = () => { if (!c._task) return; try { c._task.cancel(); } catch {} c._task = null; c.width = c.height = 1; c.classList.add('fx-page-wait'); };
       host.appendChild(c);
-      const draw = () => { if (c.dataset.drawn) return; c.dataset.drawn = '1'; page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(() => c.classList.remove('fx-page-wait')).catch(() => {}); };
-      if (n <= 2) await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(() => { c.dataset.drawn = '1'; c.classList.remove('fx-page-wait'); });
-      else lazy.observe(Object.assign(c, { _draw: draw }));
+      if (n <= 2) { await c._draw(); if (seq !== fxSeq) return; }
+      lazy.observe(c);
     }
   } catch (e) { if (seq === fxSeq) host.innerHTML = `<div class="fx-noprev">The preview couldn't draw this fax. <button class="btn small" id="fx-dox3">Open in Doximity</button></div>`; const b = $('fx-dox3'); if (b) b.onclick = () => window.api.faxOpen(fxOpen); }
 }
 async function openFax(id, keep) {
   const seq = ++fxSeq;   // only the latest open may draw (clicking quickly must never show another fax's controls)
-  if (fxOpen !== id) { if (fxView.doc) try { fxView.doc.destroy(); } catch {} fxView = { zoom: 'fit', rot: 0, doc: null }; }   // each fax opens upright, fit to width
+  if (fxOpen !== id) disposeFaxPreview();   // each fax opens upright, fit to width
   fxOpen = id; renderFaxList();
   const f = fxData.find((x) => x.id === id); if (!f) return fxEmpty();
   // Opening a fax marks it read (with the time), like texts and emails.
@@ -147,6 +162,7 @@ async function openFax(id, keep) {
   if (!fxShown || fxShown.id !== id) $('fx-pane').innerHTML = '<div class="fx-loading"><span class="spin"></span>Opening fax…</div>';
   const prev = await previewHTML(f);
   if (seq !== fxSeq || fxOpen !== id) return;
+  fxView.id = id; fxView.bytes = prev.bytes || null;   // only now: this fax is still the one that's open
   const done = f.status !== 'new';
   // Header: who sent it and when; one primary action (Add to chart), Done, and the rest under ⋯.
   // The patient picker opens as a side sheet over the document, so the fax gets the full width.
@@ -158,7 +174,7 @@ async function openFax(id, keep) {
       <div class="row-gap">${filedNote}${done ? '' : `<button class="btn primary small" id="fx-add">Save to Chart</button><button class="btn small" id="fx-done" title="For faxes that don't belong in a chart (notices, confirmations)">${I.check}Done · No Chart Needed</button>`}${['pending', 'failed'].includes(f.download) ? '' : `<button class="btn small" id="fx-print" title="Print this fax (all pages)">${I.printer || I.fax || ''}Print</button>`}<div class="more-wrap"><button class="icon-btn row-more" id="fx-more" title="More">⋯</button><div class="more-menu hidden" id="fx-menu">
         <div class="mm-group">File</div>${!['pending', 'failed'].includes(f.download) ? `<button id="fx-save">Download PDF</button>` : ''}<button id="fx-dox2">Open in Doximity</button>
         ${done ? (f.status !== 'filed' ? '<div class="mm-group">Sort</div><button id="fx-back">Move Back to To Do</button>' : '') : `<div class="mm-group">Sort</div>${f.referral ? '' : '<button id="fx-ref-m">Mark as New Referral</button>'}<button id="fx-unread">Mark as Unread</button><div class="mm-group">Junk</div><button id="fx-spam" title="Ads and junk faxes; hidden from To Do">Move to Spam</button>`}</div></div></div></div>
-    <div class="fx-body"><div class="fx-prev">${prev}</div>
+    <div class="fx-body"><div class="fx-prev">${prev.html}</div>
       <aside class="fx-sheet" id="fx-sheet" inert><button class="icon-btn fx-sheet-x" id="fx-sheet-x" title="Close">${I.x}</button><div class="fx-side" id="fx-side"></div></aside></div>`;
   // Closed sheet is inert (no keyboard focus inside it); closing returns focus to Add to chart.
   let focusT = null;
@@ -312,9 +328,9 @@ setTimeout(sortPending, 8000);
 async function printFax() {
   const id = fxOpen, f = fxData.find((x) => x.id === id);
   if (!f || !fxShown || fxShown.id !== id) { toast('The fax is still loading. Try again in a moment.', null, 'bad'); return; }
-  let srcs = [];
+  let srcs = []; fxPrinting = true;
   try {
-    if (window.pdfjsLib && fxView.bytes) {
+    if (window.pdfjsLib && fxView.bytes && fxView.id === id) {
       const doc = fxView.doc && fxView.docFor === id ? fxView.doc : await pdfjsLib.getDocument({ data: fxView.bytes.slice(), isEvalSupported: false }).promise;
       for (let n = 1; n <= doc.numPages; n++) {
         const page = await doc.getPage(n), rot = ((page.rotate || 0) + fxView.rot) % 360, vp = page.getViewport({ scale: 2, rotation: rot });
@@ -328,7 +344,7 @@ async function printFax() {
       await Promise.all(imgs.map((im) => (im.complete ? 1 : new Promise((r) => { im.onload = im.onerror = r; }))));
       srcs = imgs.map((im) => im.src).filter(Boolean);
     }
-  } catch { srcs = []; }
+  } catch { srcs = []; } finally { fxPrinting = false; }
   if (!srcs.length) { toast("Couldn't prepare the fax for printing. Try again.", null, 'bad'); return; }
   let box = document.getElementById('print-only'); if (!box) { box = document.createElement('div'); box.id = 'print-only'; document.body.appendChild(box); }
   box.innerHTML = srcs.map((u) => `<div class="pp"><img src="${u}" alt=""></div>`).join('');

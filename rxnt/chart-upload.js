@@ -205,7 +205,7 @@ module.exports = function (h) {
     } finally { if (!win.isDestroyed()) win.destroy(); }
   }
 
-  // One read in a throwaway hidden window, capped at 150 seconds.
+  // One read in a throwaway hidden window, capped at 210 seconds.
   let rxBusy = false, rxWin = null, rxAbort = null;
   async function readPendingOnce(pid) {
     if (rxBusy) return { error: 'busy' };

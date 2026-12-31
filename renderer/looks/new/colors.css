@@ -60,7 +60,7 @@ html[data-look="new"] {
   & .shelf-box b { } & .shelf-box span { font-variant-numeric: tabular-nums; }
   & .shelf-box:is(.done, .unsure) { color: var(--muted); } & .shelf-box:is(.done, .unsure) svg { opacity: .45; }
   & .shelf-covered { border-radius: 20px; background: #efe9df; color: var(--ink); }
-  & :is(.shelf-box, .shelf-tab, .sh-back):focus-visible { outline: 3px solid #e4926e; outline-offset: 3px; }
+  & :is(.shelf-box, .shelf-tab, .sh-back):focus-visible { outline: 3px solid #005758; outline-offset: 3px; }
 
   /* Start here and the visits */
   & #today-next .next-strip { background: var(--card) !important; border: var(--hair) !important; border-radius: 16px !important; box-shadow: none !important; }

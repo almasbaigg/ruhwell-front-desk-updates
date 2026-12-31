@@ -110,20 +110,26 @@ let ntDay = null, ntPage = null, ntTimer = null;
 const todayKey = () => ymd();
 const dayTitle = (k, title) => title || (k === todayKey() ? 'Today' : k === addDays(todayKey(), -1) ? 'Yesterday' : parseYmd(k).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }));
 // A pending edit is saved for the day it was typed on, with the text as it was typed (switching days can't mix them up).
-let ntPending = null, ntSeq = 0;
-async function flushNote() {
+let ntPending = null, ntSeq = 0, ntShown = null, ntSaving = null;   // ntShown: the day whose text is in the box
+function flushNote() { return (ntSaving = (ntSaving || Promise.resolve()).then(saveNote)); }   // one save at a time, in order
+async function saveNote() {
   clearTimeout(ntTimer); const p = ntPending; ntPending = null; if (!p) return true;
   try { const page = await window.api.notesSave(p.day, p.text); if (!page) throw new Error('not saved'); if (p.day === ntDay) { ntPage = page; $('nt-state').textContent = 'Saved'; paintLinks(); } return true; }
   catch { if (!ntPending) ntPending = p; if (p.day === ntDay) $('nt-state').textContent = "Couldn't save · retrying"; clearTimeout(ntTimer); ntTimer = setTimeout(flushNote, 5000); return false; }
 }
 async function loadNotes(day) {
   // Leaving a day whose text didn't save: stay on it (nothing typed is ever shown under another day).
-  if (ntPending && day && day !== ntPending.day && !(await flushNote())) { toast("This page hasn't saved yet. Staying here until it does."); return; }
+  if (day && day !== ntShown && (ntPending || ntSaving) && !(await flushNote())) { toast("This page hasn't saved yet. Staying here until it does."); return; }
   if (day) ntDay = day; if (!ntDay) ntDay = todayKey();
-  const seq = ++ntSeq, want = ntDay, page = await window.api.notes(want);
+  const seq = ++ntSeq, want = ntDay, box = $('nt-text'); let page = null;
+  // Until the other day's page is here, the box still shows this day's text: it can't be typed in, so nothing lands on the wrong day.
+  if (want !== ntShown) box.readOnly = true;
+  try { page = await window.api.notes(want); } catch {}
   if (seq !== ntSeq || want !== ntDay) return;   // a newer page was asked for meanwhile
+  if (!page) { if (ntShown) ntDay = ntShown; box.readOnly = false; toast("Couldn't open that page. Try again.", null, 'bad'); return; }
   ntPage = page;
-  if (!ntPending && (document.activeElement !== $('nt-text') || day)) $('nt-text').value = ntPage.text || '';
+  if (want !== ntShown || (!ntPending && (document.activeElement !== box || day))) box.value = ntPage.text || '';
+  ntShown = want; box.readOnly = false;
   { const pw = document.querySelector('.panel.notes'); const narrow = pw && pw.offsetWidth < 360; $('nt-day').textContent = narrow && !ntPage.title && ntDay !== todayKey() ? (parseYmd(ntDay).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + parseYmd(ntDay).getDate()) : dayTitle(ntDay, ntPage.title); }
   $('nt-pin').classList.toggle('on', !!ntPage.pinned);
   $('nt-next').disabled = ntDay >= todayKey();
@@ -159,7 +165,7 @@ $('nt-day').onclick = (e) => {
 $('nt-pin').onclick = async () => { ntPage = await window.api.notesPin(ntDay, !ntPage.pinned); toast(ntPage.pinned ? 'Pinned. It stays one click away.' : 'Unpinned'); loadNotes(ntDay); };
 $('nt-text').oninput = () => {
   $('nt-state').textContent = 'Saving…'; clearTimeout(ntTimer);
-  ntPending = { day: ntDay, text: $('nt-text').value };
+  ntPending = { day: ntShown || ntDay, text: $('nt-text').value };
   ntTimer = setTimeout(flushNote, 600);
   mentionCheck();
 };

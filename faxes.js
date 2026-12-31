@@ -254,6 +254,9 @@ function scrollInbox() {
   return { n: document.querySelectorAll('a[href*="/inbox/faxes/Fax::"]').length };
 }
 
+function countInbox() { return document.querySelectorAll('a[href*="/inbox/faxes/Fax::"]').length; }
+const fetching = new Set();   // one download per fax at a time (the reader and Retry never overlap)
+
 let faxOwner = null;
 function abort() { faxOwner?.abort(); }
 
@@ -306,7 +309,9 @@ async function readFaxInbox(signal) {
       // Load the whole list: scroll until the count stops growing (twice), at most ~40 rounds.
       let last = -1, same = 0;
       for (let k = 0; k < 80 && same < 2 && !win.isDestroyed(); k++) {
-        const s2 = await call(win, scrollInbox); await sleep(1200);
+        const s2 = await call(win, scrollInbox);
+        // Older faxes usually arrive sooner than the full wait; the end of the list still gets it, twice.
+        for (let w = 0; w < 6; w++) { await sleep(200); if (((await call(win, countInbox)) || 0) > ((s2 && s2.n) || 0)) break; }
         const n = (s2 && s2.n) || 0; same = n === last ? same + 1 : 0; last = n;
       }
       return await call(win, readInbox);
@@ -343,13 +348,14 @@ async function readFaxInbox(signal) {
     ix.ignored = (ix.ignored || []).slice(-2000);
     saveIndex(ix);
 
-    // Download up to 15 per run, fewest tries first, so a few stubborn ones can't block the rest.
+    // Download up to 25 per run, fewest tries first, so a few stubborn ones can't block the rest.
     // After 10 failed tries a file is retried only every 6 hours (it stays in the list with Retry download).
     const due = (f) => (f.tries || 0) < 10 || !f.lastTry || Date.now() - Date.parse(f.lastTry) > 6 * 3600e3;
     const todo = list().filter((f) => f.download && f.download !== 'done' && f.status === 'new' && f.href && due(f)).sort((a, b) => (a.tries || 0) - (b.tries || 0) || String(b.at).localeCompare(String(a.at))).slice(0, 25);
     let added = 0, failed = 0; const why = {};
     for (const f of todo) {
-      const file = await downloadPdf(win, f.href, signal);
+      if (fetching.has(f.id) || (list().find((x) => x.id === f.id) || {}).download === 'done') continue;
+      fetching.add(f.id); let file; try { file = await downloadPdf(win, f.href, signal); } finally { fetching.delete(f.id); }
       signal.throwIfAborted();
       if (file && !file.fail) { fs.mkdirSync(store.raw.file(DIR), { recursive: true }); store.raw.writeSecure(path.join(DIR, `${safe(f.id)}.bin`), file); update(f.id, { download: 'done', mime: file.mime, dlWhy: '' }); added++; }
       else { failed++; const w = (file && file.fail) || 'timeout'; why[w] = (why[w] || 0) + 1; update(f.id, { download: 'failed', dlWhy: w, tries: (f.tries || 0) + 1, lastTry: new Date().toISOString() }); }
@@ -368,13 +374,16 @@ async function readFaxInbox(signal) {
 // One retry right now (the "Retry download" button).
 async function retryDownload(id) {
   const f = list().find((x) => x.id === id); if (!f || !f.href) return false;
-  const win = makeWindow(false);
+  if (f.download === 'done') return true;
+  for (let i = 0; fetching.has(id) && i < 120; i++) await sleep(1000);   // the reader has it right now
+  if ((list().find((x) => x.id === id) || {}).download === 'done') return true; if (fetching.has(id)) return false;
+  fetching.add(id); const win = makeWindow(false);
   try {
     const file = await downloadPdf(win, f.href);
     if (!file || file.fail) { update(id, { download: 'failed', dlWhy: (file && file.fail) || 'timeout', tries: (f.tries || 0) + 1, lastTry: new Date().toISOString() }); return false; }
     fs.mkdirSync(store.raw.file(DIR), { recursive: true }); store.raw.writeSecure(path.join(DIR, `${safe(id)}.bin`), file);
     update(id, { download: 'done', mime: file.mime, dlWhy: '' }); return true;
-  } finally { if (!win.isDestroyed()) win.destroy(); }
+  } finally { fetching.delete(id); if (!win.isDestroyed()) win.destroy(); }
 }
 // The fax's own page on Doximity (for the in-app window). Older records rebuild it from the id.
 const faxUrl = (f) => 'https://www.doximity.com' + (f.href || `/inbox/faxes/Fax::InboundFax%2F${encodeURIComponent(f.id)}`);

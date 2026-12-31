@@ -18,9 +18,9 @@ module.exports = function setup($) {
     return rx.win;
   }
   // Two lanes: things you click ("high") always run before background work ("low").
-  function rxQueue(job, priority = 'low') {
+  function rxQueue(job, priority = 'low', owner = '') {
     const lane = priority === 'high' ? 'high' : 'low';
-    return new Promise((resolve, reject) => { rx[lane].push({ job, resolve, reject, priority: lane }); pump(); });
+    return new Promise((resolve, reject) => { rx[lane].push({ job, resolve, reject, priority: lane, owner }); pump(); });
   }
   async function pump() {
     if (rx.busy) return;
@@ -28,7 +28,7 @@ module.exports = function setup($) {
     if (rxnt.manualActive(pid()) && (rx.high.length || rx.low.length)) { clearTimeout(rx.holdT); rx.holdT = setTimeout(pump, 2000); return; }
     const next = rx.high.shift() || rx.low.shift();
     if (!next) return;
-    rx.busy = true; rx.current = next.priority;
+    rx.busy = true; rx.current = next.priority; rx.owner = next.owner;
     send('rx-busy', { high: rx.high.length + (next.priority === 'high' ? 1 : 0), low: rx.low.length + (next.priority === 'low' ? 1 : 0) });
     let timer;
     const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('RxNT took too long. Retrying shortly.')), 90000); });
@@ -39,7 +39,7 @@ module.exports = function setup($) {
       next.reject(e);
     }
     clearTimeout(timer);
-    rx.busy = false;
+    rx.busy = false; rx.owner = '';
     if (!rx.high.length && !rx.low.length) send('rx-busy', { high: 0, low: 0 });
     pump();
   }
@@ -56,15 +56,17 @@ module.exports = function setup($) {
   app.whenReady().then(loadDayCacheFile);
   async function loadDay(date, priority = 'low') {
     if (userOut('rxnt') || rxnt.blockedAuth(pid())) return { needsLogin: true };
-    const key = date + priority;
     if (isMac && $.isDozing() && !$.recentMacInput()) return { error: 'waiting for wake' };
-    if (inFlight[key]) return inFlight[key];
+    // One read per day at a time, shared by the background and by a click. A click on a day still waiting in the slow lane
+    // moves it to the front.
+    const key = `${pid()}|${date}`, owner = `schedule:${date}`;
+    if (inFlight[key]) { if (priority === 'high') { const i = rx.low.findIndex((x) => x.owner === owner); if (i >= 0) { const [q] = rx.low.splice(i, 1); q.priority = 'high'; rx.high.push(q); } } return inFlight[key]; }
     return (inFlight[key] = loadDayNow(date, priority).finally(() => delete inFlight[key]));
   }
   const dropSeen = {};   // date -> when a sudden drop was first seen (believed on the next read)
   async function loadDayNow(date, priority) {
     const id = pid();
-    let r = await rxQueue((w) => rxnt.fetchDay(id, date, w), priority);
+    let r = await rxQueue((w) => rxnt.fetchDay(id, date, w), priority, `schedule:${date}`);
     if (r.needsLogin) { rxntSignedOut(id); return r; }
     // Check the day before it replaces what's on screen.
     if (r.items && r.date && r.date !== date) return { error: `RxNT showed ${r.date} instead of ${date}` };
@@ -145,10 +147,13 @@ module.exports = function setup($) {
     }
     r.items.sort((a, b) => String(a.start).localeCompare(String(b.start)));
   }
+  // Reading ahead (not needed for alerts): only the newest plan runs, so clicking through days doesn't pile them up.
+  let plan = 0;
   async function preload(center) {
+    const mine = ++plan;
     const c = center || ymd(new Date());
     const order = [0, 1, -1, 2, -2, 3, -3, 4];   // nearest days first
-    for (const n of order) { const d = addDays(c, n); if (!dayCache[d] || Date.now() - dayCache[d].at > 5 * 60000) await loadDay(d); }
+    for (const n of order) { if (mine !== plan) return; const d = addDays(c, n); if (!dayCache[d] || Date.now() - dayCache[d].at > 5 * 60000) await loadDay(d); }
   }
   ipcMain.handle('rxnt:day', async (_e, date, force) => {
     const c = dayCache[date];

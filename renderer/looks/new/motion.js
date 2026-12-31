@@ -20,11 +20,13 @@ function shelfRest() { document.documentElement.classList.toggle('shelf-rest', d
 document.addEventListener('visibilitychange', shelfRest);
 if (navigator.getBattery) navigator.getBattery().then((b) => { const f = () => { lowPower = !b.charging && b.level <= .3; shelfRest(); }; f(); b.addEventListener('chargingchange', f); b.addEventListener('levelchange', f); }).catch(() => {});
 // The browser gives a click made during a move to the page as a whole, not to what's under the mouse. So: pressing the
-// mouse ends the move at once, and that click is handed to the button really under it. No click is ever lost.
+// mouse ends the move at once, and that click is handed on, but only to the app's own tabs and to text boxes. A button that
+// does something (Send, Delete, Done, Save to Chart, a checkbox) is never pressed for her: it takes a real click.
 let pressed = null;
 document.addEventListener('pointerdown', (e) => { pressed = null; if (!moving || e.button) return; try { moving.skipTransition(); } catch {} pressed = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
 document.addEventListener('click', (e) => {
   const p = pressed; pressed = null;
   if (!p || !e.isTrusted || e.target !== document.documentElement || Date.now() - p.at > 800 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) return;
-  requestAnimationFrame(() => { const el = document.elementFromPoint(p.x, p.y); if (!el || el === document.documentElement) return; const f = el.closest('input, textarea, select'); if (f) f.focus(); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: p.x, clientY: p.y })); });
+  requestAnimationFrame(() => { const el = document.elementFromPoint(p.x, p.y); if (!el || el === document.documentElement) return; const f = el.closest('textarea, input:not([type=checkbox], [type=radio], [type=file], [type=button], [type=submit])'); if (f) return f.focus();
+    const safe = el.closest('.nav, .shelf-tab, .shelf-box, .sh-back'); if (safe) safe.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: p.x, clientY: p.y })); });
 }, true);

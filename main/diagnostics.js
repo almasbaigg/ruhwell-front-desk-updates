@@ -45,7 +45,7 @@ module.exports = function setup($) {
   function findings(quiet = []) {
     // Two weeks of log, so this week can be compared with the week before.
     const L = diagLines(14), groups = new Map(), slow = {}, slowPrev = {}, out = [], wk = Date.now() - 7 * 864e5;
-    const lastOk = {}, mem = [], cpu = [], sleeps = [], settingsChanged = new Set();
+    const lastOk = {}, mem = [], cpu = [], sleeps = [], settingsChanged = new Set(); let top = { mb: 0, during: '' };
     const stamp = (d, t) => new Date(`${d}T${t}:00`).getTime();
     // kind: 'person' (someone needs to do something) or 'self' (it recovered by itself); decided below.
     const add = (k, d, t, kind = 'person', part = '') => { const at = stamp(d, t), g = groups.get(k) || { n: 0, prev: 0, first: '', last: '', lastAt: 0, kind, part };
@@ -65,6 +65,7 @@ module.exports = function setup($) {
       else if (/(send|sent|text|email).*(failed|uncertain)/.test(rest) && part !== 'ui') add(`Send problem · ${part}: ${rest.replace(/\s+/g, ' ').slice(0, 90)}`, d, t);
       else if (part === 'ui' && /^mismatch /.test(rest)) add(`Screen didn't match · ${(rest.match(/where=(\S+)/) || [])[1] || '?'}: ${((rest.match(/what=(.*?)(?: \w+=|$)/) || [])[1] || '').slice(0, 90)}`, d, t);
       else if (part === 'ui' && /^layout /.test(rest)) add(`Layout problem · ${(rest.match(/screen=(\S+)/) || [])[1] || '?'}: ${(rest.match(/issues=(.*)$/) || [])[1] || ''}`.slice(0, 160), d, t);
+      else if (part === 'app' && /^peak /.test(rest)) { if (recent) { const v = +((rest.match(/peakMB=(\d+)/) || [])[1] || 0); if (v > top.mb) top = { mb: v, during: (rest.match(/during=(\S+)/) || [])[1] || '' }; } }
       else if (/^(usage|sleep|woke|unlocked|locked) ?/.test(rest) && part === 'app') {
         if (recent && /^usage /.test(rest)) { const mm = +((rest.match(/memMB=(\d+)/) || [])[1] || 0), cc = +((rest.match(/cpu=(\d+)/) || [])[1] || 0); if (mm) mem.push(mm); cpu.push(cc); }
         if (recent && /^woke /.test(rest)) sleeps.push(+((rest.match(/mins=(\d+)/) || [])[1] || 0));
@@ -91,6 +92,7 @@ module.exports = function setup($) {
     if (gone.length) { out.push('Better than the week before:'); out.push(gone.slice(0, 10).join('\n')); }
     out.push('This computer:');
     if (mem.length) out.push(`  App memory: typical ${mem.sort((a, b) => a - b)[Math.floor(mem.length / 2)]} MB, highest ${Math.max(...mem)} MB · CPU highest ${Math.max(...cpu)}%`);
+    if (top.mb) out.push(`  Memory peak: ${top.mb} MB while ${top.during === 'idle' ? 'no read was running' : `reading ${top.during}`}`);
     if (sleeps.length) out.push(`  Computer asleep: ${sleeps.length}× this week, longest ${Math.round(Math.max(...sleeps) / 6) / 10} h`);
     if (settingsChanged.size) out.push(`  Settings changed this week: ${[...settingsChanged].slice(0, 15).join(', ')}`);
     const sl = Object.entries(slow).filter(([, ms]) => ms > 20000).map(([k, ms]) => `${k} ${Math.round(ms / 1000)}s${slowPrev[k] ? ` (week before ${Math.round(slowPrev[k] / 1000)}s)` : ''}`);
