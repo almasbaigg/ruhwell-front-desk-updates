@@ -8,7 +8,7 @@ function focusCall(phone) { goTodo('calls'); let n = 0; const t = setInterval(()
 // Same order as the sidebar (Almas, Dec 2): Calls, Messages (Texts | Patient Portal), Faxes, Emails, RxNT Tasks.
 const LANES_ALL = [
   { k: 'calls', name: 'Calls', ic: () => I.phone, view: 'calls' },
-  { k: 'texts', name: 'Messages', ic: () => I.msg, view: 'texts' },
+  { k: 'texts', name: 'Texts', ic: () => I.msg, view: 'texts' },
   { k: 'faxes', name: 'Faxes', ic: () => FAX_IC, view: 'faxes' },
   { k: 'emails', name: 'Emails', ic: () => I.mail, view: 'emails' },
   { k: 'rxnt', name: 'RxNT Tasks', ic: () => I.pill, view: 'rx' },
@@ -16,6 +16,8 @@ const LANES_ALL = [
 // Top row = the inbox (what came in). RxNT Tasks is our own work, so it sits in the bottom row with Patients Today.
 const LANES = LANES_ALL.filter((L) => L.k !== 'rxnt');
 let msgTab = null, lnSwPrev = null;   // Messages lane: 'text' or 'portal' (null = whichever has the longest wait)
+// Texts and Portal are counted apart everywhere (Almas, Dec 31).
+function laneBadges(c) { for (const L of LANES_ALL) navBadge(LANE_BADGE[L.k], L.k === 'texts' ? c.textsOnly : c[L.k]); navBadge('nb-portal', c.portal); msgCounts.texts = c.textsOnly; msgCounts.portal = c.portal; }
 const LANE_BADGE = { calls: 'nb-calls', texts: 'nb-texts', faxes: 'nb-faxes', rxnt: 'nb-rx', emails: 'nb-emails' };
 // Rough minutes each kind of item takes, for "about 15 min to catch up" (rounded so it feels doable).
 const MINS = { unsure: 1, call: 3, text: 2, email: 3, fax: 1.5, rx: 2, portal: 2, change: 2, batch: 3, fix: 2 };
@@ -30,7 +32,7 @@ function laneCountsFrom(d) {
 }
 function paintToday(d, doneN) {
   const counts = laneCountsFrom(d); laneCounts = { at: Date.now(), ...counts };
-  for (const L of LANES_ALL) navBadge(LANE_BADGE[L.k], counts[L.k]); msgCounts.texts = counts.textsOnly; msgCounts.portal = counts.portal; paintMsgSwitch();
+  laneBadges(counts);
   const dayItems = d.items.filter((i) => i.lane === 'day');   // fixes count only as tags on the visit (not in the totals)
   const older = d.items.filter((i) => i.old && i.lane !== 'day').length;   // over a week old: shown quietly, not in "things left" (3.12.1)
   const total = Math.max(0, LANES_ALL.reduce((n, L) => n + counts[L.k], 0) - older) + dayItems.filter((i) => i.sec !== 'fix').length;
@@ -81,7 +83,7 @@ function paintFocus(d, counts, total, doneN) {
   // Click: what the "things left" are, by section; each line opens that section's To Do.
   el.title = 'What\'s left';
   el.onclick = (e) => { e.stopPropagation(); const P = $('popover'), r = el.getBoundingClientRect();
-    const rows = [['Calls', counts.calls, 'calls'], ['Messages', (counts.texts || 0), 'texts'], ['Faxes', counts.faxes, 'faxes'], ['Emails', counts.emails, 'emails'], ['RxNT Tasks', counts.rxnt, 'rx'], ['Schedule changes', d.items.filter((i) => i.lane === 'day').length, 'visits']].filter(([, n]) => n);
+    const rows = [['Calls', counts.calls, 'calls'], ['Texts', counts.textsOnly, 'texts'], ['Portal', counts.portal, 'portal'], ['Faxes', counts.faxes, 'faxes'], ['Emails', counts.emails, 'emails'], ['RxNT Tasks', counts.rxnt, 'rx'], ['Schedule changes', d.items.filter((i) => i.lane === 'day').length, 'visits']].filter(([, n]) => n);
     P.innerHTML = `<div class="menu left-menu"><div class="menu-title">Left today</div>${rows.map(([l, n, v]) => `<button data-v="${v}"><span>${l}</span><b>${n}</b></button>`).join('') || '<p class="muted small" style="padding:8px 10px">Nothing left.</p>'}</div>`;
     P.style.width = '230px'; P.style.left = `${Math.min(r.left, innerWidth - 242)}px`; P.style.top = `${r.bottom + 6}px`; P.classList.remove('hidden');
     P.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { hidePopover(); P.style.width = ''; goTodo(b.dataset.v); })); };
@@ -92,13 +94,13 @@ const ACT_IC = { msg: () => I.msg, phone: () => I.phone, mail: () => I.mail, fax
 let nextPick = null;   // one of the "Then" rows was clicked: it moves up. It never does the action by itself.
 function paintNext(d) {
   const el = $('today-next'), waiting = d.items.filter((i) => i.lane !== 'day' && !i.info), top = waiting.find((i) => nextPick && i.key === nextPick) || waiting[0] || null;
-  const then = waiting.filter((i) => i !== top && i.key).slice(0, 3);
+  const then = waiting.filter((i) => i !== top && i.key).slice(0, Math.max(3, Math.min(16, Math.floor((innerHeight - 560) / 36))));
   if (!top) { el.innerHTML = ''; el.dataset.sig = ''; return; }
   const quick = MINS[top.kind] && MINS[top.kind] <= 2 ? 'about 2 min' : '';
-  const waited = top.at && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
+  const waited = top.at && !top.noAge && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
   const sig = [top.key, top.title, top.sub, waited || quick, !!top.action, !!top.done, !!top.doneHere, ...then.map((i) => i.key + i.title + waitLabel(i.at))].join('|');
   if (el.dataset.sig === sig && el.firstElementChild) return; el.dataset.sig = sig;
-  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(nextSub(top.sub, waited))}</span></div>${then.length ? `<div class="ns-then">${then.map((i) => `<button type="button" data-n="${esc(i.key)}"><span>${esc(i.title)}</span><em>${i.at ? esc(waitLabel(i.at)) : ''}</em></button>`).join('')}</div>` : ''}
+  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(nextSub(top.sub, waited))}</span></div>${then.length ? `<div class="ns-then">${then.map((i) => `<button type="button" data-n="${esc(i.key)}"><span>${esc(i.title)}</span><em>${i.at && !i.noAge ? esc(waitLabel(i.at)) : ''}</em></button>`).join('')}</div>` : ''}
     <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key && !top.unsure ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}${top.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
   el.querySelectorAll('.ns-then button').forEach((b) => (b.onclick = () => { nextPick = b.dataset.n; paintNext(d); }));
   if (top.action) el.querySelector('.act').onclick = top.action[1];

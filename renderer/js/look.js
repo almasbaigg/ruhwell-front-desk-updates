@@ -10,3 +10,7 @@ const emptyArt = (k) => { try { return `<span class="empty-art">${ART.empty[k] |
 document.addEventListener('DOMContentLoaded', () => shelfSafe(() => document.querySelectorAll('.gate-art').forEach((el) => { el.innerHTML = ART.welcome; })));
 function lookView(v) { if ($('sh-art')) shelfSafe(() => shelfView(v)); }
 function lookToday(d, counts) { shelfSafe(() => shelfToday(d, counts)); }
+
+// The checklist changed: the plant beside it grows.
+function lookList(done, all) { shelfSafe(() => shelfPlant(done, all)); }
+function lookPlay(el, cls, ms) { shelfSafe(() => shelfPlay(el, cls, ms)); }

@@ -108,11 +108,12 @@ async function paintHealth() {
   $('s-dox-pause').classList.toggle('hidden', !doxSetUp); $('s-dox-pause').textContent = (settings.faxes || {}).enabled === false ? 'Resume Fax Checking' : 'Pause Fax Checking';
   $('dox-back-row').classList.toggle('hidden', doxSetUp);
   document.querySelector('[data-check="faxes"]').classList.toggle('hidden', !doxSetUp);
+  { const hp = $('s-doximity-health'), n = doxSetUp && lost ? lost : 0; hp.classList.toggle('go', !!n); hp.onclick = n ? () => goTodo('faxes') : null; if (n) hp.title = 'Show them in Faxes'; }
   const pat = st.patients || {}, pp = $('s-pat-health');
   if (pp) { pp.className = 'health ' + (pat.error ? 'warn' : pat.at ? 'good' : 'idle'); pp.textContent = pat.running ? 'Syncing…' : pat.error ? 'Needs a look' : pat.at ? 'Working' : 'Not yet'; }
   $('s-dox-on').checked = (settings.faxes || {}).enabled !== false;
   $('s-dox-back').value = String((settings.faxes || {}).backDays || 0);
-  const fx = st.faxes || {}; $('s-dox-state').textContent = fx.account || (doxSetUp ? 'Faxes' : 'Not signed in');
+  const fx = st.faxes || {}; $('s-dox-state').textContent = fx.account || st.faxUser || (doxSetUp ? 'Signed in' : 'Not signed in');
 }
 document.querySelectorAll('#view-settings [data-check]').forEach((b) => (b.onclick = async () => { b.disabled = true; await syncEverything(b.dataset.check.split(',')); b.disabled = false; paintHealth(); paintSyncTimes(); }));
 $('s-dox-pause').onclick = async () => { const on = (settings.faxes || {}).enabled === false; await window.api.setSettings({ faxes: { ...(settings.faxes || {}), enabled: on } }); settings = await window.api.getSettings(); paintHealth(); toast(on ? 'Fax checking resumed' : 'Fax checking paused'); };

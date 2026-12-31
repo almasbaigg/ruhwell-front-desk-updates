@@ -4,7 +4,7 @@
 let peekKey = null, peekSeq = 0, peekFrom = null;
 // Only for a patient we're sure of: by record, or by a name only one patient has.
 const peekAttr = (rec) => (rec && rec.key ? ` class="peek-name" data-peek="${esc(rec.key)}" role="button" tabindex="0" title="Show patient details"` : '');
-const recByName = (name) => { const n = String(name || '').trim().toLowerCase(); if (!n || (idx.nameN || {})[n] !== 1) return null; return patients.find((p) => `${p.first || ''} ${p.last || ''}`.trim().toLowerCase() === n) || null; };
+const recByName = (name) => { const raw = String(name || '').trim().toLowerCase(), m = /^([^,]+),\s*(.+)$/.exec(raw), n = m ? `${m[2]} ${m[1]}` : raw; if (!n || (idx.nameN || {})[n] !== 1) return null; return patients.find((p) => `${p.first || ''} ${p.last || ''}`.trim().toLowerCase() === n) || null; };
 
 function closePeek() {
   const el = $('peek'); if (!el || el.hidden) return;

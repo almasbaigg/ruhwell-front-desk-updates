@@ -211,7 +211,7 @@ button.ch-who { transition: background .15s; }
 .cl-item.done.inked .txt { animation: cl-ink .4s cubic-bezier(.2,.8,.2,1) both; } @keyframes cl-ink { from { background-size: 0% 1.6px; } to { background-size: 100% 1.6px; } }
 .send-btn, .send-split .type-btn, .btn.primary { transition: filter .12s ease-out !important; }
 @keyframes jd-rise { 0% { transform: translateY(140px); } 70% { transform: translateY(0); } 100% { transform: translateY(0); opacity: .2; } }
-#jobs-pane { transform-origin: top right; }
+#jobs-pane { transform-origin: bottom left; }
 .ap-card { animation: apc-in .42s cubic-bezier(.32,.72,0,1) both; transform-origin: top right; }
 .ap-card.tuck { animation: apc-out .36s cubic-bezier(.6,0,.8,.4) both; }
 @keyframes apc-in { from { opacity: 0; transform: translateY(-14px) scale(.92); } to { opacity: 1; transform: none; } }

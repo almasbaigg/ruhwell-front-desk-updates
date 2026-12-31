@@ -101,6 +101,7 @@ async function paintChatSetting() {
   const st = await window.api.chatStatus().catch(() => ({}));
   const h = $('s-chat-health'), s = $('s-chat-state'), b = $('s-chat-connect'); if (!s) return;
   s.textContent = st.signedIn ? `Signed in as ${st.account}${st.error ? ` · ${st.error}` : ''}` : 'Not signed in';
+  $('sx-chat').classList.toggle('hidden', !!st.signedIn);
   if (h) { h.className = 'health ' + (st.signedIn ? (st.error ? 'warn' : 'good') : 'idle'); h.textContent = st.signedIn ? (st.error ? 'Needs a look' : 'Working') : 'Not yet'; }
   b.classList.toggle('hidden', !!st.signedIn);
 }

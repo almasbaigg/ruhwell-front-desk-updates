@@ -19,7 +19,8 @@ async function loadChecklist(list) {
   const open = clItems.filter((i) => !i.done);
   // Progress ring: today's list done so far (finished today + still open).
   const doneToday = clItems.filter((i) => i.done && i.doneAt && new Date(i.doneAt).toDateString() === new Date().toDateString()).length, tot = doneToday + open.length;
-  $('cl-left').innerHTML = tot ? `<span class="cl-ring" style="--p:${Math.round((doneToday / tot) * 100)}"></span>${doneToday} of ${tot} done` : '';
+  $('cl-left').innerHTML = tot ? `${doneToday} of ${tot} done` : '';
+  if (typeof lookList === 'function') lookList(doneToday, tot);
   if ($('pad-cl-count')) { $('pad-cl-count').textContent = open.length || ''; $('pad-cl-count').classList.toggle('hidden', !open.length); }
   if (!clItems.length) {
     $('cl-list').innerHTML = `<div class="cl-empty-state">${I.check}<b>Nothing on your list</b><span>Type a task below. Add a time like “at 3” or “tomorrow” and you'll get a reminder.</span></div>`;
@@ -128,6 +129,7 @@ async function loadNotes(day) {
   if (seq !== ntSeq || want !== ntDay) return;   // a newer page was asked for meanwhile
   if (!page) { if (ntShown) ntDay = ntShown; box.readOnly = false; toast("Couldn't open that page. Try again.", null, 'bad'); return; }
   ntPage = page;
+  if (ntShown && want !== ntShown && typeof lookPlay === 'function') lookPlay($('nt-text').closest('.notes'), want < ntShown ? 'turn-back' : 'turn', 420);
   if (want !== ntShown || (!ntPending && (document.activeElement !== box || day))) box.value = ntPage.text || '';
   ntShown = want; box.readOnly = false;
   { const pw = document.querySelector('.panel.notes'); const narrow = pw && pw.offsetWidth < 360; $('nt-day').textContent = narrow && !ntPage.title && ntDay !== todayKey() ? (parseYmd(ntDay).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + parseYmd(ntDay).getDate()) : dayTitle(ntDay, ntPage.title); }

@@ -1,10 +1,10 @@
 /* Text, the way macOS does it: one font, three sizes, two weights (400 to read, 600 to stand out). A heading inside a page is
    the normal size in semibold. Nothing else sets a font, a size or a weight.
-   title 22 · text 14 · small 12
+   title 20 · text 13 · small 12
    It sits in a layer because !important in a layer wins over !important outside one, so older rules can't bring odd sizes back. */
 @layer nl-type {
   html[data-look="new"] {
-    --t1: 22px; --t2: 14px; --t3: 12px;
+    --t1: 20px; --t2: 13px; --t3: 12px;
     & body :not(svg, svg *, i.info, .timer-left, .emoji, .em-html, .em-html *, [contenteditable] *) { font-family: var(--sans) !important; font-size: var(--t2) !important; font-weight: 400 !important; letter-spacing: 0 !important; word-spacing: .05em; }
 
     /* what stands out */
@@ -20,6 +20,11 @@
       .wk-day em, .ws-day em, .shelf-box span, .phone, time, small):not(i.info),
     & body :is(.btn, .cat-chip, .tpl-bar, .fu-chip, .sub-line, .c-sub, .c-time, .meta-line, .seg-toggle, .legend, .pt-tags, .trk-ev, .status-line, .wk-times, .al-soon, .badge, .chip, .p-jump, .p-sortbar) :not(svg, svg *, i.info) { font-size: var(--t3) !important; }
 
+    /* the right panel is a list of small things: its tasks and notes are the small size (Almas, Dec 31) */
+    & .sidepad :is(.cl-item, .cl-item *, #cl-input, #nt-text, .cl-empty-state, .cl-empty-state *, .count, .nt-link, .nt-pin-chip):not(svg, svg *) { font-size: var(--t3) !important; }
+    & body :is(.pick-pop button, .pw-times button, .need-line span, .need-line .btn, .rx-fold > summary em, .modal :is(.field > span, .rp-l, .fx-field, .ec-fields label > span, .ec-tplrow > span)) { font-size: var(--t3) !important; } & body .pick-pop:not(.when) button span { font-size: var(--t2) !important; }
+    & body :is(.sh-tabs .shelf-tab span) { font-weight: 600 !important; }
+
     & body :is(.fx-miss, .fx-cat-tag, .fx-again) { font-style: normal !important; }
 
     /* section titles: panels, columns, the patient or message that is open, dates in the week strip */
@@ -28,7 +33,7 @@
     /* the page's one title */
     & body :is(.view > header h1, #today-hello, #modal h2, #greet h1, .who-ask h2, .cu-t b, .cu-stat em, .ring b, .fcover b) { font-size: var(--t1) !important; font-weight: 600 !important; letter-spacing: -.01em !important; line-height: 1.2 !important; }
     & #view-today .pt-what { line-height: 1.35 !important; }
-    & .sidepad #nt-text { line-height: 28px !important; }   /* the writing sits on the lines */
-    & body :is(.eyebrow, .group-title, .list-day, .em-day, .p-group, .sec-label, .pt-sec, .tpl-bar span, .p-sortbar span, .tcol span, .ws-day em, .wk-day em, th, .wk-times) { text-transform: none !important; letter-spacing: 0 !important; }
+    & .sidepad #nt-text { line-height: 24px !important; }   /* the writing sits on the lines */
+    & body :is(.eyebrow, .menu-title, .mm-group, .mm-grp, .group-title, .list-day, .em-day, .p-group, .sec-label, .pt-sec, .tpl-bar span, .p-sortbar span, .ec-fields label > span, .ec-tplrow > span, .tcol span, .ws-day em, .wk-day em, th, .wk-times) { text-transform: none !important; letter-spacing: 0 !important; }
   }
 }

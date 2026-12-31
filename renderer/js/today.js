@@ -36,7 +36,7 @@ async function paintDay(d, dayItems) {
     if (fixFor[r.key]) tags.push([fixFor[r.key], 'warn']);
     if (/new|intake|initial/i.test(v.visitType || '')) tags.push(['first visit', '']);
     const past = isT && new Date(v.start) < Date.now(), nxt = isT && v === nextUp;
-    return `<button class="pt-row ${past ? 'past' : ''} ${nxt ? 'next' : ''}" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b><span${peekAttr(recordFor(v))}>${esc(fullName(v))}</span></b>${tags.slice(0, 2).map(([t, c]) => `<i class="pt-tag ${c}">${esc(t)}</i>`).join('')}</button>`; };
+    return `<button class="pt-row ${past ? 'past' : ''} ${nxt ? 'next' : ''}${nxt && new Date(v.start) - Date.now() < 6e5 ? ' soon' : ''}" data-day="${day}"><time>${esc(fmtTime(v.start))}</time><b><span${peekAttr(recordFor(v))}>${esc(fullName(v))}</span></b>${tags.slice(0, 2).map(([t, c]) => `<i class="pt-tag ${c}">${esc(t)}</i>`).join('')}</button>`; };
   const fold = (k, n, label, list) => n ? `<button class="pt-fold" data-f="${k}">${esc(`${n} ${label}`)}<i class="chev ${dayFold[k] ? 'up' : ''}"></i></button>${dayFold[k] ? `<div class="pt-folded">${list}</div>` : ''}` : '';
   el.innerHTML = sendLine + `<div class="pt-list">${upcoming.length ? nowLine(upcoming, isT, row) : `<div class="dl-quiet">${active.length ? 'Everyone has been seen' : `No visits ${lab.toLowerCase()}`}</div>`}</div>`
     + (!upcoming.length && nextDay ? `<button class="pt-next" data-day="${nextDay}">Next visits: ${esc(nextDay === addDays(ymd(), 1) ? 'tomorrow' : parseYmd(nextDay).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }))} · ${tdItems(nextDay).filter((v) => category(v) !== 'cancelled').length}<span>→</span></button>` : '')
@@ -114,7 +114,7 @@ $('today-refresh').onclick = async () => {
 };
 async function refreshTodayBadge() {
   try { const d = await gatherToday(loadToday.seq || 0); if (!d) return; todayLater = d.later || []; const c = laneCountsFrom(d); laneCounts = { at: Date.now(), ...c };
-    for (const L of LANES_ALL) navBadge(LANE_BADGE[L.k], c[L.k]); msgCounts.texts = c.textsOnly; msgCounts.portal = c.portal; paintMsgSwitch(); navBadge('nb-today', LANES_ALL.reduce((n, L) => n + c[L.k], 0) + d.items.filter((i) => i.lane === 'day').length); } catch {}
+    laneBadges(c); navBadge('nb-today', LANES_ALL.reduce((n, L) => n + c[L.k], 0) + d.items.filter((i) => i.lane === 'day').length); } catch {}
 }
 setInterval(() => { if (view === 'today') loadToday(); else if (!$('shell').classList.contains('hidden')) refreshTodayBadge(); }, 3 * 60000);
 window.api.onWatch((ev) => {

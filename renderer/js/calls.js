@@ -105,6 +105,13 @@ document.querySelectorAll('#ca-filter button').forEach((x) => x.classList.toggle
 
 // Voicemail player: fetched from RingRx when tapped, played from memory, never saved to disk.
 let vmAudio = null;
+// Five small bars that follow the voice while it plays (read from a copy of the sound; what you hear isn't touched).
+function vmBars(a, el) {
+  let ac = null, an = null, buf = null, raf = 0; const kids = [...el.children];
+  const draw = () => { if (!el.isConnected) { if (ac) ac.close().catch(() => {}); return; } an.getByteFrequencyData(buf); kids.forEach((k, i) => k.style.setProperty('--v', (.15 + .85 * buf[2 + i * 3] / 255).toFixed(2))); raf = requestAnimationFrame(draw); };
+  return (on) => { el.classList.toggle('on', on); cancelAnimationFrame(raf); if (!on || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    try { if (!an) { const s = a.captureStream(); if (!s.getAudioTracks().length) return; ac = ac || new AudioContext(); const n = ac.createAnalyser(); n.fftSize = 64; buf = new Uint8Array(n.frequencyBinCount); ac.createMediaStreamSource(s).connect(n); an = n; } if (ac.state === 'suspended') ac.resume(); draw(); } catch {} };
+}
 async function playVoicemail(c, box, btn) {
   if (vmAudio && vmAudio.dataset.id === c.id) { vmAudio.paused ? vmAudio.play() : vmAudio.pause(); return; }
   if (vmAudio) { vmAudio.pause(); URL.revokeObjectURL(vmAudio.src); vmAudio.closest('.vm-player') && (vmAudio.closest('.vm-player').innerHTML = ''); vmAudio = null; }
@@ -115,13 +122,14 @@ async function playVoicemail(c, box, btn) {
   const bytes = Uint8Array.from(atob(r.data), (ch) => ch.charCodeAt(0));
   const a = new Audio(URL.createObjectURL(new Blob([bytes], { type: r.mime })));
   a.dataset.id = c.id; vmAudio = a;
-  box.innerHTML = `<div class="vm-bar"><button class="icon-btn vm-pp" title="Play/pause"></button><div class="vm-track"><i></i></div><span class="vm-time">0:00</span><div class="vm-speed">${[1, 1.5, 2].map((x) => `<button data-s="${x}" class="${x === 1 ? 'on' : ''}">${x}×</button>`).join('')}</div></div>`;
+  box.innerHTML = `<div class="vm-bar"><button class="icon-btn vm-pp" title="Play/pause"></button><span class="vm-wave" aria-hidden="true">${'<i></i>'.repeat(5)}</span><div class="vm-track"><i></i></div><span class="vm-time">0:00</span><div class="vm-speed">${[1, 1.5, 2].map((x) => `<button data-s="${x}" class="${x === 1 ? 'on' : ''}">${x}×</button>`).join('')}</div></div>`;
   box.prepend(a); a.hidden = true;
   const pp = box.querySelector('.vm-pp'), fill = box.querySelector('.vm-track i'), tm = box.querySelector('.vm-time');
-  const icon = () => { pp.innerHTML = a.paused ? '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>'; };
+  const bars = vmBars(a, box.querySelector('.vm-wave'));
+  const icon = () => { bars(!a.paused); pp.innerHTML = a.paused ? '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>'; };
   const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   a.ontimeupdate = () => { fill.style.width = `${(a.currentTime / (a.duration || 1)) * 100}%`; tm.textContent = mmss(a.currentTime); if (a.currentTime >= 5 && !c.heardAt) { c.heardAt = Date.now(); window.api.markHeard(c.id, true, c.vmId); } };
-  a.onplay = a.onpause = icon; a.onended = () => { icon(); if (!c.heardAt) { c.heardAt = Date.now(); window.api.markHeard(c.id, true, c.vmId); } };
+  a.addEventListener('playing', () => bars(true)); a.onplay = a.onpause = icon; a.onended = () => { icon(); if (!c.heardAt) { c.heardAt = Date.now(); window.api.markHeard(c.id, true, c.vmId); } };
   pp.onclick = () => (a.paused ? a.play() : a.pause());
   box.querySelector('.vm-track').onclick = (e) => { const r2 = e.currentTarget.getBoundingClientRect(); if (a.duration) a.currentTime = ((e.clientX - r2.left) / r2.width) * a.duration; };
   box.querySelectorAll('.vm-speed button').forEach((b) => (b.onclick = () => { a.playbackRate = +b.dataset.s; box.querySelectorAll('.vm-speed button').forEach((x) => x.classList.toggle('on', x === b)); }));

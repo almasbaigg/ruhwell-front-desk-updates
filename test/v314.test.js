@@ -12,7 +12,7 @@ const MOTION = /^(animation|transition|will-change|transform-origin|view-transit
 const C = props(R(D + 'colors.css')), L = props(R(D + 'layout.css')), M = R(D + 'motion.css');
 assert.ok(C.length > 150 && L.length > 150, 'the files were read');
 // Text (3.14.1): one file decides it. Three sizes, and no other New-look file sets a font or a size.
-{ const T = R(D + 'type.css'); assert.deepEqual([...T.matchAll(/--t\d: ([\d.]+)px/g)].map((m) => +m[1]), [22, 14, 12]); assert.ok(!/font-size: (?!var\(--t[1-3]\))/.test(T), 'type.css: only the three sizes');
+{ const T = R(D + 'type.css'); assert.deepEqual([...T.matchAll(/--t\d: ([\d.]+)px/g)].map((m) => +m[1]), [20, 13, 12]); assert.ok(!/font-size: (?!var\(--t[1-3]\))/.test(T), 'type.css: only the three sizes');
   for (const f of ['colors.css', 'layout.css', 'motion.css']) assert.ok(!/font-size\s*:|font-family\s*:|\bfont\s*:/.test(R(D + f)), `${f} sets text; that belongs in type.css`); }
 for (const [p] of C) { assert.ok(!MOTION.test(p), `colors.css has motion (${p})`); assert.ok(!/^(display|position|width|height|padding|margin|grid|flex|gap|inset|top|left|right|bottom)(-|$)/.test(p), `colors.css has layout (${p})`); }
 for (const [p, v] of L) { assert.ok(!MOTION.test(p), `layout.css has motion (${p})`); assert.ok(!COLOR.test(v), `layout.css has a colour (${p}: ${v})`); if (p !== 'font-size') assert.ok(!SKIN.test(p), `layout.css has a look (${p})`); }
@@ -35,7 +35,7 @@ assert.ok(Math.abs(moonPhase(Date.UTC(2026, 11, 24, 1, 28)) - .5) < .03, 'full m
 
 // ---- Behaviour ----
 const shelf = R(D + 'shelf.js'), motion = R(D + 'motion.js');
-assert.ok(/c\[k\] > 0 \? 'wait' : shelf\.unsure\[k\] \? 'unsure' : 'done'/.test(shelf), 'a box that could not be checked never says Done');
+assert.ok(/shelfN\(c, k\) > 0 \? 'wait' : shelf\.unsure\[k\] \? 'unsure' : 'done'/.test(shelf), 'a box that could not be checked never says Done');
 assert.ok(!/api\.(snooze|markDone|send|rx|fax|outbox)/i.test(shelf + motion), 'the look never changes anything');
 assert.ok(/skipTransition/.test(motion) && /safe = el\.closest\('\.nav, \.shelf-tab, \.shelf-box, \.sh-back'\); if \(safe\) safe\.dispatchEvent/.test(motion) && (motion.match(/dispatchEvent/g) || []).length === 1, 'a click during a move is handed on to tabs only, never to a button that does something');
 assert.ok(/shelfSafe\(shelfOn\)/.test(look), 'a drawing that fails never stops the app');

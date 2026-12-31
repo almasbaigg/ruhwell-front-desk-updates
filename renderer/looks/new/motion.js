@@ -30,3 +30,28 @@ document.addEventListener('click', (e) => {
   requestAnimationFrame(() => { const el = document.elementFromPoint(p.x, p.y); if (!el || el === document.documentElement) return; const f = el.closest('textarea, input:not([type=checkbox], [type=radio], [type=file], [type=button], [type=submit])'); if (f) return f.focus();
     const safe = el.closest('.nav, .shelf-tab, .shelf-box, .sh-back'); if (safe) safe.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: p.x, clientY: p.y })); });
 }, true);
+/* Lists that live (3.15): when a row is finished it folds away and the others close up; when one arrives it eases in with a
+   warm glow that fades. Worked out from what the list shows before and after, so no screen has to ask for it, and nothing
+   folds until the app has really taken the row off. The folding row is only a picture: it can't be clicked. */
+(() => {
+  const ROW = '.trow-btn, .em-row, .call-row, .rx-row', keyOf = (el) => el.dataset.id || el.dataset.p || el.dataset.phone || el.dataset.title || '';
+  let switched = 0; document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.seg-toggle, .cat-chip, .fx-chips, .shelf-tab, .nav')) switched = Date.now(); }, true);
+  document.addEventListener('input', () => { switched = Date.now(); }, true);   // searching isn't finishing
+  for (const id of ['tx-list', 'pm-list', 'em-list', 'fx-list', 'ca-due', 'ca-list', 'rx-groups']) {
+    const h = document.getElementById(id); if (!h) continue; let was = null;
+    const read = () => [...h.querySelectorAll(ROW)].filter((r) => !r.classList.contains('row-ghost')).map((el) => ({ el, key: keyOf(el), h: el.offsetHeight }));
+    new MutationObserver((ms) => {
+      if (ms.every((m) => [...m.addedNodes, ...m.removedNodes].every((n) => n.classList && n.classList.contains('row-ghost')))) return;
+      const now = read(), old = was; was = now;
+      if (!old || !old.length || calmMotion.matches || document.hidden || now.length > 150 || Date.now() - switched < 900 || !h.offsetParent) return;
+      const nk = new Set(now.map((r) => r.key)), ok = new Set(old.map((r) => r.key)), gone = old.filter((r) => r.key && !nk.has(r.key)), fresh = now.filter((r) => r.key && !ok.has(r.key));
+      if (gone.length && gone.length <= 2 && !fresh.length) for (const g of gone) {
+        const i = old.indexOf(g), next = old.slice(i + 1).map((x) => now.find((n) => n.key === x.key)).find(Boolean), prev = old.slice(0, i).reverse().map((x) => now.find((n) => n.key === x.key)).find(Boolean);
+        const at = next ? next.el : prev ? prev.el.nextSibling : null, host = next ? next.el.parentNode : prev ? prev.el.parentNode : null; if (!host || !g.h) continue;
+        const c = g.el.cloneNode(true); c.classList.add('row-ghost', 'fold-away'); c.setAttribute('aria-hidden', 'true'); c.inert = true; c.removeAttribute('id'); c.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id')); for (const a of ['data-id', 'data-p', 'data-phone', 'data-title', 'data-key']) c.removeAttribute(a);
+        c.style.setProperty('--h', g.h + 'px'); host.insertBefore(c, at); setTimeout(() => c.remove(), 310);
+      }
+      if (fresh.length && fresh.length <= 2 && ok.size) for (const f of fresh) { f.el.classList.add('just-in'); setTimeout(() => f.el.classList.remove('just-in'), 2200); }
+    }).observe(h, { childList: true, subtree: id === 'rx-groups' || id === 'ca-due' || id === 'ca-list' });
+  }
+})();

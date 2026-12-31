@@ -33,7 +33,7 @@ module.exports = function setup($) {
       const text = await ocr.read(pages);
       const pats = Object.entries(store.patients.all()).map(([key, p]) => ({ key, first: p.first, last: p.last, dob: p.dob }));
       const fd = ocr.found(text);
-      const meta = { category: ocr.categorize(text, f.from), suggest: ocr.suggest(text, pats), found: fd.name || fd.dob ? { name: fd.name, dob: fd.dob } : null, senderName: fd.sender || null, sentAt: fd.sentAt || null, ocrAt: new Date().toISOString(), ocrV: 2 };
+      const meta = { category: ocr.categorize(text, f.from), suggest: ocr.suggest(text, pats), found: fd.name || fd.dob ? { name: fd.name, dob: fd.dob } : null, senderName: fd.sender || null, sentAt: fd.sentAt || null, ocrAt: new Date().toISOString(), ocrV: 3 };
       faxes.setMeta(String(id), meta); return meta;
     } catch (e) { faxes.setMeta(String(id), { ocrAt: new Date().toISOString(), ocrError: String(e.message || e).slice(0, 80), category: 'Unreadable' }); return null; }
   });

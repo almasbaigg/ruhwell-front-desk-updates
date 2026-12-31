@@ -52,7 +52,7 @@ function groups(rx, portal) {
     ...count(c.awaiting, 'visit awaiting billing', 'visits awaiting billing', 'Finish the encounter so the biller can bill it', 'amber', 'todo', 'awaiting'),
     ...(c.unposted > 0 ? [{ urg: (rx.payments || []).some((p) => p.at && hoursSince(p.at) >= 7 * 24) ? 'red' : 'amber', icon: I.check, title: `${c.unposted} payment${c.unposted > 1 ? 's' : ''} to post`,
       sub: `Card charged, not applied to a visit yet${(rx.payments || []).length ? ` · oldest ${waitLabel(rx.payments.reduce((a, p) => (p.at && p.at < a ? p.at : a), new Date().toISOString()))} ago` : ''}`, open: 'billing', key: `todo:unposted:${c.unposted}`, doneHere: true }] : []),
-    ...flags.map((f) => ({ urg: 'amber', icon: I.check, title: f.patient, tag: 'Review payment', sub: `Charged twice in 2 days: ${f.payments.map((p) => '$' + p.amount).join(' + ')} (${f.payments.map((p) => p.date).join(', ')})`, open: 'billing', key: `flag:${f.patient}:${f.payments.map((p) => p.amount + '@' + p.date).join(',')}`, doneHere: true })),
+    ...flags.map((f) => ({ urg: 'amber', icon: I.check, title: f.patient, tag: 'Review payment', pay: true, sub: payWords(f), open: 'billing', key: `flag:${f.patient}:${f.payments.map((p) => p.amount + '@' + p.date).join(',')}`, doneHere: true })),
   ];
   const live = (l) => l.filter((r) => !(r.key && rxSnoozed[r.key]));
   const sort = (l) => live(l).sort((a, b) => RANK[a.urg] - RANK[b.urg] || (b.wait ? hoursSince(b.wait) : 0) - (a.wait ? hoursSince(a.wait) : 0));
@@ -63,6 +63,12 @@ function groups(rx, portal) {
   ];
 }
 
+// Two charges close together: "Charged twice" only when the amounts match; a small one plus a full one can be normal.
+function payWords(f) {
+  const P = f.payments || [], same = P.length > 1 && P.every((p) => Number(p.amount) === Number(P[0].amount)), d = (x) => String(x || '').replace(/\/\d{4}$/, ''), days = [...new Set(P.map((p) => d(p.date)).filter(Boolean))], when = days.length ? ` on ${days.join(' and ')}` : '';
+  return same ? `Charged twice${when}: ${P.map((p) => '$' + p.amount).join(' + ')}` : `${P.length} charges${when}: ${P.map((p) => '$' + p.amount).join(' + ')}`;
+}
+let rxPayOpen = false;   // the payments to look at are folded under one line
 function rxRowHTML(r, id) {
   return `<div class="rx-row u-${r.urg}" data-title="${esc(String(r.title || '').toLowerCase())}"><span class="ic">${r.icon}</span>
     <div class="body"><p class="t"><span${peekAttr(recByName(r.title))}>${esc(r.title)}</span>${r.tag ? `<span class="pill ${r.urg === 'red' ? 'red' : r.urg === 'amber' ? 'amber' : ''}">${esc(r.tag)}</span>` : ''}${r.c2 ? '<span class="pill c2">Schedule II · needs Dr. Baig, see patient first</span>' : ''}</p><p class="d">${esc(r.sub)}</p></div>
@@ -83,16 +89,19 @@ function renderWork(rx, portal) {
   const hblock = (label, list, total) => total ? `<p class="hist-label">${label} <span class="muted">${total}</span></p>` + list.map((i, k) => `<div class="hist-row"><b><i class="hist-n">${k + 1}</i>${esc(i.patient || 'Patient')}</b><span>${esc([i.med, i.pharmacy, i.detail].filter(Boolean).join(' · ').slice(0, 120))}</span></div>`).join('') : '';
   const histHTML = (c.sent || c.voided) ? `<details class="history rx-hist-inline"><summary><span>Sent &amp; voided</span><em>${c.sent || 0} sent · ${c.voided || 0} voided</em></summary><div class="hist-body">${hblock('Sent', sentL, c.sent) + hblock('Voided', voidedL, c.voided)}</div></details>` : '';
   $('rx-sub').textContent = `${all.length ? all.length + ' need you' : 'All caught up'} · updated ${minsAgo(rx.at)}`;
+  const rows = (l) => l.map((r) => { if (r.done || r.doneHere) done.push(r.done || rxDoneHere(r.key)); return rxRowHTML(r, done.length - 1); }).join('');
+  const payFold = (l) => (l.length < 3 ? rows(l) : `<details class="rx-fold"${rxPayOpen ? ' open' : ''}><summary><span>${l.length} payments to review</span><em>${esc(l.slice(0, 3).map((r) => String(r.title).split(',')[0]).join(', '))}${l.length > 3 ? '…' : ''}</em>${I.down}</summary><div class="list">${rows(l)}</div></details>`);
   $('rx-groups').innerHTML = gs.map((g) => {
     const red = g.rows.filter((r) => r.urg === 'red').length;
     const head = `<div class="group-title"><h2>${g.label}</h2>${g.rows.length ? `<span class="gcount ${red ? 'red' : 'amber'}">${g.rows.length}</span>` : `<span class="gclear">${I.check}All clear</span>`}${g.info ? `<em>${esc(g.info)}</em>` : ''}</div>`;
-    return `<section class="rx-group">${head}${g.rows.length ? `<div class="list">${g.rows.map((r) => { if (r.done || r.doneHere) done.push(r.done || rxDoneHere(r.key)); return rxRowHTML(r, done.length - 1); }).join('')}</div>` : ''}${g.key === 'rx' ? histHTML : ''}</section>`;
+    return `<section class="rx-group g-${g.key}${g.rows.length ? '' : ' clear'}${g.rows.length > 2 && g.rows.length === Math.max(...gs.map((x) => x.rows.length)) ? ' most' : ''}">${head}${g.rows.length ? `<div class="list">${rows(g.rows.filter((r) => !r.pay))}${payFold(g.rows.filter((r) => r.pay))}</div>` : ''}${g.key === 'rx' ? histHTML : ''}</section>`;
   }).join('');
   $('rx-groups').querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => window.api.openRxnt(b.dataset.open)));
   $('rx-groups').querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => { b.disabled = true; b.closest('.rx-row').classList.add('leaving'); const r = await done[+b.dataset.done]().catch(() => ({ error: true })); toast(r && r.error ? "Couldn't mark that done." : b.title.startsWith('Dismiss') ? 'Dismissed here. Still open in RxNT.' : 'Marked done', null, r && r.error ? 'bad' : 'ok'); setTimeout(loadRx, 280); }));
+  const pf = $('rx-groups').querySelector('.rx-fold'); if (pf) pf.addEventListener('toggle', () => { rxPayOpen = pf.open; });
   $('rx-history').classList.add('hidden');   // now inside the Prescriptions group
 }
 $('rx-open').onclick = () => window.api.openRxnt();
 
 // Opened from Today: scroll to that row and flash it.
-function focusRx(title) { const t = String(title || '').toLowerCase(); let n = 0; const iv = setInterval(() => { const r = [...document.querySelectorAll('#rx-groups .rx-row')].find((x) => x.dataset.title === t); if (r || ++n > 30) { clearInterval(iv); if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } } }, 150); }
+function focusRx(title) { const t = String(title || '').toLowerCase(); let n = 0; const iv = setInterval(() => { const r = [...document.querySelectorAll('#rx-groups .rx-row')].find((x) => x.dataset.title === t); if (r || ++n > 30) { clearInterval(iv); if (r) { const fo = r.closest('.rx-fold'); if (fo) fo.open = true; r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } } }, 150); }

@@ -42,7 +42,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, sele
 .search-box input { border-radius: 999px !important; }
 ::placeholder { font-style: normal !important; }
 /* Segmented controls (Texts | Portal, view switches): iOS style */
-.ln-switch, .seg-toggle, .msg-switch, .comm-filter { border: 0 !important; box-shadow: none !important; border-radius: 10px !important; }
+.ln-switch, .seg-toggle, .comm-filter { border: 0 !important; box-shadow: none !important; border-radius: 10px !important; }
 .ln-switch button.on, .seg-thumb, .comm-filter .on { background: #fff !important; color: var(--ink) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 0 0 .5px rgba(0, 0, 0, .04) !important; border-radius: 8px !important; }
 /* Pills, chips and tags: quiet text on a faint fill */
 .pill, .cat-chip, .tpl-chip, .file-chip, .st-tag { box-shadow: none !important; border-color: transparent !important; }

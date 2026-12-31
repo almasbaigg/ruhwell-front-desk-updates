@@ -10,7 +10,7 @@ document.addEventListener('click', (e) => {
   // A hidden button pressed by code (e.g. the clock's Stop pressing the old timer's Stop) is not what you clicked.
   if (!e.isTrusted || !b.getClientRects().length) return;
   // Moving around (sections, tabs, rows, days) isn't an action, even when opening a screen starts a quiet check.
-  if (b.closest('.nav, nav, .seg-toggle, .msg-switch, .ln-switch, .trow-btn, .ln-item, .ln-head, .ln-more, .lane-chip, .cat-chip, .pt-fold, .daynav, .week-strip, [data-view], .menu .grp, .lni-more, .row-more, .pane-back') || b.matches('[data-view], .trow-btn')) { FB.btn = null; return; }
+  if (b.closest('.nav, nav, .seg-toggle, .ln-switch, .trow-btn, .ln-item, .ln-head, .ln-more, .lane-chip, .cat-chip, .pt-fold, .daynav, .week-strip, [data-view], .menu .grp, .lni-more, .row-more, .pane-back') || b.matches('[data-view], .trow-btn')) { FB.btn = null; return; }
   FB.btn = b; FB.at = Date.now(); FB.label = (b.textContent || '').replace(/\s+/g, ' ').trim();
 }, true);
 // Enter in a form presses its main button.
@@ -140,16 +140,10 @@ window.addEventListener('load', () => { try { paintJobs(); } catch {} });
 function heartbeat(el) { if (!el) return; el.classList.remove('beat'); void el.getBoundingClientRect(); el.classList.add('beat'); setTimeout(() => el.classList.remove('beat'), 1100); }
 // Back from Later: Today refreshes, the returning cards beat twice with their "Back" tag, the Today count beats once.
 if (window.api.onBackFromLater) window.api.onBackFromLater(() => { window.beatWokeAt = Date.now(); try { if (view === 'today') { laneForce = true; loadToday(); } else refreshTodayBadge(); } catch {} setTimeout(() => heartbeat($('nb-today')), 600); });
-// The pill has one fixed place for the whole app (Almas, Dec 2): the top-right corner — on Windows just left of the
-// window buttons, on Mac at the far right. Pages keep their own buttons below it. Cards and the jobs list open under it.
-function dockPill() { const pill = $('act-pill'); if (pill && pill.parentElement !== $('shell')) $('shell').prepend(pill); if (pill) pill.classList.remove('docked'); requestAnimationFrame(placeUnderPill); }
-function placeUnderPill() {
-  const r = $('act-pill').getBoundingClientRect(), right = Math.max(12, innerWidth - r.right), top = r.bottom + 8;
-  for (const el of [$('ap-cards'), $('jobs-pane')]) if (el) { el.style.setProperty('top', top + 'px', 'important'); el.style.setProperty('right', right + 'px', 'important'); }
-}
-addEventListener('load', () => { const go1 = go; go = function (...a) { const r = go1(...a); dockPill(); return r; }; dockPill(); });
-addEventListener('resize', () => requestAnimationFrame(placeUnderPill));
-new MutationObserver(() => { if ($('jobs-pane')) placeUnderPill(); }).observe(document.body, { childList: true });
+// The status line lives at the foot of the sidebar (Almas, Dec 31). Its list opens just above it.
+function placeJobs() { const p = $('jobs-pane'), a = $('act-pill'); if (!p || !a) return; const r = a.getBoundingClientRect(); p.style.left = Math.max(8, r.left) + 'px'; p.style.bottom = innerHeight - r.top + 8 + 'px'; }
+addEventListener('resize', placeJobs);
+new MutationObserver(() => { if ($('jobs-pane')) placeJobs(); }).observe(document.body, { childList: true });
 
 // Press feel for everything you can click: a soft shrink while held, a spring back on release.
 { const PRESSABLE = 'button, .btn, [role="button"], .ln-item, .pt-row, .nav, .trow-btn, .call-row, .cat-chip, .lp-row';
@@ -172,9 +166,12 @@ document.addEventListener('click', (e) => {
 
 // Switching a view mode (Day/Week, To Do/All/Sent…, Texts/Portal, filter chips): the content glides in instead of jumping.
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('.seg-toggle button, .comm-filter button, .cat-chip, .msg-switch button, #view-visits header button');
+  const b = e.target.closest('.seg-toggle button, .comm-filter button, .cat-chip, #view-visits header button');
   if (!b || b.dataset.f === 'later' || ['day-changes', 'refresh', 'day-pick'].includes(b.id)) return;   // menus and refresh: the menu moves, not the page
   if (b.classList.contains('on') || b.classList.contains('active') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // the tab already shown, or Reduce Motion: nothing moves (3.9.6)
+  // From the side you're heading to: a tab further right brings its list in from the right.
+  const sib = [...b.parentElement.children], was = sib.findIndex((x) => x !== b && (x.classList.contains('on') || x.classList.contains('active'))), left = was > sib.indexOf(b);
+  document.documentElement.toggleAttribute('data-swap-left', left);
   setTimeout(() => { const v = document.querySelector('.view:not(.hidden)'); if (!v) return;
     v.querySelectorAll(':scope > :not(header)').forEach((x) => { x.classList.remove('swap-in'); void x.offsetWidth; x.classList.add('swap-in'); setTimeout(() => x.classList.remove('swap-in'), 320); }); }, 0);
 }, true);

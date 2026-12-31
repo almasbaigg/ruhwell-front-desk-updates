@@ -8,7 +8,7 @@ const js = require('./src-of').allJs().map((f) => read('renderer/js/' + f)).join
 // Lanes in a fixed order; lane counts drive the sidebar badges (and the sync's numbers only when Today's are stale).
 const order = [...today.matchAll(/\{ k: '(\w+)', name: '/g)].map((m) => m[1]);
 assert.deepStrictEqual(order, ['calls', 'texts', 'faxes', 'emails', 'rxnt']);
-assert.ok(/for \(const L of LANES_ALL\) navBadge\(LANE_BADGE\[L\.k\], counts\[L\.k\]\)/.test(today), 'lane counts set the badges');
+assert.ok(/function laneBadges\(c\) \{ for \(const L of LANES_ALL\) navBadge\(LANE_BADGE\[L\.k\], L\.k === 'texts' \? c\.textsOnly : c\[L\.k\]\); navBadge\('nb-portal', c\.portal\)/.test(today) && /laneBadges\(counts\)/.test(today), 'lane counts set the badges; Texts and Portal apart (3.15)');
 assert.ok(/laneCounts\.at < 5 \* 60000/.test(shell), 'sidebar keeps Today\'s numbers while fresh');
 
 // Never counted: spam, done/answered, outgoing. Texts need a reply, calls are due, faxes are new (not spam/done).

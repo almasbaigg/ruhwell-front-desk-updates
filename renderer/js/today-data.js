@@ -119,10 +119,11 @@ async function gatherToday(seq) {
   // Duplicate-charge flags (same as the RxNT page's Billing list).
   for (const f of rx.flags || []) { const old = `flag:${f.patient}:${f.payments.map((p) => p.amount + '@' + p.date).join(',')}`, k = 'flag:' + hk(old);
     if (snoozed[old] && !snoozed[k]) { snoozed[k] = snoozed[old]; window.api.snooze(k, snoozed[old]); window.api.snooze(old, 0); } f._k = k; }
-  for (const f of rx.flags || []) items.push({ key: f._k, lane: 'rxnt', doneHere: true, urg: 'amber', sec: 'rx', at: new Date().toISOString(), kind: 'rx', icon: I.check, title: f.patient, tag: 'Review payment',
-    sub: `Charged twice in 2 days: ${f.payments.map((p) => '$' + p.amount).join(' + ')}`, action: ['Open in RxNT', () => window.api.openRxnt('billing'), 'link'], open: (it) => { go('rx'); focusRx(it.title); } });
+  for (const f of rx.flags || []) items.push({ key: f._k, lane: 'rxnt', doneHere: true, urg: 'amber', sec: 'rx', at: f.at || new Date().toISOString(), aged: !!f.at, kind: 'rx', icon: I.check, title: f.patient, tag: 'Review payment',
+    sub: payWords(f), action: ['Open in RxNT', () => window.api.openRxnt('billing'), 'link'], open: (it) => { go('rx'); focusRx(it.title); } });
   // RxNT To-Do, only the critical ones and only when there's something
   const rc = rx.counts || {};
+  const oldestPay = (rx.payments || []).map((p) => p.at).filter(Boolean).sort()[0] || null;
   const TODO = [['labs', 'lab result to review', 'lab results to review', 'red', 'RxNT To-Do'], ['unsigned', 'encounter to sign', 'encounters to sign', 'red', 'RxNT To-Do'],
     ['documents', 'document to review', 'documents to review', 'amber', 'RxNT To-Do'], ['referrals', 'referral', 'referrals', 'amber', 'RxNT To-Do'], ['tasks', 'patient task', 'patient tasks', 'amber', 'RxNT To-Do'],
     ['awaiting', 'visit awaiting billing', 'visits awaiting billing', 'amber', 'Billing'], ['unposted', 'payment to post', 'payments to post', 'amber', 'Billing']];
@@ -161,7 +162,7 @@ async function gatherToday(seq) {
   }
   for (const [k, one, many, lvl, tag] of TODO) {
     if (k === 'unsigned' && unsigned.length) continue;   // listed one by one above
-    if (rc[k] > 0) items.push({ key: `todo:${k}:${rc[k]}`, lane: 'rxnt', doneHere: true, urg: lvl, sec: 'rx', at: new Date().toISOString(), kind: 'rx', icon: I.check, title: `${rc[k]} ${rc[k] > 1 ? many : one}`, tag,
+    if (rc[k] > 0) items.push({ key: `todo:${k}:${rc[k]}`, lane: 'rxnt', doneHere: true, urg: lvl, sec: 'rx', at: (k === 'unposted' && oldestPay) || new Date().toISOString(), aged: k === 'unposted' && !!oldestPay, noAge: !(k === 'unposted' && oldestPay), kind: 'rx', icon: I.check, title: `${rc[k]} ${rc[k] > 1 ? many : one}`, tag,
       sub: { awaiting: 'Finish the encounter so the biller can bill it', unposted: 'Card charged, not applied to a visit yet' }[k] || 'Waiting in RxNT', action: ['Open in RxNT', () => window.api.openRxnt(tag === 'Billing' ? (k === 'awaiting' ? 'todo' : 'billing') : 'todo'), 'link'], open: (it) => { go('rx'); focusRx(it.title); } });
   }
   // Schedule changes that call for a message
@@ -256,7 +257,7 @@ async function openCheckout() {
   const unsure = (ob || []).filter((x) => x.status === 'uncertain').length, sched = (ob || []).filter((x) => x.status === 'scheduled').length;
   // A send to check has its own line; it isn't counted again under Messages or Emails (3.9.9).
   const unsureIn = (lane) => d.items.filter((i) => i.unsure && i.lane === lane).length;
-  const rows = [['Calls to return', c.calls, 'calls'], ['Messages', Math.max(0, c.textsOnly - unsureIn('texts')), 'texts'], ['Portal messages', c.portal, 'portal'], ['Faxes', c.faxes, 'faxes'], ['Emails', Math.max(0, c.emails - unsureIn('emails')), 'emails'], ['RxNT tasks', c.rxnt, 'rx'],
+  const rows = [['Calls to return', c.calls, 'calls'], ['Texts', Math.max(0, c.textsOnly - unsureIn('texts')), 'texts'], ['Portal messages', c.portal, 'portal'], ['Faxes', c.faxes, 'faxes'], ['Emails', Math.max(0, c.emails - unsureIn('emails')), 'emails'], ['RxNT tasks', c.rxnt, 'rx'],
     ['Schedule changes', d.items.filter((i) => i.lane === 'day' && i.sec !== 'fix').length, 'visits']].filter(([, n]) => n);
   const stl = staleSources(todaySync);
   // Never "All done" while an account hasn't finished its check (3.9.9: Gmail's first check counted as done).

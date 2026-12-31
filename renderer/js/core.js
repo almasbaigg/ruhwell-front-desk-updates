@@ -77,11 +77,16 @@ function toast(msg, undo, tone) {
   if (typeof fbCard === 'function') return fbCard(String(msg), { undo, tone });
 }
 // Windows open with a spring and close by shrinking and fading (instant with Reduce Motion).
-function openModal(html) { clearTimeout(closeModal.t); $('overlay').classList.remove('ov-closing'); $('modal').innerHTML = html; $('modal').style.animation = 'none'; void $('modal').offsetWidth; $('modal').style.animation = ''; $('overlay').classList.remove('hidden'); }
+function openModal(html) { const M = $('modal'), o = $('overlay'), was = !o.classList.contains('hidden') && !o.classList.contains('ov-closing'); clearTimeout(closeModal.t); o.classList.remove('ov-closing'); M.innerHTML = html; o.classList.remove('hidden');
+  M.classList.remove('m-open', 'm-swap'); aimModal(M, was); void M.offsetWidth; M.classList.add(was ? 'm-swap' : 'm-open'); }
+// Where the last press was: a window grows out of it and folds back into it (movement in looks/new/motion.css).
+let pressAt = null;
+document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#overlay, .pick-pop, .sub-overlay, .ask-overlay')) return; const b = e.target.closest && e.target.closest('button, .btn, a, [role=button], .ev, .item') || null; if (!b) return; const r = b.getBoundingClientRect(); pressAt = { x: r.left + r.width / 2, y: r.top + r.height / 2, at: Date.now() }; }, true);
+function aimModal(M, keep) { if (keep) return; const r = M.getBoundingClientRect(), p = pressAt && Date.now() - pressAt.at < 2500 ? pressAt : null, x = p ? p.x - (r.left + r.width / 2) : 0, y = p ? p.y - (r.top + r.height / 2) : 24; M.style.setProperty('--dx', Math.round(x) + 'px'); M.style.setProperty('--dy', Math.round(y) + 'px'); M.style.setProperty('--ds', p ? '.16' : '.94'); }
 function closeModal() {
   const o = $('overlay'); if (o.classList.contains('hidden')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { o.classList.add('hidden'); return; }
-  o.classList.add('ov-closing'); clearTimeout(closeModal.t); closeModal.t = setTimeout(() => { o.classList.add('hidden'); o.classList.remove('ov-closing'); }, 190);
+  $('modal').classList.remove('m-open', 'm-swap'); o.classList.add('ov-closing'); clearTimeout(closeModal.t); closeModal.t = setTimeout(() => { o.classList.add('hidden'); o.classList.remove('ov-closing'); }, 210);
 }
 const modalLocked = () => !!$('modal').querySelector('.ring.counting, .send-list.live, .em-compose') || !!document.querySelector('.sub-overlay, .ec-prev-wrap');
 $('overlay').addEventListener('mousedown', (e) => { if (e.target === $('overlay') && !modalLocked()) closeModal(); });

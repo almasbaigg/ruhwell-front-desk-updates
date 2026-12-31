@@ -262,7 +262,7 @@ function renderWeek() {
   const HH = inferHours();
   let lo = Math.min(HH.start, 9 * 60), hi = Math.max(HH.end, 17 * 60);
   days.forEach((d) => { const w = weekData[d]; if (!w) return; [...(w.items || []), ...(w.blocks || [])].forEach((x) => { const a = minsOf(x.start), z = minsOf(x.end); if (isFinite(a)) { lo = Math.min(lo, a); hi = Math.max(hi, (isFinite(z) ? z : a) + 20); } }); });
-  const h0 = Math.floor(lo / 60), h1 = Math.min(24, Math.ceil(hi / 60)), PX = 52, top = (m) => ((m - h0 * 60) / 60) * PX, H = (h1 - h0) * PX;
+  const h0 = Math.floor(lo / 60), h1 = Math.min(24, Math.ceil(hi / 60)), PX = Math.max(52, Math.min(96, Math.floor((innerHeight - 260) / (h1 - h0)))), top = (m) => ((m - h0 * 60) / 60) * PX, H = (h1 - h0) * PX;
   const off = (d) => { const w = weekData[d]; return (w && w.closed) || !HH.days.includes(parseYmd(d).getDay()); };
   let head = '<div class="wk-head"><div></div>';
   days.forEach((d) => {

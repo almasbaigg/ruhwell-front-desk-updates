@@ -21,8 +21,8 @@
   --e3: 0 3px 8px rgba(60, 60, 67, .07), 0 22px 54px rgba(60, 60, 67, .18);
   --page: #f6f2ec;
   --ivory: #f6f2ec;
-  --porcelain: #ffffff;
-  --card: #ffffff;
+  --porcelain: #faf7ef;
+  --card: #faf7ef;
   --card-edge: rgba(70, 52, 30, .08);
   --ink: #1f2a29;
   --ink-2: #3b4746;
@@ -38,10 +38,10 @@
   --teal-hi: #0b6e6f;
   --teal-deep: #00444a;
   --teal-ink: #00444a;
-  --teal-50: #eaf3f2;
+  --teal-50: #ecf2e7;
   --teal-100: #d6e9e7;
   --teal-200: #b6d4d1;
-  --teal-bg: #eaf3f2;
+  --teal-bg: #ecf2e7;
   --terra: #e4926e;
   --terra-ink: #b4502c;
   --terra-50: #fcefe8;
@@ -70,7 +70,7 @@
   --st-booked: #a8572f;
   --st-booked-bg: #fcefe7;
   --st-conf: #005758;
-  --st-conf-bg: #e6f1f0;
+  --st-conf-bg: #e9efe4;
   --st-notin: #6c7470;
   --st-notin-bg: #f0eeea;
   --st-cancel: #b4432f;

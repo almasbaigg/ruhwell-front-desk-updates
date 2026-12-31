@@ -3,7 +3,7 @@
    low (.shelf-rest), and everything is off with Reduce Motion. */
 html[data-look="new"] {
   & .shelf { transition: height .5s cubic-bezier(.22, .8, .24, 1), background-color 1.6s ease; view-transition-name: shelf; }
-  & .sidebar { view-transition-name: side; transition: background-color 1.6s ease; } & .sidepad { view-transition-name: pad; } & .act-pill { view-transition-name: pill; }
+  & .sidebar { view-transition-name: side; transition: background-color 1.6s ease; } & .sidepad { view-transition-name: pad; } 
   & .vt-opener { view-transition-name: opener; }
   & :is(.sky, .hill-a, .hill-b) { transition: fill 1.6s ease, opacity 1.6s ease; }
   & .sh-obj { transition: opacity .6s ease; } & .sh-obj.land svg { animation: nl-land .75s cubic-bezier(.4, 0, .3, 1) .35s backwards; transform-origin: 50% 100%; }
@@ -12,7 +12,7 @@ html[data-look="new"] {
   & .sh-tabs.hop > :nth-child(2) { animation-delay: .03s; } & .sh-tabs.hop > :nth-child(3) { animation-delay: .07s; } & .sh-tabs.hop > :nth-child(4) { animation-delay: .11s; } & .sh-tabs.hop > :nth-child(5) { animation-delay: .15s; } & .sh-tabs.hop > :nth-child(6) { animation-delay: .19s; }
   & .shelf-box { transition: transform .2s cubic-bezier(.22, .8, .24, 1), background-color .4s ease; } & .shelf-box:hover { transform: translateY(-5px); } & .shelf-box:active { transform: scale(.97); }
   & .shelf-box svg { transition: transform .3s cubic-bezier(.22, .8, .24, 1); } & .shelf-box:hover svg { transform: translateY(-2px) rotate(-2.5deg) scale(1.05); }
-  & .shelf-tab { transition: background-color .25s ease; } & .shelf-tab svg { transition: transform .25s cubic-bezier(.22, .8, .24, 1); } & .shelf-tab:hover svg { transform: translateY(-3px); }
+  & .shelf-tab { transition: color .24s ease, background-color .24s ease; } & .st-ic, & .shelf-tab i { transition: background-color .24s ease, color .24s ease; } & .sh-ink { transition: transform .32s cubic-bezier(.22, .8, .24, 1), width .32s cubic-bezier(.22, .8, .24, 1), opacity .2s ease; } & .sh-ink.still { transition: none; } & .shelf-tab svg { transition: transform .25s cubic-bezier(.22, .8, .24, 1); } & .shelf-tab:hover svg { transform: translateY(-3px); }
   & .tick { animation: nl-tick .35s cubic-bezier(.22, .8, .24, 1); }
   & #view-today.entering :is(#today-next, .board, .shelf-box) { animation: nl-rise .45s cubic-bezier(.22, .8, .24, 1) backwards; }
   & #view-today.entering .board { animation-delay: .04s; } & #view-today.entering .shelf-box:nth-child(1) { animation-delay: .06s; } & #view-today.entering .shelf-box:nth-child(2) { animation-delay: .1s; } & #view-today.entering .shelf-box:nth-child(3) { animation-delay: .14s; } & #view-today.entering .shelf-box:nth-child(4) { animation-delay: .18s; } & #view-today.entering .shelf-box:nth-child(5) { animation-delay: .22s; }
@@ -51,7 +51,51 @@ html[data-look="new"]::view-transition-new(root) { animation: nl-in .38s cubic-b
 html[data-look="new"] .peek { transform: translateX(102%); transition: transform .22s cubic-bezier(.22, .8, .24, 1); }
 html[data-look="new"] .peek.open { transform: none; }
 
+/* 3.15 · more life. Windows grow out of the button that opened them and fold back into it. No bounce. */
+html[data-look="new"] {
+  & #overlay:not(.hidden):not(.ov-closing) { animation: nl-in-soft .2s ease both; } & #overlay.ov-closing { animation: nl-out .2s ease both !important; }
+  & #overlay:not(.ov-closing) #modal { animation: none; } & #overlay:not(.hidden):not(.ov-closing) #modal.m-open { animation: nl-window .34s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 50%; } & #overlay:not(.hidden):not(.ov-closing) #modal.m-swap { animation: nl-in-soft .2s ease both; } & #overlay.ov-closing #modal { animation: nl-window-out .2s cubic-bezier(.5, 0, .8, .4) both !important; }
+  & .sub-overlay { animation: nl-in-soft .18s ease both; } & .sub-modal, & .ec-prev { animation: nl-rise .26s cubic-bezier(.2, .8, .2, 1) both; }
+  & .pick-pop { transform-origin: 50% 0; animation: nl-unroll .18s cubic-bezier(.2, .8, .2, 1) both; } & .pick-pop.up { transform-origin: 50% 100%; } & .pick-pop.gone { animation: nl-out .13s ease both; } & .pick-pop button { transition: background-color .12s ease; }
+  & .need-line { animation: nl-drop .3s cubic-bezier(.2, .8, .2, 1) both; }
+
+  /* Lists: the side you're heading to is where the new list comes from */
+  & .swap-in { animation: nl-from-right .28s cubic-bezier(.2, .8, .2, 1) both !important; } &[data-swap-left] .swap-in { animation-name: nl-from-left !important; }
+  & :is(.trow-btn, .prow, .call-row, .em-row, .rx-row, .trk-row, .item, .ns-then button, .pt-row, .btn, .nav, .cat-chip) { transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+  & :is(.trow-btn, .prow, .em-row, .ns-then button, .pt-row):hover { transform: translateX(2px); } & :is(.trow-btn, .em-row) :is(.avatar, .em-av) { transition: transform .2s cubic-bezier(.2, .8, .2, 1); } & :is(.trow-btn, .em-row):hover :is(.avatar, .em-av) { transform: scale(1.06); } & .btn.primary:hover svg { transform: translateX(2px); } & .btn svg { transition: transform .18s ease; }
+  & .rx-fold > summary svg { transition: transform .2s ease; } & .rx-fold[open] > summary svg { transform: rotate(180deg); }
+  & .fold-away { overflow: hidden; pointer-events: none; animation: nl-fold .3s cubic-bezier(.4, 0, .2, 1) both !important; }
+  & .just-in { animation: nl-arrive .45s cubic-bezier(.2, .8, .2, 1) both; transition: background-color 1.6s ease .4s !important; }
+  & .next-strip.leaving { animation: nl-next-out .22s ease both; } & #today-next .next-strip:not(.leaving) .ns-w { animation: nl-rise .3s cubic-bezier(.2, .8, .2, 1) both; }
+
+  /* The right panel */
+  & .sidepad .cl-item .txt { transition: color .3s ease; } & .sidepad .cl-item.inked { animation: nl-ink .5s ease both; } & .pad-plant .sway { transform-origin: 50% 80%; } & .pad-plant.grow .newest { transform-origin: 50% 60%; animation: nl-leaf .7s cubic-bezier(.2, .8, .2, 1) both; }
+  & .notes.turn { transform-origin: 50% 0; animation: nl-turn .4s cubic-bezier(.3, .7, .2, 1) both; } & .notes.turn-back { transform-origin: 50% 0; animation: nl-turn-back .4s cubic-bezier(.3, .7, .2, 1) both; }
+
+  /* Quiet life */
+  & #jobs-dot .status-line.busy .dot { animation: nl-breath 1.6s ease-in-out infinite alternate; } & #jobs-dot .status-line .dot { transition: background-color .8s ease; } & .vm-wave i { transition: transform .09s linear; } & .glow { animation: nl-glow 3.6s ease-in-out infinite alternate; }
+  & .empty-art svg { animation: nl-rise .5s cubic-bezier(.2, .8, .2, 1) both; } & .empty-art .sway { animation-duration: 4.2s; } & .pt-now i { transition: transform 1s ease; } & .pt-row.next.soon { animation: nl-soon 2.4s ease-in-out infinite alternate; }
+  & .w-stars circle:nth-child(2n) { animation: nl-twinkle 2.6s ease-in-out infinite alternate; } & .sh-obj.on:hover svg { transform: rotate(-2deg) scale(1.03); } & .sh-obj svg { transition: transform .35s cubic-bezier(.2, .8, .2, 1); transform-origin: 50% 100%; }
+}
+html[data-look="new"].shelf-rest :is(.pad-plant *, .empty-art *, .pt-row.soon, #jobs-dot .dot) { animation-play-state: paused !important; }
+@keyframes nl-in-soft { from { opacity: 0; } }
+@keyframes nl-window { from { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 24px)) scale(var(--ds, .94)); } 45% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes nl-window-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 24px)) scale(var(--ds, .94)); } }
+@keyframes nl-unroll { from { opacity: 0; transform: scaleY(.7); } }
+@keyframes nl-from-right { from { opacity: 0; transform: translateX(26px); } }
+@keyframes nl-from-left { from { opacity: 0; transform: translateX(-26px); } }
+@keyframes nl-fold { 0% { max-height: var(--h, 90px); opacity: 1; } 45% { max-height: var(--h, 90px); opacity: 0; transform: translateX(28px); } 100% { max-height: 0; min-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; border-width: 0; opacity: 0; transform: translateX(28px); } }
+@keyframes nl-arrive { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes nl-next-out { to { opacity: 0; transform: translateX(24px); } }
+@keyframes nl-ink { from { opacity: .4; } }
+@keyframes nl-leaf { from { opacity: 0; transform: scale(.2); } }
+@keyframes nl-turn { from { opacity: .2; transform: perspective(700px) rotateX(-32deg); } }
+@keyframes nl-turn-back { from { opacity: .2; transform: perspective(700px) rotateX(18deg) translateY(6px); } }
+@keyframes nl-breath { from { transform: scale(.8); opacity: .55; } to { transform: scale(1.25); opacity: 1; } }
+@keyframes nl-glow { from { opacity: .3; } to { opacity: .6; } }
+@keyframes nl-soon { to { opacity: .72; } }
+
 @media (prefers-reduced-motion: reduce) {
-  html[data-look="new"] :is(.shelf, .shelf *, .shelf-box, .shelf-box *, .sidebar, .convo.swap > *, .peek, #view-today.entering *) { animation: none !important; transition: none !important; }
+  html[data-look="new"] :is(.shelf, .shelf *, .shelf-box, .shelf-box *, .sidebar, .convo.swap > *, .peek, #view-today.entering *, #overlay, #modal, .sub-overlay, .sub-modal, .pick-pop, .need-line, .swap-in, .fold-away, .just-in, .next-strip, .next-strip *, .sidepad, .sidepad *, .empty-art *, .pt-row, .trow-btn, .em-row, #jobs-dot .dot) { animation: none !important; transition: none !important; }
   html[data-look="new"]::view-transition-group(*), html[data-look="new"]::view-transition-old(*), html[data-look="new"]::view-transition-new(*) { animation: none !important; }
 }

@@ -189,8 +189,7 @@ function go(v) {
   // Lists slide in one after another when a screen opens (skipped with Reduce Motion).
   try { const el = document.getElementById('view-' + v); if (el) { el.classList.remove('entering'); void el.offsetWidth; el.classList.add('entering'); clearTimeout(go._en); go._en = setTimeout(() => el.classList.remove('entering'), 900); } } catch {}
   if (v === 'visits' || v === 'calendar') schedMode = v;
-  const navKey = v === 'visits' || v === 'calendar' ? 'schedule' : v === 'portal' ? 'texts' : v;   // Messages = Texts + Patient Portal
-  paintMsgSwitch(v);
+  const navKey = v === 'visits' || v === 'calendar' ? 'schedule' : v;
   if (v !== 'chat' && window.api.chatViewing) window.api.chatViewing(false);
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === navKey));
   document.querySelectorAll('.sched-toggle button').forEach((b) => b.classList.toggle('on', b.dataset.mode === v));
@@ -205,7 +204,7 @@ window.api.onNavDate((d) => openDay(d));
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault();
-    const box = { texts: 'tx-search', calls: 'ca-search', emails: 'em-search' }[view];
+    const box = { texts: 'tx-search', portal: 'pm-search', calls: 'ca-search', emails: 'em-search' }[view];
     if (box) $(box).focus(); else { if (view !== 'patients') go('patients'); setTimeout(() => $('p-search').focus(), 30); }
   }
   // Escape closes only the top layer: a menu first, then the sync card, then the box (an email asks first).
@@ -229,7 +228,7 @@ function paintSync(st) {
   const N = st.needs || {};
   // While Today's numbers are fresh, the sidebar shows exactly those (same counts as the lanes); otherwise the sync's.
   if (!(typeof laneCounts !== 'undefined' && laneCounts && Date.now() - laneCounts.at < 5 * 60000)) {
-    navBadge('nb-calls', N.calls); navBadge('nb-rx', ((st.rx || {}).count || 0) + ((st.rx || {}).work || 0)); navBadge('nb-faxes', (st.faxes || {}).count || 0); navBadge('nb-emails', emailTodo(st)); msgCounts.portal = (st.portal || {}).waiting || 0; msgCounts.texts = N.texts || 0; navBadge('nb-texts', msgCounts.texts + msgCounts.portal); paintMsgSwitch();
+    navBadge('nb-calls', N.calls); navBadge('nb-rx', ((st.rx || {}).count || 0) + ((st.rx || {}).work || 0)); navBadge('nb-faxes', (st.faxes || {}).count || 0); navBadge('nb-emails', emailTodo(st)); msgCounts.portal = (st.portal || {}).waiting || 0; msgCounts.texts = N.texts || 0; navBadge('nb-texts', msgCounts.texts); navBadge('nb-portal', msgCounts.portal);
   }
   paintSchedCount({ email: st.outboxEmail, text: st.outboxText });
   window.__lastSync = st;
@@ -251,6 +250,17 @@ function paintSync(st) {
   // "Synced" only with a real, confirmed read behind it; until then it says it's still checking.
   const proven = (st.fresh || {}).schedule, pendingAcc = Object.keys(NAMES).find((k) => ['checking', 'retrying'].includes((A[k] || {}).state));
   $('status-text').textContent = issue || (working ? 'Syncing…' : !proven ? 'Checking connections…' : pendingAcc ? (A[pendingAcc].short || 'Checking…') : `${notSetUp.length ? 'Synced · ' + notSetUp.join(', ') + ' not set up' : 'Synced'} · ${minsAgo(new Date(proven).toISOString())}`); $('status-line').title = $('status-text').textContent;
+  paintNeedLine(st);
+}
+
+// When an account needs a person, a slim line says so at the top of every page (Today has its own fuller one).
+function paintNeedLine(st) {
+  const el = $('need-line'); if (!el) return;
+  const A = (st || {}).accounts || {}, k = ['rxnt', 'ringrx', 'gmail', 'doximity'].find((x) => (A[x] || {}).state === 'needs'), a = A[k];
+  const sig = k ? `${k}|${a.why}` : ''; if (el.dataset.sig === sig) return; el.dataset.sig = sig;
+  el.hidden = !k; document.documentElement.toggleAttribute('data-need', !!k);
+  el.innerHTML = k ? `<span>${esc(a.short || 'Sign-in needed')}</span><button type="button" class="btn small">Fix It</button>` : '';
+  if (k) el.querySelector('button').onclick = () => { go('settings'); if (typeof showSettingsTab === 'function') showSettingsTab('connections'); };
 }
 async function paintConnections() { const st = await window.api.syncStatus(); accounts.rxnt.connected = st.rxnt; accounts.ringrx.connected = st.ringrx; paintSync(st); }
 window.api.onSync((st) => { paintSync(st); if (view === 'today' && typeof paintNeeds === 'function') paintNeeds(st); if (!st.patients.running && view === 'patients') loadPatients(true); if (view === 'settings') paintSyncTimes(); });
@@ -385,19 +395,8 @@ new MutationObserver(() => { const t = $('status-text'); if (t) $('status-line')
 
 setInterval(() => window.api.updateStatus().then(updateCard).catch(() => {}), 36e5);
 
-/* Messages (Almas, Dec 2): one sidebar entry; a switch at the top of the page moves between Texts and Patient Portal,
-   each with its own count. */
+// Texts and Portal are two places (Almas, Dec 31), each with its own count.
 const msgCounts = { texts: 0, portal: 0 };
-// Texts | Patient Portal: one switch, same size on both pages; the white thumb slides from the old side to the new.
-let msgPrev = null;
-function paintMsgSwitch(v) {
-  v = v || (typeof view !== 'undefined' ? view : ''); const from = msgPrev && msgPrev !== v ? msgPrev : v; msgPrev = v;
-  for (const id of ['tx-msgsw', 'pm-msgsw']) { const el = $(id); if (!el) continue;
-    el.dataset.on = from;
-    el.innerHTML = `<button data-v="texts" class="${v === 'texts' ? 'on' : ''}">Texts${msgCounts.texts ? ` <i>${msgCounts.texts}</i>` : ''}</button><button data-v="portal" class="${v === 'portal' ? 'on' : ''}">Patient Portal${msgCounts.portal ? ` <i>${msgCounts.portal}</i>` : ''}</button>`;
-    el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { if (b.dataset.v !== view) go(b.dataset.v); }));
-    if (from !== v) requestAnimationFrame(() => requestAnimationFrame(() => { el.dataset.on = v; })); }
-}
 // Each section's subtitle names the account it reads (Almas, Dec 2): Doximity sign-in, RingRx login, Gmail address.
 function paintAccountNames(st) {
   st = st || window.__lastSync || {}; const rr = (typeof accounts !== 'undefined' && accounts.ringrx && accounts.ringrx.username) || '';

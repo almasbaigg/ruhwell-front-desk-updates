@@ -172,7 +172,6 @@
 .ln-item .lni-t .lni-tag { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panel.notes::before { display: none; }
 #cl-left { display: inline-flex; align-items: center; gap: 6px; }
-.cl-ring { width: 16px; height: 16px; }
 .ln-empty { display: flex; align-items: center; gap: 8px; padding: 12px; } .ln-empty svg { width: 15px; height: 15px; }
 #view-today .board.board3.board4 { display: grid; grid-template-rows: minmax(0, 1fr) !important; gap: 14px; }
 #view-today .board.board4 .board-col { display: contents; }
@@ -212,7 +211,6 @@ body.mac #view-today .hero { margin-bottom: 10px !important; }
 #view-today .yourday .panel-head .ph-link { flex: none; }
 .view > header .focus-meter { -webkit-app-region: no-drag; }
 #view-today .hero { margin-bottom: 10px; }
-.today-hero .act-pill.docked { margin-left: 14px; margin-right: 0; }
 #view-today .lanes:not(.all-clear-mode) { flex: 1 1 0; }
 #view-today .board.board3.board4 { flex: 1 1 0; }
 #view-today:not(.hidden) { height: calc(100vh - 60px) !important; }

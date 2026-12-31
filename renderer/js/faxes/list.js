@@ -6,7 +6,8 @@ const FX_ORDER = ['Prior authorization', 'Pharmacy', 'Lab results', 'Records', '
 const FX_CATS = ['Other', 'Consults', 'Lab Results', 'Imaging', 'Patient Chart', 'Insurance Scan', 'External CCR/CCD Documents', 'Advanced Directives', 'Patient Consent'];
 const fxWhen = (iso, f) => { if (f && f.dateUnknown && f.sentAt) iso = f.sentAt; else if (f && f.dateUnknown) return 'date unavailable'; const d = new Date(iso); return isNaN(d) ? '' : `${dayLabel(iso)} · ${fmtTime(d)}`; };
 // Sender: Doximity often shows only a city ("Bryan TX"); when the cover page says who sent it, show that instead.
-const fxFrom = (f) => { const city = !f.from || /^[A-Z][a-z]+(?: [A-Z][a-z]+)* [A-Z]{2}$|^Doximity$/.test(f.from); return (city && f.senderName) || f.from || (f.number ? fmtPhone(digits(f.number)) || f.number : 'Unknown sender'); };
+const goodSender = (s) => (s && !/^[a-z]/.test(s) ? s : '');   // a name missing its first letters is worse than the city
+const fxFrom = (f) => { const city = !f.from || /^[A-Z][a-z]+(?: [A-Z][a-z]+)* [A-Z]{2}$|^Doximity$/.test(f.from); return (city && goodSender(f.senderName)) || f.from || (f.number ? fmtPhone(digits(f.number)) || f.number : 'Unknown sender'); };
 const dobText = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? `${m[2]}/${m[3]}/${m[1]}` : ''; };
 
 const sugName = (x) => { const p = patients.find((q) => q.key === x.key); return p ? `${p.first || ''} ${String(p.last || '').slice(0, 1)}.`.trim() : 'a patient'; };
@@ -15,7 +16,7 @@ let fxSorting = false;
 async function sortPending() {
   if (fxSorting || !window.pdfjsLib) return; fxSorting = true;
   try {
-    const todo = (await window.api.faxList()).filter((f) => f.download === 'done' && (!f.ocrAt || (f.ocrV || 0) < 2));   // v2 also reads the patient named on the fax
+    const todo = (await window.api.faxList()).filter((f) => f.download === 'done' && (!f.ocrAt || (f.ocrV || 0) < 2 || (f.ocrV < 3 && /^[a-z]/.test(f.senderName || ''))));   // v2 also reads the patient named on the fax
     for (const f of todo) {
       const file = await window.api.faxPdf(f.id); if (!file || file.mime !== 'application/pdf') { await window.api.faxSort(f.id, []); continue; }
       const pages = [];
@@ -83,7 +84,7 @@ function renderFaxList() {
     const h = hoursSince(f.at), tag = miss ? `<span class="fx-again" role="button" tabindex="0" title="${esc(fxWhyNot(f))}">Retry</span>` : f.status === 'new' && f.download === 'pending' ? '<span class="rstat">Downloading…</span>' : f.status === 'filed' ? '<span class="rstat ok">Filed to chart ✓</span>' : f.status === 'done' ? '<span class="rstat ok">Done</span>' : f.status === 'notpatient' ? '<span class="rstat">Done · No Chart Needed</span>' : f.status === 'spam' ? '<span class="rstat">Spam</span>' : `<span class="wait u-${h >= 24 ? 'red' : h >= 4 ? 'amber' : 'green'}">${esc(waitLabel(f.at))}</span>`;
     return `<button class="trow-btn ${fxOpen === f.id ? 'active' : ''} ${f.status === 'new' && !f.readAt ? 'unread' : ''}" data-id="${esc(f.id)}">
       <span class="avatar unk fx-av c-${esc((f.category || '').toLowerCase().replace(/[^a-z]/g, ''))}">${I.fax || '<svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v6H7z"/></svg>'}</span>
-      <span class="mid"><b>${esc(fxFrom(f))}${f.status === 'new' && !f.readAt ? '<i class="dot-new"></i>' : ''}</b><span class="prev">${miss ? '<i class="fx-miss">Not downloaded · </i>' : ''}${f.category ? `<i class="fx-cat-tag c-${esc(f.category.toLowerCase().replace(/[^a-z]/g, ''))}">${esc(f.category)}</i>` : ''}${esc(f.dateUnknown ? day : day === 'Today' ? fmtTime(new Date(f.at)) : new Date(f.at).toLocaleDateString([], { month: 'short', day: 'numeric' }))}${f.pages && !miss ? ` · ${f.pages} page${f.pages > 1 ? 's' : ''}` : ''}</span>${(f.suggest || []).length && f.status === 'new' ? `<span class="fx-sug">Possibly ${esc(sugName(f.suggest[0]))}</span>` : ''}</span>${tag}</button>`;
+      <span class="mid"><b>${esc(fxFrom(f))}${f.status === 'new' && !f.readAt ? '<i class="dot-new"></i>' : ''}</b><span class="prev">${f.category ? `<i class="fx-cat-tag c-${esc(f.category.toLowerCase().replace(/[^a-z]/g, ''))}">${esc(f.category)}</i>` : ''}${esc(f.dateUnknown ? day : day === 'Today' ? fmtTime(new Date(f.at)) : new Date(f.at).toLocaleDateString([], { month: 'short', day: 'numeric' }))}${f.pages && !miss ? ` · ${f.pages} page${f.pages > 1 ? 's' : ''}` : ''}${miss ? '<i class="fx-miss"> · Not downloaded</i>' : ''}</span>${(f.suggest || []).length && f.status === 'new' ? `<span class="fx-sug">Possibly ${esc(sugName(f.suggest[0]))}</span>` : ''}</span>${tag}</button>`;
   }).join('') : `<div class="all-clear small-clear">${I.check}<b>${{ needs: 'No faxes waiting', unread: 'Nothing unread', done: 'Nothing done yet', spam: 'No spam faxes' }[fxFilter] || 'No faxes'}</b></div>`;
   if (chips) $('fx-list').insertAdjacentHTML('afterbegin', chips);
   $('fx-list').querySelectorAll('.fx-chips button').forEach((b) => (b.onclick = () => { if (b.dataset.more) fxAllCats = !fxAllCats; else fxCat = b.dataset.c; renderFaxList(); }));

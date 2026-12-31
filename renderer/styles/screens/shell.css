@@ -132,12 +132,9 @@ html, body { overflow: clip; overscroll-behavior: none; }
 @media (max-width: 1280px) { .dial-clock { padding: 6px 4px; } .dial-clock .dial { max-width: 56px; } .dc-city, .dc-date, .dc-zone, .dial-clock em { display: none !important; } .dc-row { margin-top: 4px; } .dc-timer { padding: 4px 6px; } }
 .dc-zone small { max-width: 64px; }
 .act-pill { display: flex; align-items: center; gap: 6px; }
-body.mac .act-pill { right: 18px; }
 body:has(#shell.hidden) .act-pill, body:has(#shell.hidden) .ap-cards { display: none; }
 .act-pill .side-sync { padding: 0; display: grid; place-items: center; }
 .act-pill .side-sync svg { width: 14px; height: 14px; }
-#jobs-pane { top: 44px !important; right: 152px !important; bottom: auto !important; }
-body.mac #jobs-pane { right: 18px !important; }
 .ap-cards { position: fixed; top: 44px; right: 152px; z-index: 949; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 body.mac .ap-cards { right: 18px; }
 .ap-card { pointer-events: auto; display: flex; align-items: center; gap: 10px; max-width: 360px; min-width: 200px; padding: 10px 8px 10px 10px; }
@@ -147,7 +144,6 @@ body.mac .ap-cards { right: 18px; }
 .dial-clock.timing .dc-row { margin-top: 10px; }
 .dial-clock.timeup .dc-city, .dial-clock.timeup .dc-date { display: none !important; }
 body.timeup-glow::after { content: ''; position: fixed; left: 0; right: 0; top: 0; height: 3px; z-index: 3000; pointer-events: none; }
-.act-pill.docked { position: static !important; flex: none; }
 body.mac .dragbar, body.mac:has(#shell:not(.hidden)) .dragbar { height: 14px; }
 body.mac .view > header { -webkit-app-region: drag; }
 body.mac .view > header button, body.mac .view > header input, body.mac .view > header select, body.mac .view > header label, body.mac .view > header .seg-toggle, body.mac .view > header a, .act-pill { -webkit-app-region: no-drag; }
@@ -160,8 +156,6 @@ body:not(.mac) .view > header { align-items: flex-end !important; }
 body:not(.mac) .view > header > *:last-child { padding-bottom: 2px; }
 body:not(.mac) .view > header { min-height: 82px; }
 .content { margin-top: 0; padding-top: 20px; height: 100vh; box-sizing: border-box; }
-.act-pill { position: fixed !important; top: 7px !important; right: 18px !important; z-index: 950; }
-body:not(.mac) .act-pill { right: 150px !important; }
 .act-pill .side-sync { width: 28px; height: 28px; }
 .view > header { align-items: flex-end; min-height: 82px; box-sizing: border-box; }
 body:not(.mac) .view > header { padding-right: 0 !important; }

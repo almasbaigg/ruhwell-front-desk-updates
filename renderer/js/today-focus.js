@@ -5,7 +5,7 @@
    Off again the next morning. Works over whatever Today draws (it never changes the lists themselves). */
 const FOCUS_BOXES = [
   ['calls', '#today-lanes .ln-calls', 'Calls', (el) => el.querySelector('.ln-head em')],
-  ['texts', '#today-lanes .ln-texts', 'Messages', (el) => el.querySelector('.ln-head em')],
+  ['texts', '#today-lanes .ln-texts', 'Texts', (el) => el.querySelector('.ln-head em')],
   ['faxes', '#today-lanes .ln-faxes', 'Faxes', (el) => el.querySelector('.ln-head em')],
   ['emails', '#today-lanes .ln-emails', 'Emails', (el) => el.querySelector('.ln-head em')],
   ['visits', '#view-today .panel.yourday', 'visits left', (el) => el.querySelectorAll('#today-visits .pt-row:not(.past):not(.x)').length],
