@@ -102,6 +102,8 @@ async function paintHealth() {
   set('doximity', A.doximity, 's-dox-connect');
   const doxSetUp = !(A.doximity && A.doximity.why === 'not set up');
   if (!doxSetUp) { $('s-dox-connect').classList.remove('hidden'); $('s-dox-connect').textContent = 'Sign In'; $('s-doximity-health').textContent = 'Not set up'; }
+  const lost = (st.faxes || {}).missing || 0;   // the sign-in can work while some faxes never came down
+  if (doxSetUp && lost && $('s-doximity-health').classList.contains('good')) { $('s-doximity-health').className = 'health warn'; $('s-doximity-health').textContent = `Working · ${lost} fax${lost > 1 ? 'es' : ''} not downloaded`; }
   $('s-dox-out').classList.toggle('hidden', !doxSetUp);
   $('s-dox-pause').classList.toggle('hidden', !doxSetUp); $('s-dox-pause').textContent = (settings.faxes || {}).enabled === false ? 'Resume Fax Checking' : 'Pause Fax Checking';
   $('dox-back-row').classList.toggle('hidden', doxSetUp);
@@ -178,6 +180,10 @@ function renderTemplates() {
   });
 }
 $('t-add').onclick = () => { const t = { id: 't' + Date.now(), name: 'New Template', text: 'Hi {first}, ', audience: 'any' }; draft.templates.push(t); tplOpen = t.id; tplEditing = t.id; renderTemplates(); };
+// Accounts has nothing to save, so Save Changes shows there only when another tab was changed. On the other tabs it always shows.
+let setDirty = false;
+function paintSave() { const on = document.querySelector('#set-tabs button.on'); $('s-save').classList.toggle('hidden', !setDirty && !!on && on.dataset.t === 'connections'); }
+for (const ev of ['input', 'change']) $('view-settings').addEventListener(ev, () => { setDirty = true; paintSave(); });
 $('s-save').onclick = async () => {
   if (draft.templates.some((t) => !t.name.trim() || !t.text.trim())) return toast('Every template needs a name and text.');
   const cellIn = $('s-cell').value.trim(), cellD = digits(cellIn);
@@ -196,7 +202,7 @@ $('s-save').onclick = async () => {
     openAtLogin: $('s-login').checked, closeToTray: $('s-close').checked, minimizeToTray: $('s-min').checked, sound: $('s-sound').checked, sendsScheduledTexts: $('s-sendsched').checked,
     historyKeep: $('s-keep').value, autoBackup: $('s-autobackup').checked, templates: draft.templates, defaultTemplate: draft.defaultTemplate, defaultByType: draft.defaultByType || {},
   });
-  settings = await window.api.getSettings(); $('s-saved').textContent = 'Saved'; toast('Settings saved');
+  settings = await window.api.getSettings(); $('s-saved').textContent = 'Saved'; setDirty = false; paintSave(); toast('Settings saved');
 };
 $('s-rxnt-connect').onclick = async () => { if (await window.api.rxntSignIn()) { paintConnections(); loadSettings(); toast('RxNT connected'); syncEverything(['schedule', 'rx', 'portal']); } };
 $('s-rxnt-out').onclick = async () => { closeMenus(); if (!(await askConfirm('Sign out of RxNT? Schedule, prescriptions and portal messages stop updating until you sign in again.', { ok: 'Sign Out', danger: true }))) return; await window.api.rxntLogout(); toast('Signed out of RxNT'); paintConnections(); loadSettings(); };

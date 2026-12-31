@@ -26,17 +26,29 @@ Still to build:
   18. Read receipts in Team Chat (Almas, Dec 23): Google Chat doesn't let one person see another's read status. Option: the app marks the newest message it has shown with a small "seen" reaction (also visible in the Google Chat app) and shows "Read 12:40" under your last message. Waiting for Almas's OK. Also: mark the space read in Google when read in the app.
   21. Shelf art, still to do: small scenes on empty screens and on the welcome screen.
   22. One look since 3.14.2. Next: watch smoothness and memory on Maria's MacBook in the daily checks. Later: the base styles still carry rules only Classic showed; thin them out carefully, screen by screen.
-  25. Spacing review of 3.14.2 (Almas's screenshots, Dec 30; proposed, waiting for his OK):
-      Today: show the next 2-3 waiting items in Next up; five boxes about a quarter smaller; checklist circles line up with the title and "since" stays on the line; room around "Las Vegas"; Review & Send on the "To send" line when it fits.
-      Faxes: filters in one or two rows (biggest few + More); date on the row instead of a heading per day; page count and time not cut off; open the first fax by itself; a sender name lost its first letter (text reading).
-      Settings, Accounts: two short lines per account instead of three; the page's empty right side; Save Changes only where there is something to save; "Preferences" under the title says nothing.
-  26. Fax downloads that fail (4 on Almas's PC, Dec 10-18): the app never says why and the daily check doesn't mention them; Settings shows Doximity as "Working" meanwhile. Record a reason (page didn't open / no download button / timed out / not a PDF), count them in the daily check, show "Working · 4 faxes not downloaded", and add Retry in the list.
+  25. Spacing review (Dec 30): built in 3.14.3, except opening the first fax by itself (left out: opening a fax marks it as read).
+  26. Fax downloads that fail: 3.14.3 says and records why. Next: read the reasons in the daily check (Almas's PC had 4, Dec 10-18) and fix the cause.
+  27. Waiting: ChatGPT's second review (sizing, speed, memory). Check each point against the code first.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
 - After each release, delete reports/diagnostics in ruhwell-diagnostics that the release addressed (none open for 3.9.3).
 STANDING RULE (Almas, Dec 5): feature changes never touch theme/motion; new screens use the shared components and theme values only (enforced by test/v392.test.js before every build).
 Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two-computer duplicate reminders, cancel+rebook across restarts. Dec 2: Mac pass closed (Almas: Mac check done).
+
+## 3.14.3 (not released): polish pass and faxes that didn't download (Almas, Dec 30)
+- Softer: no pure white. Page, cards, windows, menus and writing boxes are warm cream, a step apart.
+- The open tab at the top is a solid teal tab instead of an underline.
+- Text, macOS-style (Almas): one font everywhere (no serif titles), three sizes (22, 14, 12) instead of four, two weights instead of six, even letter and word spacing. Headings inside a page are the normal size in semibold.
+- Today: Next up lists the next three things; a click moves one up (it never does the action by itself). The five boxes are smaller. "Review & Send" stays on the "To send" line when there's room.
+- Faxes: the biggest groups and More instead of four rows of filters; the date is on the row, so about ten fit instead of four.
+- Messages: full names in To Do (the "Needs Reply" tag is gone there, since everything in that list needs one). Lists start level with the open item.
+- Team Chat: shows "Maria" instead of "Teammate" when only one other person is on the team. Check Now sits by Send.
+- Settings, Accounts: two lines per account, a narrower card. Save Changes shows there only when something was changed.
+- Checklist: circles line up with the title; "since" stays on the line when it fits. More room around "Las Vegas".
+- Faxes that didn't download: the row says so with a Retry button; the app says why (asked to sign in, page didn't open, no download button, took too long, not a PDF or TIF, no longer there). Doximity shows "Working · 4 faxes not downloaded". The daily check counts them and the reasons, no patient details. A second way to find Doximity's download button.
+- Emails: newsletter-style emails fell apart into loose white boxes with big gaps. They now show as clean text in one column; hidden preview lines are left out, real tables stay tables. An email always opens at the sender's line.
+- A fax sender's capital C read as "(" is put back (new faxes).
 
 ## 3.14.2 (released Dec 26): one look; the shelf comes back, softly; colour on the left (Almas, Dec 26)
 - The Classic look is gone, with its start-up question and the Look card in Settings (Almas: "delete the old design and keep this one"). A computer still on Classic opens in this look after the update. Its code stays in git history (3.14.1).

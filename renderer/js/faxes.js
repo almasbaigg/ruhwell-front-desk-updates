@@ -73,26 +73,39 @@ function renderFaxList() {
   const counts = {}; base.forEach((f) => { const c = f.category || 'Sorting…'; counts[c] = (counts[c] || 0) + 1; });
   const cats = [...FX_ORDER.filter((c) => counts[c]), ...(counts['Sorting…'] ? ['Sorting…'] : [])];
   if (fxCat && !counts[fxCat]) fxCat = '';
-  const chips = cats.length > 1 ? `<div class="fx-chips"><button class="${fxCat ? '' : 'on'}" data-c="">All <em>${base.length}</em></button>${cats.map((c) => `<button class="${fxCat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)} <em>${counts[c]}</em></button>`).join('')}</div>` : '';
+  // The three biggest groups (and the one that's picked) in one row or two; the rest behind More.
+  const top3 = cats.filter((c) => c === fxCat || [...cats].sort((a, b) => counts[b] - counts[a]).slice(0, 3).includes(c));
+  const chips = cats.length > 1 ? `<div class="fx-chips"><button class="${fxCat ? '' : 'on'}" data-c="">All <em>${base.length}</em></button>${(fxAllCats || cats.length <= 4 ? cats : top3).map((c) => `<button class="${fxCat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)} <em>${counts[c]}</em></button>`).join('')}${cats.length > 4 ? `<button data-more="1">${fxAllCats ? 'Fewer' : 'More'}</button>` : ''}</div>` : '';
   const list = base.filter((f) => !fxCat || (f.category || 'Sorting…') === fxCat);
-  let lastDay = '';
   $('fx-list').innerHTML = list.length ? list.map((f) => {
-    const day = f.dateUnknown ? (f.sentAt ? dayLabel(f.sentAt) : 'No date') : dayLabel(f.at), sep = day !== lastDay ? `<p class="list-day">${esc(day)}</p>` : ''; lastDay = day;
-    const h = hoursSince(f.at), tag = f.status === 'new' && f.download === 'failed' ? '<span class="rstat wait">Download failed</span>' : f.status === 'new' && f.download === 'pending' ? '<span class="rstat">Downloading…</span>' : f.status === 'filed' ? '<span class="rstat ok">Filed to chart ✓</span>' : f.status === 'done' ? '<span class="rstat ok">Done</span>' : f.status === 'notpatient' ? '<span class="rstat">Done · No Chart Needed</span>' : f.status === 'spam' ? '<span class="rstat">Spam</span>' : `<span class="wait u-${h >= 24 ? 'red' : h >= 4 ? 'amber' : 'green'}">${esc(waitLabel(f.at))}</span>`;
-    return `${sep}<button class="trow-btn ${fxOpen === f.id ? 'active' : ''} ${f.status === 'new' && !f.readAt ? 'unread' : ''}" data-id="${esc(f.id)}">
+    const day = f.dateUnknown ? (f.sentAt ? dayLabel(f.sentAt) : 'No date') : dayLabel(f.at), miss = f.status === 'new' && f.download === 'failed';
+    const h = hoursSince(f.at), tag = miss ? `<span class="fx-again" role="button" tabindex="0" title="${esc(fxWhyNot(f))}">Retry</span>` : f.status === 'new' && f.download === 'pending' ? '<span class="rstat">Downloading…</span>' : f.status === 'filed' ? '<span class="rstat ok">Filed to chart ✓</span>' : f.status === 'done' ? '<span class="rstat ok">Done</span>' : f.status === 'notpatient' ? '<span class="rstat">Done · No Chart Needed</span>' : f.status === 'spam' ? '<span class="rstat">Spam</span>' : `<span class="wait u-${h >= 24 ? 'red' : h >= 4 ? 'amber' : 'green'}">${esc(waitLabel(f.at))}</span>`;
+    return `<button class="trow-btn ${fxOpen === f.id ? 'active' : ''} ${f.status === 'new' && !f.readAt ? 'unread' : ''}" data-id="${esc(f.id)}">
       <span class="avatar unk fx-av c-${esc((f.category || '').toLowerCase().replace(/[^a-z]/g, ''))}">${I.fax || '<svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M7 14h10v6H7z"/></svg>'}</span>
-      <span class="mid"><b>${esc(fxFrom(f))}${f.status === 'new' && !f.readAt ? '<i class="dot-new"></i>' : ''}</b><span class="prev">${f.category ? `<i class="fx-cat-tag c-${esc(f.category.toLowerCase().replace(/[^a-z]/g, ''))}">${esc(f.category)}</i>` : ''}${f.pages ? `${f.pages} page${f.pages > 1 ? 's' : ''} · ` : ''}${esc(f.dateUnknown ? 'time unknown' : fmtTime(new Date(f.at)))}</span>${(f.suggest || []).length && f.status === 'new' ? `<span class="fx-sug">Possibly ${esc(sugName(f.suggest[0]))}</span>` : ''}</span>${tag}</button>`;
+      <span class="mid"><b>${esc(fxFrom(f))}${f.status === 'new' && !f.readAt ? '<i class="dot-new"></i>' : ''}</b><span class="prev">${miss ? '<i class="fx-miss">Not downloaded · </i>' : ''}${f.category ? `<i class="fx-cat-tag c-${esc(f.category.toLowerCase().replace(/[^a-z]/g, ''))}">${esc(f.category)}</i>` : ''}${esc(f.dateUnknown ? day : day === 'Today' ? fmtTime(new Date(f.at)) : new Date(f.at).toLocaleDateString([], { month: 'short', day: 'numeric' }))}${f.pages && !miss ? ` · ${f.pages} page${f.pages > 1 ? 's' : ''}` : ''}</span>${(f.suggest || []).length && f.status === 'new' ? `<span class="fx-sug">Possibly ${esc(sugName(f.suggest[0]))}</span>` : ''}</span>${tag}</button>`;
   }).join('') : `<div class="all-clear small-clear">${I.check}<b>${{ needs: 'No faxes waiting', unread: 'Nothing unread', done: 'Nothing done yet', spam: 'No spam faxes' }[fxFilter] || 'No faxes'}</b></div>`;
   if (chips) $('fx-list').insertAdjacentHTML('afterbegin', chips);
-  $('fx-list').querySelectorAll('.fx-chips button').forEach((b) => (b.onclick = () => { fxCat = b.dataset.c; renderFaxList(); }));
+  $('fx-list').querySelectorAll('.fx-chips button').forEach((b) => (b.onclick = () => { if (b.dataset.more) fxAllCats = !fxAllCats; else fxCat = b.dataset.c; renderFaxList(); }));
   $('fx-list').querySelectorAll('.trow-btn').forEach((b) => (b.onclick = () => openFax(b.dataset.id)));
+  $('fx-list').querySelectorAll('.fx-again').forEach((b) => { const go = (e) => { e.stopPropagation(); e.preventDefault(); fxRetry(b.closest('.trow-btn').dataset.id, b); }; b.onclick = go; b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') go(e); }; });
+}
+let fxAllCats = false;
+// Why a fax isn't here yet, in plain words (faxes.js says which step it stopped at).
+const FX_MISS = { signin: 'Doximity asked to sign in again.', page: "Doximity's page didn't open.", button: "Doximity's page had no download button.", timeout: 'The download took too long.', type: "What came wasn't a PDF or TIF file.", gone: 'Doximity says this fax is no longer there.' };
+const fxWhyNot = (f) => FX_MISS[f.dlWhy] || "It didn't download from Doximity.";
+const fxRetrying = new Set();
+async function fxRetry(id, b) {
+  if (fxRetrying.has(id)) return; fxRetrying.add(id); if (b) { b.textContent = 'Trying…'; b.setAttribute('aria-disabled', 'true'); }
+  const ok = await bg('Downloading a fax from Doximity', () => window.api.faxRetry(id).then((x) => (x ? { ok: true } : { error: "Couldn't download it" })), 'Downloaded').then((x) => !!(x && x.ok)).catch(() => false);
+  fxRetrying.delete(id); await loadFaxes(); const f = fxData.find((x) => x.id === id) || {};
+  toast(ok ? 'Downloaded' : `Still not downloaded. ${fxWhyNot(f)} You can open it in Doximity.`);
 }
 // Fax preview: pages drawn by the bundled PDF viewer (pdf.js), straight from memory. Zoom and rotate.
 let fxView = { zoom: 'fit', rot: 0, doc: null };
 async function previewHTML(f) {
   const file = await window.api.faxPdf(f.id);
   if (fxUrl) { URL.revokeObjectURL(fxUrl); fxUrl = null; }
-  if (!file) return `<div class="fx-noprev">${f.download === 'failed' ? "This fax didn't download from Doximity yet." : f.download === 'pending' ? 'Downloading from Doximity…' : "This fax couldn't be loaded."} <div class="row-gap">${f.download !== 'done' ? '<button class="btn small" id="fx-retry-dl">Retry download</button>' : ''}<button class="btn small" id="fx-dox">Open in Doximity</button></div></div>`;
+  if (!file) return `<div class="fx-noprev">${f.download === 'failed' ? `This fax isn't on this computer yet. ${esc(fxWhyNot(f))}` : f.download === 'pending' ? 'Downloading from Doximity…' : "This fax couldn't be loaded."} <div class="row-gap">${f.download !== 'done' ? '<button class="btn small" id="fx-retry-dl">Retry download</button>' : ''}<button class="btn small" id="fx-dox">Open in Doximity</button></div></div>`;
   if (file.mime !== 'application/pdf') return '<div class="fx-noprev">This fax came as a TIF image, which can\'t be previewed here. It can still be added to the chart. <button class="btn small" id="fx-dox">Open in Doximity</button></div>';
   fxView.bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
   return `<div class="fx-tools"><button class="icon-btn" id="fx-zo" title="Zoom out">−</button><span id="fx-zv">Fit</span><button class="btn small" id="fx-fit">Fit Width</button><button class="icon-btn" id="fx-zi" title="Zoom in">+</button><button class="icon-btn" id="fx-rot" title="Rotate">⟳</button><span class="muted small" id="fx-pg"></span></div><div class="fx-pages" id="fx-pages"><div class="fx-loading"><span class="spin"></span>Opening the fax…</div></div>`;
@@ -156,7 +169,7 @@ async function openFax(id, keep) {
   drawPages(seq);
   if ($('fx-zo')) { const cur = () => (fxView.zoom === 'fit' ? (parseInt($('fx-zv').textContent, 10) || 100) / 100 : fxView.zoom);
     $('fx-zo').onclick = () => { fxView.zoom = Math.max(0.4, cur() - 0.15); drawPages(++fxSeq); }; $('fx-zi').onclick = () => { fxView.zoom = Math.min(3, cur() + 0.15); drawPages(++fxSeq); }; $('fx-fit').onclick = () => { fxView.zoom = 'fit'; drawPages(++fxSeq); }; $('fx-rot').onclick = () => { fxView.rot = (fxView.rot + 90) % 360; drawPages(++fxSeq); }; }
-  if ($('fx-retry-dl')) $('fx-retry-dl').onclick = async () => { $('fx-retry-dl').disabled = true; const ok = await bg('Downloading a fax from Doximity', () => window.api.faxRetry(f.id).then((x) => (x ? { ok: true } : { error: "Couldn't download it" })), 'Downloaded').then((x) => !!(x && x.ok)); toast(ok ? 'Downloaded' : "Still couldn't download it. Open it in Doximity."); loadFaxes(); };
+  if ($('fx-retry-dl')) $('fx-retry-dl').onclick = () => { $('fx-retry-dl').disabled = true; fxRetry(f.id); };
   if ($('fx-print')) $('fx-print').onclick = () => printFax();
   if ($('fx-save')) $('fx-save').onclick = async () => { const r = await window.api.faxSave(f.id); if (r && r.ok) toast('Saved to ' + r.path.split(/[\\/]/).pop()); else if (r && r.error) toast("This fax isn't downloaded yet."); };
   const dox = () => window.api.faxOpen(f.id);

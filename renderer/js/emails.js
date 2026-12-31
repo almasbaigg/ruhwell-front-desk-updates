@@ -33,6 +33,30 @@ function cleanHtml(html) {
   });
   return t.innerHTML;
 }
+// A received email as plain, readable text. Newsletter-style emails are built from nested tables with fixed widths and
+// colours; without their layout those fall apart into loose boxes. So: no colours or boxes of their own, no empty
+// spacers, layout tables become one column. A real table (rows with two or more filled cells) stays a table.
+function mailView(raw) {
+  const t = document.createElement('template'); t.innerHTML = String(raw || '');
+  // Hidden preview lines ("Having trouble viewing…"): hidden in Gmail too. cleanHtml drops the style that hides them.
+  t.content.querySelectorAll('[style*="display" i]').forEach((n) => { if (/display\s*:\s*none/i.test(n.getAttribute('style'))) n.remove(); });
+  t.innerHTML = cleanHtml(t.innerHTML); const root = t.content;
+  const filled = (n) => /[^\s\u00a0\u200b-\u200f\u034f\u00ad\ufeff]/.test(n.textContent || '');
+  root.querySelectorAll('img, svg, center:empty, hr + hr').forEach((n) => n.remove());   // pictures never load here
+  root.querySelectorAll('[style], font[color]').forEach((n) => { n.removeAttribute('color'); const keep = (n.getAttribute('style') || '').split(';').filter((x) => /^\s*(font-weight|font-style|text-decoration)\s*:/i.test(x)).join(';'); if (keep) n.setAttribute('style', keep); else n.removeAttribute('style'); });
+  [...root.querySelectorAll('table, tbody, thead, tr, td, th, div, p, span, a, ul, li, h1, h2, h3, h4')].reverse().forEach((n) => { if (!filled(n) && !n.querySelector('hr') && !(/^(P|DIV)$/.test(n.tagName) && n.querySelector('br'))) n.remove(); });
+  [...root.querySelectorAll('table')].reverse().forEach((tb) => {
+    const rows = [...tb.rows], data = rows.length > 1 && !tb.querySelector('table, p, div, ul, h1, h2, h3') && rows.filter((x) => [...x.cells].filter(filled).length > 1).length >= Math.ceil(rows.length / 2);
+    if (data) { tb.setAttribute('data-real', '1'); return; }
+    const box = document.createElement('div');
+    for (const row of rows) { const cells = [...row.cells].filter(filled); if (!cells.length) continue; const line = document.createElement('div'); line.setAttribute('data-row', '1'); for (const c of cells) { const d = document.createElement('div'); d.append(...c.childNodes); line.append(d); } box.append(line); }
+    tb.replaceWith(box);
+  });
+  root.querySelectorAll('center').forEach((n) => { const d = document.createElement('div'); d.append(...n.childNodes); n.replaceWith(d); });
+  // No more than one blank line in a row.
+  root.querySelectorAll('br').forEach((b) => { let p = b.previousSibling, n = 0; while (p && (p.nodeName === 'BR' || (p.nodeType === 3 && !filled(p)))) { if (p.nodeName === 'BR') n++; p = p.previousSibling; } if (n >= 2) b.remove(); });
+  return t.innerHTML;
+}
 const fillEmail = (html, who) => String(html || '').replace(/\{first\}/g, esc(who.first || '')).replace(/\{name\}/g, esc(`${who.first || ''} ${who.last || ''}`.trim())).replace(/Hello\s*,/, 'Hello,');
 const patientEmails = () => patients.filter((p) => p.email || p.emailTyped).map((p) => ({ key: p.key, first: p.first, last: p.last, phone: p.phone, email: (p.emailTyped || p.email || '').trim() }));
 
@@ -414,8 +438,8 @@ async function openEmail(id) {
       ${m.files.length ? `<div class="ec-files">${m.files.map((f, k) => `<button class="file-chip dl" data-k="${k}"><b>${esc(f.name)}</b><em>${esc(fmtSize(f.size))}</em></button>`).join('')}</div>` : ''}</article>`).join('')}</div>`;
   $('em-pane').querySelectorAll('.em-msg').forEach((el) => {
     const m = msgs[+el.dataset.i], fr = el.querySelector('iframe');
-    const html = m.html ? cleanHtml(m.html) : `<pre style="white-space:pre-wrap;font:14px Arial">${esc(m.text)}</pre>`;
-    fr.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;overflow:hidden}body{padding:4px 2px 8px;max-width:680px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#102b2a}a{color:#005758}img{max-width:100%;height:auto}table{max-width:100%}blockquote,.gmail_quote blockquote{margin:6px 0 6px 4px!important;padding:0 0 0 10px!important;border-left:2px solid #d9e4e2!important;color:#4d6260}.rw-q{display:none}.rw-q.on{display:block}.rw-qbtn{display:inline-flex;align-items:center;gap:6px;margin:6px 0;padding:3px 10px;border:1px solid #d9e4e2;border-radius:999px;background:#f6f3ee;color:#005758;font:600 12px -apple-system,Segoe UI,sans-serif;cursor:pointer}</style><body>${readable(html)}</body>`;
+    const html = m.html ? mailView(m.html) : `<pre style="white-space:pre-wrap;font:14px Arial">${esc(m.text)}</pre>`;
+    fr.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;overflow:hidden}body{padding:4px 2px 8px;max-width:680px;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#102b2a}a{color:#005758}img{max-width:100%;height:auto}[data-row]{margin:0 0 10px}h1,h2,h3{font-size:16px;line-height:1.4;margin:12px 0 6px}table{max-width:100%;border-collapse:collapse;margin:8px 0}td,th{padding:5px 14px 5px 0;border-bottom:1px solid #e3dbcd;text-align:left;vertical-align:top;font-size:14px}blockquote,.gmail_quote blockquote{margin:6px 0 6px 4px!important;padding:0 0 0 10px!important;border-left:2px solid #d9e4e2!important;color:#4d6260}.rw-q{display:none}.rw-q.on{display:block}.rw-qbtn{display:inline-flex;align-items:center;gap:6px;margin:6px 0;padding:3px 10px;border:1px solid #d9e4e2;border-radius:999px;background:#f6f3ee;color:#005758;font:600 12px -apple-system,Segoe UI,sans-serif;cursor:pointer}</style><body>${readable(html)}</body>`;
     // The message takes its natural height (no box with its own scrollbar); the pane scrolls as a whole.
     const fit = () => { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch { fr.style.height = '480px'; } };
     // Shown only once it has its real height, so the message doesn't grow downward after it appears.
@@ -439,6 +463,7 @@ async function openEmail(id) {
     if (el.classList.contains('old')) mh.onclick = () => { const open = el.classList.toggle('old') === false; mh.setAttribute('aria-expanded', String(open)); if (open) requestAnimationFrame(fit); };
     else mh.tabIndex = -1;
   });
+  $('em-pane').scrollTop = 0; const th = $('em-pane').querySelector('.em-thread'); if (th) th.scrollTop = 0;   // always from the sender's line
   // Re-measure when the pane changes width (window resized), so long emails are never clipped.
   if (emResize) emResize.disconnect();
   emResize = new ResizeObserver(() => $('em-pane').querySelectorAll('.em-msg').forEach((el) => el._fit && el._fit()));

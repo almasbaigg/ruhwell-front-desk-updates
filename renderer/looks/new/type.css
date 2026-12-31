@@ -1,24 +1,33 @@
-/* New look: text. One font and four sizes, for every page and window; the brand's serif is used once, for the page's title. Nothing else sets a font or a size in the New look.
-   title 25 · section 16 · text 14 · small 12.5
+/* Text, the way macOS does it: one font, three sizes, two weights (400 to read, 600 to stand out). A heading inside a page is
+   the normal size in semibold. Nothing else sets a font, a size or a weight.
+   title 22 · text 14 · small 12
    It sits in a layer because !important in a layer wins over !important outside one, so older rules can't bring odd sizes back. */
 @layer nl-type {
   html[data-look="new"] {
-    --t1: 25px; --t2: 16px; --t3: 14px; --t4: 12.5px;
-    & body :not(svg, svg *, i.info, .timer-left, .emoji, .em-html, .em-html *, [contenteditable] *) { font-family: var(--sans) !important; font-size: var(--t3) !important; }
+    --t1: 22px; --t2: 14px; --t3: 12px;
+    & body :not(svg, svg *, i.info, .timer-left, .emoji, .em-html, .em-html *, [contenteditable] *) { font-family: var(--sans) !important; font-size: var(--t2) !important; font-weight: 400 !important; letter-spacing: 0 !important; word-spacing: .05em; }
+
+    /* what stands out */
+    & body :is(b, strong, h1, h2, h3, h4, th, .btn, .ph, .nav.active, .badge, .count, .avatar, .em-av, .pill, .rstat, .wait, .due, .health, .eyebrow.on, .ns-tag, .pt-sl, .dc-city, .lbl, .on, .active, .primary,
+      .nt-day, .nt-task-btn, .shelf-tab i, .bdg, .ph-link, .rx-row .t, .rx-row .nm):not(i.info, .em-html *, [contenteditable] *),
+    & body :is(b, strong, h2, h3, h4, .btn, .badge, .ph, .on, .health, .nt-task-btn, .pt-sl) :not(svg, svg *, i.info, small, em, .rstat *) { font-weight: 600 !important; }
 
     /* small: labels, tags, times, counts, notes under a name, and buttons */
     & body :is(.btn, .eyebrow, .badge, .count, .version, .status-line, .nav-label, .avatar, .em-av, .pill, .rstat, .wait, .chip, .trk-ev, .trk-tag, .st-tag, .type-tag,
       .to-chip, .today-tag, .cat-chip, .tpl-chip, .tpl-bar, .fu-chip, .gcount, .gclear, .group-title em, .small, .muted.small, .sub-line, .c-sub, .c-time, .prev, .tr-snip, .due,
       .meta-line, .day-sep, .list-day, .em-day, .p-group, .p-jump, .p-sortbar, .legend, .sec-label, .seg, .seg-toggle, .lbl, .dc-date, .dc-zone small, .ph-link, .nt-day,
-      .nt-task-btn, kbd, th, .pt-l, .pt-tag, .pt-tags, .pt-what, .pt-sec, .pt-fold, .fx-times, .ns-tag, .ns-top em, .next-strip .eyebrow, .fm-ring, .al-soon, .act-seen, .wk-times,
+      .nt-task-btn, kbd, th, .pt-l, .pt-tag, .pt-tags, .pt-what, .pt-sec, .pt-fold, .fx-times, .ns-tag, .ns-top em, .next-strip .eyebrow, .fm-ring, .fx-cat-tag, .fx-miss, .fx-again, .fx-sug, .fx-chips button, .fx-chips em, .al-soon, .act-seen, .wk-times,
       .wk-day em, .ws-day em, .shelf-box span, .phone, time, small):not(i.info),
-    & body :is(.btn, .cat-chip, .tpl-bar, .fu-chip, .sub-line, .c-sub, .c-time, .meta-line, .seg-toggle, .legend, .pt-tags, .trk-ev, .status-line, .wk-times, .al-soon, .badge, .chip, .p-jump, .p-sortbar) :not(svg, svg *, i.info) { font-size: var(--t4) !important; }
+    & body :is(.btn, .cat-chip, .tpl-bar, .fu-chip, .sub-line, .c-sub, .c-time, .meta-line, .seg-toggle, .legend, .pt-tags, .trk-ev, .status-line, .wk-times, .al-soon, .badge, .chip, .p-jump, .p-sortbar) :not(svg, svg *, i.info) { font-size: var(--t3) !important; }
+
+    & body :is(.fx-miss, .fx-cat-tag, .fx-again) { font-style: normal !important; }
 
     /* section titles: panels, columns, the patient or message that is open, dates in the week strip */
-    & body :is(.ph, .group-title h2, .fx-title h2, .em-read-head h2, .pt-id h2, .card h3, .fx-side h3, .ch-empty h3, .empty-state h3, .ns-top b, .ws-day b, .convo-head h2, .convo-head .name, .convo-head b, .em-read-head h2, .tile b.num) { font-size: var(--t2) !important; font-weight: 600 !important; letter-spacing: -.01em !important; line-height: 1.3 !important; }
+    & body :is(.ph, .group-title h2, .fx-title h2, .em-read-head h2, .pt-id h2, .card h3, .fx-side h3, .ch-empty h3, .empty-state h3, .ns-top b, .ws-day b, .convo-head h2, .convo-head .name, .convo-head b, .em-read-head h2, .tile b.num) { font-size: var(--t2) !important; font-weight: 600 !important; line-height: 1.3 !important; }
 
     /* the page's one title */
-    & body :is(.view > header h1, #today-hello, #modal h2, #greet h1, .who-ask h2, .cu-t b, .cu-stat em, .ring b, .fcover b) { font-family: "DM Serif Display", Georgia, serif !important; font-size: var(--t1) !important; font-weight: 400 !important; letter-spacing: 0 !important; line-height: 1.2 !important; }
+    & body :is(.view > header h1, #today-hello, #modal h2, #greet h1, .who-ask h2, .cu-t b, .cu-stat em, .ring b, .fcover b) { font-size: var(--t1) !important; font-weight: 600 !important; letter-spacing: -.01em !important; line-height: 1.2 !important; }
+    & #view-today .pt-what { line-height: 1.35 !important; }
     & .sidepad #nt-text { line-height: 28px !important; }   /* the writing sits on the lines */
     & body :is(.eyebrow, .group-title, .list-day, .em-day, .p-group, .sec-label, .pt-sec, .tpl-bar span, .p-sortbar span, .tcol span, .ws-day em, .wk-day em, th, .wk-times) { text-transform: none !important; letter-spacing: 0 !important; }
   }

@@ -93,7 +93,7 @@ function editEmailTemplate(i) {
 function showSettingsTab(t) {
   t = ['connections', 'messages', 'alerts', 'app'].includes(t) ? t : 'connections'; remember('set-tab', t);
   document.querySelectorAll('#view-settings .card[data-tab]').forEach((c) => c.classList.toggle('hidden', c.dataset.tab !== t));
-  document.querySelectorAll('#set-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('#set-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); paintSave();
 }
 document.querySelectorAll('#set-tabs button').forEach((b) => (b.onclick = () => showSettingsTab(b.dataset.t)));
 showSettingsTab(recall('set-tab', 'connections'));

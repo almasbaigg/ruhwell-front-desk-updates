@@ -144,7 +144,9 @@ module.exports = function setup($) {
   const cache = () => { try { return store.raw.readSecure(CACHE, { items: [], readAt: null }) || { items: [], readAt: null }; } catch { return { items: [], readAt: null, locked: true }; } };
   const saveCache = (c) => { try { store.raw.writeSecure(CACHE, { ...c, items: c.items.slice(-KEEP) }); } catch {} };
   const shape = (m) => ({ id: m.name, at: m.createTime, text: String(m.text || m.argumentText || '').slice(0, 8000), from: (m.sender && m.sender.name) || '', edited: !!m.lastUpdateTime, deleted: !!m.deletionMetadata });
-  const who = (id) => { const c = settings(); return id === c.me ? 'You' : (c.ids || {})[id] || 'Teammate'; };
+  const who = (id) => { const c = settings(); return id === c.me ? 'You' : (c.ids || {})[id] || onlyOther() || 'Teammate'; };
+  // Google didn't say who it is, but only one other person is on the team: it's them.
+  const onlyOther = () => { const mine = String((tok() || {}).email || '').toLowerCase(), o = new Set([...Object.keys(TEAM), ...(settings().team || [])].map(nameFor)); o.delete(nameFor(mine)); return mine && o.size === 1 ? [...o][0] : ''; };
   // New messages since the newest one kept (all of the recent ones on the first read).
   async function sync() {
     if (!connected()) { state = { ...state, connected: false }; return { skipped: 'not signed in' }; }

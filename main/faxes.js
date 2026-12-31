@@ -18,7 +18,7 @@ module.exports = function setup($) {
     }
     // Refresh the fax screen whenever something changed, including an earlier download that finally came through.
     if (r && (r.added || r.downloaded)) send('faxes-updated', true);
-    if (r && r.ok && r.failed) diag('faxes', 'files retrying', { n: r.failed });
+    if (r && r.ok && r.failed) diag('faxes', 'files retrying', { n: r.failed, step: Object.entries(r.why || {}).map(([k, n]) => `${k}:${n}`).join(',') });
     // A code is needed: say so once, then stop signing in with the saved password until the user finishes it.
     if (r && r.needsLogin && faxes.status().error === 'code' && !faxCodeAt) { setFaxCodeWait(true); notify('Doximity needs a code', 'Click to finish signing in (one time).', () => { showWindow(); send('nav', 'settings'); }); }
     send('sync', syncStatus());
@@ -91,7 +91,7 @@ module.exports = function setup($) {
   ipcMain.handle('fax:loginState', () => faxes.loginState());
   ipcMain.handle('fax:forgetLogin', () => faxes.forgetLogin());
   ipcMain.handle('fax:open', (_e, id) => { const f = faxes.list().find((x) => x.id === String(id)); return inapp.open('doximity', faxes.PART, f ? faxes.faxUrl(f) : 'https://www.doximity.com/inbox/faxes', $.win); });
-  ipcMain.handle('fax:retry', async (_e, id) => { const ok = await faxes.retryDownload(String(id)); activity.add('Doximity', 'fax-download', { fax: String(id).slice(0, 12), retry: true }, ok); send('sync', syncStatus()); return ok; });
+  ipcMain.handle('fax:retry', async (_e, id) => { const ok = await faxes.retryDownload(String(id)); activity.add('Doximity', 'fax-download', { fax: String(id).slice(0, 12), retry: true }, ok); { const g = faxes.list().find((x) => x.id === String(id)); diag('faxes', 'retry by hand', { result: ok ? 'ok' : 'no', step: (g && g.dlWhy) || '' }); } send('sync', syncStatus()); return ok; });
   // Step 1 of filing: find the chart for the patient Maria picked and read it fresh from RxNT (for her to confirm).
   // The chart she's shown is remembered here, so step 2 can only file into exactly that chart.
   const shownChart = {};   // fax id -> { internalId, chart, key, at }

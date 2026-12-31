@@ -88,7 +88,7 @@ function found(text) {
   let dob = '';
   if (dm) { let [, mo, d, y] = dm; y = y.length === 2 ? (Number(y) > 30 ? '19' : '20') + y : y; if (+mo <= 12 && +d <= 31) dob = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
   const fm = t.match(/\bfrom\s*[:\-]\s*([^\n]{3,60})/i);
-  const sender = fm ? clean(fm[1]).replace(/\b(phone|fax|date|to)\b.*$/i, '').trim().slice(0, 50) : '';
+  const sender = fm ? clean(fm[1].replace(/^\s*[(¢€<{[]\s*(?=[a-z]{3})/, 'C')).replace(/\b(phone|fax|date|to)\b.*$/i, '').trim().slice(0, 50) : '';
   // When the fax was sent, from the cover page ("Sent: 09/21/2026 12:59", "Date: 07/31/2026"), for faxes whose date Doximity didn't show.
   const sm = t.match(/\b(?:sent|date)\s*[:\-]?\s*(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})(?:\s+(\d{1,2}):(\d{2}))?/i);
   const sentAt = sm && +sm[1] <= 12 ? new Date(+sm[3], +sm[1] - 1, +sm[2], +(sm[4] || 12), +(sm[5] || 0)).toISOString() : '';

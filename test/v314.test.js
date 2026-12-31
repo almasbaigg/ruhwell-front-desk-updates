@@ -11,8 +11,8 @@ const props = (css) => { css = css.replace(/\/\*[\s\S]*?\*\//g, ''); const out =
 const MOTION = /^(animation|transition|will-change|transform-origin|view-transition-name)(-|$)/, SKIN = /^(color|background|border|outline|box-shadow|fill|stroke|font|letter-spacing|text-transform|line-height)(-|$)/, COLOR = /#[0-9a-f]{3,8}\b|\brgba?\(/i;
 const C = props(R(D + 'colors.css')), L = props(R(D + 'layout.css')), M = R(D + 'motion.css');
 assert.ok(C.length > 150 && L.length > 150, 'the files were read');
-// Text (3.14.1): one file decides it. Four sizes, and no other New-look file sets a font or a size.
-{ const T = R(D + 'type.css'); assert.deepEqual([...T.matchAll(/--t\d: ([\d.]+)px/g)].map((m) => +m[1]), [25, 16, 14, 12.5]); assert.ok(!/font-size: (?!var\(--t[1-4]\))/.test(T), 'type.css: only the four sizes');
+// Text (3.14.1): one file decides it. Three sizes, and no other New-look file sets a font or a size.
+{ const T = R(D + 'type.css'); assert.deepEqual([...T.matchAll(/--t\d: ([\d.]+)px/g)].map((m) => +m[1]), [22, 14, 12]); assert.ok(!/font-size: (?!var\(--t[1-3]\))/.test(T), 'type.css: only the three sizes');
   for (const f of ['colors.css', 'layout.css', 'motion.css']) assert.ok(!/font-size\s*:|font-family\s*:|\bfont\s*:/.test(R(D + f)), `${f} sets text; that belongs in type.css`); }
 for (const [p] of C) { assert.ok(!MOTION.test(p), `colors.css has motion (${p})`); assert.ok(!/^(display|position|width|height|padding|margin|grid|flex|gap|inset|top|left|right|bottom)(-|$)/.test(p), `colors.css has layout (${p})`); }
 for (const [p, v] of L) { assert.ok(!MOTION.test(p), `layout.css has motion (${p})`); assert.ok(!COLOR.test(v), `layout.css has a colour (${p}: ${v})`); if (p !== 'font-size') assert.ok(!SKIN.test(p), `layout.css has a look (${p})`); }

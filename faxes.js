@@ -18,7 +18,7 @@ const argCode = (args) => args.map((a) => (a === undefined ? 'undefined' : JSON.
 const call = (win, fn, ...args) => win.webContents.executeJavaScript(`(${fn.toString()})(${argCode(args)})`, true).catch(() => ({ state: 'loading' }));
 
 let last = { connected: false, error: null, at: null, account: '', lastNewAt: null };
-const status = () => ({ ...last, count: list().filter((f) => f.status === 'new').length });
+const status = () => ({ ...last, count: list().filter((f) => f.status === 'new').length, missing: list().filter((f) => f.status === 'new' && f.download === 'failed').length });
 
 function makeWindow(show, parent) {
   const win = new BrowserWindow({
@@ -201,6 +201,7 @@ function sniff(b64) {
 }
 // Download one fax: open it and press Doximity's own "Download PDF"; the file is caught in memory.
 // Only downloads started by this window count, and the file must really be a PDF or TIFF.
+// Returns the file, or { fail: which step it stopped at }.
 async function downloadPdf(win, href, signal) {
   const ses = win.webContents.session;
   const wcOwner = win.webContents;
@@ -225,17 +226,23 @@ async function downloadPdf(win, href, signal) {
   const checked = (f) => { if (!f) return null; const mime = sniff(f.data); return mime ? { data: f.data, mime } : null; };
   try {
     await win.loadURL('https://www.doximity.com' + href).catch(() => {});
+    const where = () => (win.isDestroyed() ? '' : win.webContents.getURL());
+    if (/signin|login|auth\./i.test(where())) return { fail: 'signin' };
     let clicked = false;
     for (let i = 0; i < 25 && !clicked && !win.isDestroyed(); i++) {
       await sleep(700);
-      clicked = (await call(win, () => { const b = document.querySelector('button[aria-label="Download PDF"]'); if (b && !b.disabled) { b.click(); return true; } return false; })) === true;
+      clicked = (await call(win, () => { const b = document.querySelector('button[aria-label="Download PDF"]') || [...document.querySelectorAll('button, a[role="button"]')].find((x) => /^download( as)?( pdf)?$/i.test((x.getAttribute('aria-label') || x.textContent || '').trim())); if (b && !b.disabled) { b.click(); return true; } return false; })) === true;
     }
-    let file = clicked ? checked(await Promise.race([got, sleep(45000).then(() => null)])) : null;
+    let raw = clicked ? await Promise.race([got, sleep(45000).then(() => null)]) : null, file = checked(raw);
     if (!file && !win.isDestroyed()) {   // fallback: the TIF link Doximity puts on the page
       const tif = await call(win, () => { const a = document.querySelector('a[aria-label="Download TIF"]'); return a ? a.href : ''; });
-      if (typeof tif === 'string' && /^https:\/\//.test(tif)) { const r = await ses.fetch(tif, { signal: bounded() }).catch(() => null); if (r && r.ok) file = checked({ data: Buffer.from(await r.arrayBuffer()).toString('base64') }); }
+      if (typeof tif === 'string' && /^https:\/\//.test(tif)) { const r = await ses.fetch(tif, { signal: bounded() }).catch(() => null); if (r && r.ok) { raw = { data: Buffer.from(await r.arrayBuffer()).toString('base64') }; file = checked(raw); } }
     }
-    return file;
+    if (file) return file;
+    if (raw) return { fail: 'type' }; if (clicked) return { fail: 'timeout' };
+    const u = where(); if (/signin|login|auth\./i.test(u)) return { fail: 'signin' }; if (!u.includes('/inbox/faxes/')) return { fail: 'page' };
+    const gone = win.isDestroyed() ? false : await call(win, () => /no longer available|not found|has been deleted|doesn.t exist/i.test(document.body.innerText.slice(0, 4000)));
+    return { fail: gone === true ? 'gone' : 'button' };
   } finally { stop(); signal?.removeEventListener('abort', stop); }
 }
 // Scroll the inbox list until it stops growing (Doximity loads older faxes as you scroll), then read it.
@@ -340,18 +347,18 @@ async function readFaxInbox(signal) {
     // After 10 failed tries a file is retried only every 6 hours (it stays in the list with Retry download).
     const due = (f) => (f.tries || 0) < 10 || !f.lastTry || Date.now() - Date.parse(f.lastTry) > 6 * 3600e3;
     const todo = list().filter((f) => f.download && f.download !== 'done' && f.status === 'new' && f.href && due(f)).sort((a, b) => (a.tries || 0) - (b.tries || 0) || String(b.at).localeCompare(String(a.at))).slice(0, 25);
-    let added = 0, failed = 0;
+    let added = 0, failed = 0; const why = {};
     for (const f of todo) {
       const file = await downloadPdf(win, f.href, signal);
       signal.throwIfAborted();
-      if (file) { fs.mkdirSync(store.raw.file(DIR), { recursive: true }); store.raw.writeSecure(path.join(DIR, `${safe(f.id)}.bin`), file); update(f.id, { download: 'done', mime: file.mime }); added++; }
-      else { failed++; update(f.id, { download: 'failed', tries: (f.tries || 0) + 1, lastTry: new Date().toISOString() }); }
+      if (file && !file.fail) { fs.mkdirSync(store.raw.file(DIR), { recursive: true }); store.raw.writeSecure(path.join(DIR, `${safe(f.id)}.bin`), file); update(f.id, { download: 'done', mime: file.mime, dlWhy: '' }); added++; }
+      else { failed++; const w = (file && file.fail) || 'timeout'; why[w] = (why[w] || 0) + 1; update(f.id, { download: 'failed', dlWhy: w, tries: (f.tries || 0) + 1, lastTry: new Date().toISOString() }); }
     }
     await keepSignedIn(signal);
     signal.throwIfAborted();
     last = { ...last, connected: true, error: null, at: new Date().toISOString(), lastNewAt: found.length ? new Date().toISOString() : last.lastNewAt };
     prune();
-    return { ok: true, added: found.length, downloaded: added, failed, fresh: found, firstRun };
+    return { ok: true, added: found.length, downloaded: added, failed, why, fresh: found, firstRun };
   } catch (e) {
     if (signal.aborted) return { error: 'cancelled' };
     last = { ...last, error: 'failed', at: new Date().toISOString() };
@@ -364,9 +371,9 @@ async function retryDownload(id) {
   const win = makeWindow(false);
   try {
     const file = await downloadPdf(win, f.href);
-    if (!file) { update(id, { download: 'failed', tries: (f.tries || 0) + 1, lastTry: new Date().toISOString() }); return false; }
+    if (!file || file.fail) { update(id, { download: 'failed', dlWhy: (file && file.fail) || 'timeout', tries: (f.tries || 0) + 1, lastTry: new Date().toISOString() }); return false; }
     fs.mkdirSync(store.raw.file(DIR), { recursive: true }); store.raw.writeSecure(path.join(DIR, `${safe(id)}.bin`), file);
-    update(id, { download: 'done', mime: file.mime }); return true;
+    update(id, { download: 'done', mime: file.mime, dlWhy: '' }); return true;
   } finally { if (!win.isDestroyed()) win.destroy(); }
 }
 // The fax's own page on Doximity (for the in-app window). Older records rebuild it from the id.

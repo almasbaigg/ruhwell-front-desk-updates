@@ -95,6 +95,8 @@ module.exports = function setup($) {
     if (settingsChanged.size) out.push(`  Settings changed this week: ${[...settingsChanged].slice(0, 15).join(', ')}`);
     const sl = Object.entries(slow).filter(([, ms]) => ms > 20000).map(([k, ms]) => `${k} ${Math.round(ms / 1000)}s${slowPrev[k] ? ` (week before ${Math.round(slowPrev[k] / 1000)}s)` : ''}`);
     if (sl.length) out.push(`  Slow reads (slowest this week): ${sl.join(', ')}`);
+    // Faxes that never came down from Doximity, and the step they stop at (counts only).
+    try { const miss = $.faxes.list().filter((f) => f.status === 'new' && f.download === 'failed'), by = {}; miss.forEach((f) => { const w = f.dlWhy || 'before 3.14.3'; by[w] = (by[w] || 0) + 1; }); if (miss.length) out.push(`  Faxes not downloaded: ${miss.length} (${Object.entries(by).map(([k, n]) => `${k} ${n}`).join(', ')}) · oldest ${miss.map((f) => String(f.at).slice(0, 10)).sort()[0]}`); } catch {}
     // Data that looks wrong (counts only).
     try {
       const P = Object.values(store.patients.all()), d10 = (x) => String(x || '').replace(/\D/g, '');

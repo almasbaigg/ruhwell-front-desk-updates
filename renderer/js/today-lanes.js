@@ -89,15 +89,18 @@ function paintFocus(d, counts, total, doneN) {
 
 // Next up: the single most urgent thing, with its channel shown by the icon (message, phone, envelope, fax).
 const ACT_IC = { msg: () => I.msg, phone: () => I.phone, mail: () => I.mail, fax: () => FAX_IC, link: () => I.ext || '' };
+let nextPick = null;   // one of the "Then" rows was clicked: it moves up. It never does the action by itself.
 function paintNext(d) {
-  const el = $('today-next'), top = d.items.find((i) => i.lane !== 'day' && !i.info) || null;
+  const el = $('today-next'), waiting = d.items.filter((i) => i.lane !== 'day' && !i.info), top = waiting.find((i) => nextPick && i.key === nextPick) || waiting[0] || null;
+  const then = waiting.filter((i) => i !== top && i.key).slice(0, 3);
   if (!top) { el.innerHTML = ''; el.dataset.sig = ''; return; }
   const quick = MINS[top.kind] && MINS[top.kind] <= 2 ? 'about 2 min' : '';
   const waited = top.at && hoursSince(top.at) >= 2 ? `waiting ${waitLabel(top.at)}` : '';
-  const sig = [top.key, top.title, top.sub, waited || quick, !!top.action, !!top.done, !!top.doneHere].join('|');
+  const sig = [top.key, top.title, top.sub, waited || quick, !!top.action, !!top.done, !!top.doneHere, ...then.map((i) => i.key + i.title + waitLabel(i.at))].join('|');
   if (el.dataset.sig === sig && el.firstElementChild) return; el.dataset.sig = sig;
-  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(nextSub(top.sub, waited))}</span></div>
+  el.innerHTML = `<div class="next-strip u-${top.urg}"><span class="ns-tag">Next up</span><span class="ns-ic">${top.icon || ''}</span><div class="ns-w"><div class="ns-top"><b>${esc(top.title)}</b>${quick || waited ? `<em>${esc(waited || quick)}</em>` : ''}</div><span>${esc(nextSub(top.sub, waited))}</span></div>${then.length ? `<div class="ns-then">${then.map((i) => `<button type="button" data-n="${esc(i.key)}"><span>${esc(i.title)}</span><em>${i.at ? esc(waitLabel(i.at)) : ''}</em></button>`).join('')}</div>` : ''}
     <div class="ns-acts">${top.action ? `<button class="btn primary act">${(ACT_IC[top.action[2]] || (() => ''))()}${esc(top.action[0])}</button>` : ''}${top.key && !top.unsure ? `<button class="btn soft later">${I.clock || ''}Later</button>` : ''}${top.done || top.doneHere ? `<button class="btn soft done">${I.check}${top.done ? 'Mark Done' : 'Dismiss Here'}</button>` : ''}</div></div>`;
+  el.querySelectorAll('.ns-then button').forEach((b) => (b.onclick = () => { nextPick = b.dataset.n; paintNext(d); }));
   if (top.action) el.querySelector('.act').onclick = top.action[1];
   if (top.key && !top.unsure) el.querySelector('.later').onclick = (e) => laterMenu(e.currentTarget, top);
   if (top.done || top.doneHere) el.querySelector('.done').onclick = (e) => markTodayDone(top, e.currentTarget, el.firstElementChild);
