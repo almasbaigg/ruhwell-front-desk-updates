@@ -27,6 +27,9 @@ function findDupes() {
   return out;
 }
 let dupes = new Set();
+// The A–Z letters start where the list starts; placed again whenever the list gets its size (it has none while the page is hidden).
+function placeJump() { const j = $('p-jump'), L = $('p-list'); if (j && L.offsetWidth) j.style.top = `${L.offsetTop + 6}px`; }
+if (window.ResizeObserver) new ResizeObserver(placeJump).observe($('p-list'));
 function renderPatients() {
   dupes = findDupes();
   const pool = patients.filter((p) => (pTab === 'dnt' ? p.dnt : !p.dnt));
@@ -52,7 +55,7 @@ function renderPatients() {
     : `<p class="muted small" style="padding:10px">${patients.length ? 'No matches' : 'Syncing from RxNT…'}</p>`;
   // A–Z jump strip beside the list (letters, or 5-year spans for DOB)
   let jump = $('p-jump'); if (!jump) { $('p-list').insertAdjacentHTML('afterend', '<nav class="p-jump" id="p-jump"></nav>'); jump = $('p-jump'); }
-  const groups = [...$('p-list').querySelectorAll('.p-group')]; jump.style.top = `${$('p-list').offsetTop + 6}px`;
+  const groups = [...$('p-list').querySelectorAll('.p-group')]; placeJump();
   jump.innerHTML = groups.length > 3 ? groups.map((g) => `<button data-g="${esc(g.dataset.g)}">${esc(pSort === 'dob' ? g.dataset.g.replace(/^\d\d(\d\d)–\d\d$/, '’$1').replace('No DOB', '—') : g.dataset.g)}</button>`).join('') : '';
   jump.querySelectorAll('button').forEach((b) => (b.onclick = () => { const t = groups.find((g) => g.dataset.g === b.dataset.g); if (t) $('p-list').scrollTo({ top: t.offsetTop - $('p-list').offsetTop, behavior: glide() }); }));
   $('p-list').querySelectorAll('.prow').forEach((r) => (r.onclick = () => { const rec = patients.find((p) => p.key === r.dataset.key); activePatient = { ...rec, text: '', templateId: null }; renderPatients(); renderCompose(); }));

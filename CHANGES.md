@@ -58,6 +58,7 @@ Scratched by Almas (Dec 1): durable outbox, recipient model, backups review, two
   - New test: every file the page loads must parse.
 - One set of speeds (Almas, Dec 31: "I care more about consistency rather than durations"): `--quick` .16 s for what you touch, `--move` .24 s for what appears or changes place (menus, pickers, Later, lists, tabs, conversations), `--open` .34 s for what opens (windows, pages, status card, pop-up alerts); one curve; things leave one step quicker than they came. Only the scenery and small celebrations keep their own time. In `theme/tokens.css`; a test keeps new motion on them.
 - More movement (Almas: "why not more movements?"): a page's rows come up one after the other when it opens; a count that changes rises into place (sidebar, tabs, switches); resetting a panel width glides back; a search softens between results and nothing found; notes search unrolls and closes smoothly.
+- Contacts: the A–Z letters always start beside the list (they could sit up by the search box).
 
 ## 3.16.0 (released Dec 31): drawings everywhere, menus redone, panels you can resize (Almas, Dec 31)
 - **Menus:** every pop-up menu is one card (they were a box inside a box), opens with one movement, and its rows have drawings. The two calendars match. "Left today" shows new and older apart (Faxes 2 · 22 older); warm only when something is late.
