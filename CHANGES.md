@@ -26,7 +26,11 @@ Still to build:
   18. Read receipts in Team Chat (Almas, Dec 23): Google Chat doesn't let one person see another's read status. Option: the app marks the newest message it has shown with a small "seen" reaction (also visible in the Google Chat app) and shows "Read 12:40" under your last message. Waiting for Almas's OK. Also: mark the space read in Google when read in the app.
   21. Shelf art, still to do: small scenes on empty screens and on the welcome screen.
   22. One look since 3.14.2. Next: watch smoothness and memory on Maria's MacBook in the daily checks. Later: the base styles still carry rules only Classic showed; thin them out carefully, screen by screen.
-  25. Next up is mostly empty space when there's only one thing in it; maybe show the next two or three under it (ask Almas).
+  25. Spacing review of 3.14.2 (Almas's screenshots, Dec 30; proposed, waiting for his OK):
+      Today: show the next 2-3 waiting items in Next up; five boxes about a quarter smaller; checklist circles line up with the title and "since" stays on the line; room around "Las Vegas"; Review & Send on the "To send" line when it fits.
+      Faxes: filters in one or two rows (biggest few + More); date on the row instead of a heading per day; page count and time not cut off; open the first fax by itself; a sender name lost its first letter (text reading).
+      Settings, Accounts: two short lines per account instead of three; the page's empty right side; Save Changes only where there is something to save; "Preferences" under the title says nothing.
+  26. Fax downloads that fail (4 on Almas's PC, Dec 10-18): the app never says why and the daily check doesn't mention them; Settings shows Doximity as "Working" meanwhile. Record a reason (page didn't open / no download button / timed out / not a PDF), count them in the daily check, show "Working · 4 faxes not downloaded", and add Retry in the list.
   Not doing: keyboard focus trap in dialogs (Almas, Dec 2). Ask the vendors (not code): official RxNT/Doximity API or sign-in options.
 - Repos: review-1.5.0 and review-1.5.2 branches still in the public updates repo (delete by hand on GitHub; my delete was blocked).
 - New portal conversation from the app: 3.9.2 notes RxNT's own "send" call (address + field names only) while RxNT messages are open in the app. Next step for you: Messages → Patient Portal → New Message, send one new message in RxNT; the next daily check shows the call, then the app can do it itself.
